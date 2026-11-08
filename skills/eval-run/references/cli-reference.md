@@ -90,9 +90,9 @@ See `/adk:eval-analyze` `result-schema.md` for the result-file shapes. **`run_ev
 - **A silent turn is recorded** (`94eb6c4fc`): a user turn the agent answers with no event becomes an invocation with no final response, and every case is scored. A trajectory-only metric passes such a case; only a response metric or a rubric catches the silence. Through 2.13.0 the same turn aborts the run (below).
 - **Deploy** (`bd77f3f2c`, `e3d0ec926`): `--python_version` on all four `adk deploy` targets (default 3.11; for `agent_engine` the `python_version` in `.agent_engine_config.json` when set, which the flag overrides), and `--extra_packages` pip-installs wheels, sdists and `pyproject.toml` projects.
 
-### Coming after 2.14.0 (unreleased main, checked at `efc7717bf`)
+### Coming after 2.14.1 (unreleased main, checked at `287c0b0e6`)
 
-- **pass@k and pass^k criteria** (`5c7a8297e`): `cross_run_criteria` entries with `method: pass_at_k | pass_hat_k` and `k`; without a `threshold` they are informational and printed only with `--print_detailed_results`; `k` above the effective run count (after `--num_runs`) makes `adk eval` stop with a usage error before inference. 2.14.0 refuses them at config load (`CFG078`).
+- **pass@k and pass^k criteria** (`5c7a8297e`): `cross_run_criteria` entries with `method: pass_at_k | pass_hat_k` and `k`; without a `threshold` they are informational and printed only with `--print_detailed_results`; `k` above the effective run count (after `--num_runs`) makes `adk eval` stop with a usage error before inference. 2.14.0 and 2.14.1 refuse them at config load (`CFG078`).
 - **Judges ignore thoughts** (`dd7161f7a`) and **simulator and hallucination judges honour `parallelism_limit`** (`656696c4d`): `/adk:eval-criteria` `metric-catalog.md`.
 - **Dev-server eval endpoints** answer 500 naming a missing eval manager instead of failing obscurely (`bd4389766`).
 

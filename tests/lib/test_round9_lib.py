@@ -154,7 +154,7 @@ def test_siblings_on_different_agents_do_not_compete(tmp_path):
 # -- AGT084 --------------------------------------------------------------------
 
 def test_thinking_family_is_named_once():
-    assert THINKING_MODEL_PREFIXES == ("gemini-2.5-", "gemini-3")
+    assert THINKING_MODEL_PREFIXES == ("gemini-2.5-", "gemini-3", "gemini-4")
     assert THINKING_MODEL_ALIASES == ("gemini-flash-latest", "gemini-pro-latest",
                                       "gemini-flash-lite-latest")
     assert MIN_THINKING_OUTPUT_TOKENS == 1024

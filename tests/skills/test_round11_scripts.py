@@ -35,7 +35,8 @@ def fake_adk(fixtures, monkeypatch):
 
 @pytest.mark.parametrize("version, severities, code", [
     (None, ["error", "error"], 1), ("2.13.0", ["warn", "warn"], 0),
-    ("2.14.0", ["error", "error"], 1), ("2.14.1", ["info"], 0), ("main", ["info"], 0),
+    ("2.14.0", ["error", "error"], 1), ("2.14.1", ["error", "error"], 1),
+    ("2.14.2", ["info"], 0), ("main", ["info"], 0),
 ])
 def test_validate_config_pass_k_fixture(run_script, fixtures, version, severities, code):
     result = run_script(VALIDATE, fixtures / "eval_configs/pass_k_criteria.json", "--json",
@@ -98,7 +99,7 @@ def test_lint_agt086(run_script, agent_dir, version, severities):
 
 
 @pytest.mark.parametrize("version, severity", [
-    (None, "warn"), ("2.13.0", "warn"), ("2.14.0", "warn"), ("2.14.1", "info"),
+    (None, "warn"), ("2.13.0", "warn"), ("2.14.0", "warn"), ("2.14.1", "warn"), ("2.14.2", "info"),
     ("main", "info"),
 ])
 def test_lint_agt087(run_script, agent_dir, version, severity):

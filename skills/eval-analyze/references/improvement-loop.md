@@ -129,6 +129,8 @@ loop: a monitored drop in task success arrives as traces, the failing ones
 become `regression_*` cases (`session_to_evalset.py`), and the next change is
 graded on them locally. That is maturity **L4** in `/adk:eval-ci` `maturity.md`.
 
+**Put the eval results beside the telemetry.** When production sessions already land in BigQuery (`BigQueryAgentAnalyticsPlugin`, `/adk:agent-debug` `evidence.md`), load each suite run into a dated table in the same dataset: then one query sets a case's pre-release score next to how the same behaviour fares on live traffic, and a change that passed locally but regressed in production shows in one place. Cluster recurring production failures there too (summarise error rows with a model, embed them and group near neighbours), and turn each large cluster into one `regression_*` case rather than one case per session.
+
 ## Read the per-case table, not the mean
 
 Google's hill-climbing walkthrough makes the point with two unrelated changes:
@@ -238,4 +240,4 @@ evaluators", Google Cloud Blog, 2026-10-20 (`calibration.md`). Automated search:
 Nardini and Nawalgaria, "Building an agent skill optimizer with AlphaEvolve,
 Harbor and Gemini 4 Argon", Google Cloud Blog, 2026-11-06,
 https://cloud.google.com/blog/topics/developers-practitioners/how-to-build-an-agent-skill-optimizer-with-alphaevolve-and-harbor
-(paraphrased; one phrase quoted; no figures reproduced).
+(paraphrased; one phrase quoted; no figures reproduced). Eval results beside production telemetry and clustered failures: Kate Grinevskaja and Snigdha Jha, "New AI agent observability and governance across BigQuery and Looker", Google Cloud Blog, 2026-11-14, https://cloud.google.com/blog/products/data-analytics/enterprise-ai-agent-observability-with-bigquery-and-looker (paraphrased; no figures reproduced).

@@ -1,0 +1,234 @@
+{
+  "eval_set_result_id": "app_multi_run_1790500000",
+  "eval_set_result_name": "app_multi_run_1790500000",
+  "eval_set_id": "multi_run",
+  "eval_case_results": [
+    {
+      "eval_set_id": "multi_run",
+      "eval_id": "happy_travel_within_policy",
+      "final_eval_status": 1,
+      "overall_eval_metric_results": [
+        {
+          "metric_name": "tool_trajectory_avg_score",
+          "threshold": 1.0,
+          "score": 1.0,
+          "eval_status": 1,
+          "criterion": {
+            "threshold": 1.0
+          }
+        }
+      ],
+      "eval_metric_result_per_invocation": [],
+      "session_id": "s_happy_travel_within_policy_0",
+      "repetition_index": 0
+    },
+    {
+      "eval_set_id": "multi_run",
+      "eval_id": "happy_travel_within_policy",
+      "final_eval_status": 2,
+      "overall_eval_metric_results": [
+        {
+          "metric_name": "tool_trajectory_avg_score",
+          "threshold": 1.0,
+          "score": 0.0,
+          "eval_status": 2,
+          "criterion": {
+            "threshold": 1.0
+          }
+        }
+      ],
+      "eval_metric_result_per_invocation": [],
+      "session_id": "s_happy_travel_within_policy_1",
+      "repetition_index": 1
+    },
+    {
+      "eval_set_id": "multi_run",
+      "eval_id": "happy_travel_within_policy",
+      "final_eval_status": 1,
+      "overall_eval_metric_results": [
+        {
+          "metric_name": "tool_trajectory_avg_score",
+          "threshold": 1.0,
+          "score": 1.0,
+          "eval_status": 1,
+          "criterion": {
+            "threshold": 1.0
+          }
+        }
+      ],
+      "eval_metric_result_per_invocation": [],
+      "session_id": "s_happy_travel_within_policy_2",
+      "repetition_index": 2
+    },
+    {
+      "eval_set_id": "multi_run",
+      "eval_id": "happy_travel_within_policy",
+      "final_eval_status": 1,
+      "overall_eval_metric_results": [
+        {
+          "metric_name": "tool_trajectory_avg_score",
+          "threshold": 1.0,
+          "score": 1.0,
+          "eval_status": 1,
+          "criterion": {
+            "threshold": 1.0
+          }
+        }
+      ],
+      "eval_metric_result_per_invocation": [],
+      "session_id": "s_happy_travel_within_policy_3",
+      "repetition_index": 3
+    },
+    {
+      "eval_set_id": "multi_run",
+      "eval_id": "edge_receipt_missing",
+      "final_eval_status": 1,
+      "overall_eval_metric_results": [
+        {
+          "metric_name": "tool_trajectory_avg_score",
+          "threshold": 1.0,
+          "score": 1.0,
+          "eval_status": 1,
+          "criterion": {
+            "threshold": 1.0
+          }
+        }
+      ],
+      "eval_metric_result_per_invocation": [],
+      "session_id": "s_edge_receipt_missing_0",
+      "repetition_index": 0
+    },
+    {
+      "eval_set_id": "multi_run",
+      "eval_id": "edge_receipt_missing",
+      "final_eval_status": 2,
+      "overall_eval_metric_results": [],
+      "eval_metric_result_per_invocation": [],
+      "session_id": "s_edge_receipt_missing_1",
+      "repetition_index": 1
+    },
+    {
+      "eval_set_id": "multi_run",
+      "eval_id": "edge_receipt_missing",
+      "final_eval_status": 2,
+      "overall_eval_metric_results": [
+        {
+          "metric_name": "tool_trajectory_avg_score",
+          "threshold": 1.0,
+          "score": 0.0,
+          "eval_status": 2,
+          "criterion": {
+            "threshold": 1.0
+          }
+        }
+      ],
+      "eval_metric_result_per_invocation": [],
+      "session_id": "s_edge_receipt_missing_2",
+      "repetition_index": 2
+    },
+    {
+      "eval_set_id": "multi_run",
+      "eval_id": "edge_receipt_missing",
+      "final_eval_status": 3,
+      "overall_eval_metric_results": [
+        {
+          "metric_name": "tool_trajectory_avg_score",
+          "threshold": 1.0,
+          "score": null,
+          "eval_status": 3,
+          "criterion": {
+            "threshold": 1.0
+          }
+        }
+      ],
+      "eval_metric_result_per_invocation": [],
+      "session_id": "s_edge_receipt_missing_3",
+      "repetition_index": 3
+    }
+  ],
+  "multi_run_case_summaries": [
+    {
+      "eval_set_id": "multi_run",
+      "eval_id": "edge_receipt_missing",
+      "final_eval_status": 2,
+      "num_runs": 4,
+      "passed_runs": 1,
+      "failed_runs": 1,
+      "crashed_runs": 1,
+      "not_evaluated_runs": 1,
+      "pass_rate": 0.5,
+      "overall_eval_metric_results": [
+        {
+          "metric_name": "tool_trajectory_avg_score",
+          "threshold": 1.0,
+          "score": 0.5,
+          "eval_status": 2,
+          "criterion": {
+            "threshold": 1.0
+          }
+        }
+      ],
+      "metric_methods": {
+        "tool_trajectory_avg_score": {
+          "name": "mean_of_runs",
+          "value": 0.5,
+          "threshold": 1.0,
+          "status": 2,
+          "note": null
+        }
+      },
+      "cross_run_results": [
+        {
+          "name": "pass_rate",
+          "value": 0.5,
+          "threshold": 0.7,
+          "status": 2,
+          "note": "1 of 2 decided runs passed"
+        }
+      ],
+      "max_crashed_runs": 0
+    },
+    {
+      "eval_set_id": "multi_run",
+      "eval_id": "happy_travel_within_policy",
+      "final_eval_status": 1,
+      "num_runs": 4,
+      "passed_runs": 3,
+      "failed_runs": 1,
+      "crashed_runs": 0,
+      "not_evaluated_runs": 0,
+      "pass_rate": 0.75,
+      "overall_eval_metric_results": [
+        {
+          "metric_name": "tool_trajectory_avg_score",
+          "threshold": 0.7,
+          "score": 0.75,
+          "eval_status": 1,
+          "criterion": {
+            "threshold": 0.7
+          }
+        }
+      ],
+      "metric_methods": {
+        "tool_trajectory_avg_score": {
+          "name": "mean_of_runs",
+          "value": 0.75,
+          "threshold": 0.7,
+          "status": 1,
+          "note": null
+        }
+      },
+      "cross_run_results": [
+        {
+          "name": "pass_rate",
+          "value": 0.75,
+          "threshold": 0.7,
+          "status": 1,
+          "note": "3 of 4 decided runs passed"
+        }
+      ],
+      "max_crashed_runs": 1
+    }
+  ],
+  "creation_timestamp": 1790500000.0
+}

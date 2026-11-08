@@ -61,7 +61,7 @@ are at `${CLAUDE_SKILL_DIR}/../<skill>/scripts/`.
 |---|---|---|
 | 1 | loader and naming | nothing loadable exported; a name that is not an identifier, or is `user`; two agents in the tree with one name (`AGT015`); an app directory `adk` cannot load (`ENV015`) |
 | 2 | model policy | retiring `gemini-2.0-flash` / `gemini-2.5-flash` (a plugin policy, so a warning), preview ids, hardcoded dated ids; a `max_output_tokens` below 1024 on a thinking model (`AGT084`); thoughts graded by a judge metric (`AGT087`) |
-| 3 | agent configuration | sampling kwargs passed directly; `generate_content_config` carrying tools, system_instruction or response_schema; `max_parallel_workers=` on an `LlmAgent` (`AGT085`) |
+| 3 | agent configuration | sampling kwargs passed directly; `generate_content_config` carrying tools, system_instruction, response_schema or `http_options.base_url` (`AGT003`); `max_parallel_workers=` on an `LlmAgent` (`AGT085`) |
 | 4 | tool contracts | no docstring, no `Args:`, untyped parameters, raising instead of returning, no `status`; an `Enum` parameter used as a string (`AGT086`) |
 | 5 | state | `session.state[...] = ...` on a service-fetched session; an instruction `{key}` nothing writes or seeds (`AGT080`) |
 | 6 | App wiring | no `App`, so plugins, caching and resumability cannot reach a run |
@@ -99,13 +99,13 @@ are at `${CLAUDE_SKILL_DIR}/../<skill>/scripts/`.
   `ENV015` is an error when the loader refuses the app directory name (a hyphen,
   dot, space or non-ASCII letter) and an info for a keyword or leading digit.
   `AGT085` (`max_parallel_workers=` on an `LlmAgent`) is an error on every
-  release through 2.14.0; only `--adk-version main` narrows it. Never flag
-  `@node` / `Node`. Main's `version.py` also reads 2.14.0, so ask which build.
+  release through 2.14.1; only `--adk-version main` narrows it. Never flag
+  `@node` / `Node`. Main's `version.py` also reads 2.14.1, so ask which build.
 - **Three 2.14.0 checks.** `AGT086` (error): an `Enum`-typed tool parameter
   compared or used as a string, which 2.14.0 breaks by passing members; fix with
   the member, `.value` or `enum.StrEnum`. `AGT087` (warn): thoughts
   (`include_thoughts=True`, a planner, a remote A2A agent) in a project graded by
-  a judge metric, which reads them as the answer through 2.14.0; fix with
+  a judge metric, which reads them as the answer through 2.14.1; fix with
   `include_thoughts=False` for evals (`model-policy.md`). `AGT088` (info): a
   task marker with a ticket reference in an instruction or skill text, which
   can send the agent on a detour; resolve or delete it.

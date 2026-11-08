@@ -48,7 +48,8 @@ with a message on 2.13.0 and earlier, or when the project pins below 2.14):
 * `--num-runs N` -> `adk eval --num_runs N`: every case runs N times inside one
   call (it overrides `multi_run_config.num_runs`) and one result file holds an
   entry per run with a `repetition_index`; `multi_run_config` decides the
-  verdict across runs.
+  verdict across runs. Main after 2.14.1 (`287c0b0e6`) also prints a case-by-run
+  summary table by default and persists `multi_run_case_summaries`.
 * `--parallelism N` -> `adk eval --parallelism N`: how many cases run at once
   (`e9e8f6156`: flag or argument > config `parallelism` key > default 4);
   through 2.13.0 cases run 4 at a time and the key is ignored.
@@ -109,7 +110,11 @@ PARALLELISM_NOTE = ("`adk eval --parallelism N` (--parallelism N here) and a top
 NUM_RUNS_NOTE = ("`adk eval --num_runs N` (--num-runs N here, 2.14.0 and later) runs every "
                  "case N times in one call, overriding multi_run_config.num_runs, and writes "
                  "one result file with a repetition_index per run; --runs N repeats the whole "
-                 "call on every version and keeps one result file per run")
+                 "call on every version and keeps one result file per run; main after "
+                 "2.14.1 (`287c0b0e6`, no release yet) also prints a case-by-run summary "
+                 "table (status, a P/F/C/- strip per run, passed/decided, pass rate, each "
+                 "cross-run criterion) by default and persists it as multi_run_case_summaries "
+                 "in the result file, which summarize_results.py and pass_at_k.py read")
 
 
 #: Shown by `--dry-run`.

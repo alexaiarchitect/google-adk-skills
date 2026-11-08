@@ -176,7 +176,7 @@ class LayoutInfo:
                     f"`adk` cannot load the app {kind} {name!r}: AgentLoader accepts only "
                     f"letters, digits and underscores and stops with \"ValueError: Invalid "
                     f"agent name: {name!r}. Agent names must be valid Python identifiers "
-                    f"(letters, digits, and underscores only).\" on 2.9.2 through 2.14.0 "
+                    f"(letters, digits, and underscores only).\" on 2.9.2 through 2.14.1 "
                     f"(`adk create` on 2.13.0 still writes such a directory; 2.14.0 refuses "
                     f"the name: \"Invalid agent name {name!r}: must be a valid Python "
                     f"identifier\")"),

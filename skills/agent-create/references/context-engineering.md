@@ -109,8 +109,8 @@ earlier, call the memory tool from the caller and put what it found into
 (`AGT082`; info from 2.14.0). 2.14.0 also passes the caller's `temp:` state to the
 child (`12c7bed76`), returns `input_schema` validation errors to the model instead
 of raising, and compacts the nested history at the caller's threshold.
-**Coming after 2.14.0 (unreleased main, checked at `efc7717bf`):** `AgentTool`
-closes the child runner in a `finally` block (`73cfd62ed`; through 2.14.0 a
+**Coming after 2.14.1 (unreleased main, checked at `287c0b0e6`):** `AgentTool`
+closes the child runner in a `finally` block (`73cfd62ed`; through 2.14.1 a
 delegation that raised or was cancelled left that runner and its toolsets, an MCP
 connection for one, open, which piles up over a long eval batch), and aliased
 `input_schema` fields survive the re-validation (`90d352bdf`).
@@ -215,7 +215,7 @@ Developers Blog, 2026-11-06, https://developers.googleblog.com/agent-distraction
 and verified cleanup; paraphrased, no figures reproduced). AgentTool memory:
 `tools/agent_tool.py` on 2.9.2, 2.13.0 and 2.14.0 (`4e0ac64e3`, `12c7bed76`), the
 sub-runner's memory measured end to end on 2.13.0 and 2.14.0; the child-runner close
-(`73cfd62ed`) and aliases (`90d352bdf`) main-only at `efc7717bf`; compaction counting
+(`73cfd62ed`) and aliases (`90d352bdf`) main-only at `287c0b0e6`; compaction counting
 tool outputs `a72a8ed` (2.14.0 CHANGELOG).
 `adk-python: apps/_configs.py` (`EventsCompactionConfig`, its bounds and
 pairing validator), `apps/compaction.py` (`_ensure_compaction_summarizer`),

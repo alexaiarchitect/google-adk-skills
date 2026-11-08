@@ -146,8 +146,9 @@ in five. Report `pass@1` first; a high `pass@k` is a statement about retries,
 not quality. Five runs separate "usually works" from "often fails" but not 95%
 from 90%: use 10-20 before a release, 50-100 to qualify something that spends
 money. pass^k (all k attempts pass) is the reliability reading; pass@k well
-above it means flaky, not wrong. On main after 2.14.0 a pass-k criterion with
-no `threshold` is informational and never fails a case (`reliability.md`).
+above it means flaky, not wrong. On main after 2.14.1 a pass-k criterion with
+no `threshold` never fails a case, and multi-run results carry per-case
+`multi_run_case_summaries` (pass rate, run counts; `reliability.md`).
 
 ## Decision rules
 

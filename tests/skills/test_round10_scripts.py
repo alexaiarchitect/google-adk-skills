@@ -27,7 +27,8 @@ def _by_id(result, fid):
 
 @pytest.mark.parametrize("args, severity", [
     ((), "warn"), (("--adk-version", "2.13.0"), "warn"), (("--adk-version", "2.9.2"), "warn"),
-    (("--adk-version", "2.14.0"), "warn"), (("--adk-version", "2.14.1"), "info"),
+    (("--adk-version", "2.14.0"), "warn"), (("--adk-version", "2.14.1"), "warn"),
+    (("--adk-version", "2.14.2"), "info"),
     (("--adk-version", "main"), "info"),
 ])
 def test_validator_evs121_severity(run_script, fixtures, args, severity):
@@ -107,7 +108,8 @@ def test_discover_surfaces_evs121(run_script, agent_dir, fixtures, tmp_path):
     (None, "Extra inputs are not permitted"),
     ("2.13.0", "Extra inputs are not permitted"),
     ("2.14.0", "Extra inputs are not permitted"),
-    ("2.14.1", "Input should be greater than or equal to 1"),
+    ("2.14.1", "Extra inputs are not permitted"),
+    ("2.14.2", "Input should be greater than or equal to 1"),
     ("main", "Input should be greater than or equal to 1"),
 ])
 def test_lint_agt085(run_script, agent_dir, version, needle):

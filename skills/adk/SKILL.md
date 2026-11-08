@@ -123,12 +123,14 @@ Six things, in the order they usually matter:
   dot, space or non-ASCII letter; 2.13.0's `adk create` writes such names):
   offer the rename, with every `app_name` reference, before any eval work. As an
   info (a keyword, a leading digit) it loads today; mention it and move on.
-- **The target is ADK 2.14; say which version a finding is about.** Without a
-  probed runner the checks are written for 2.14.0. `CFG077` (`parallelism`) and
+- **The target is ADK 2.14 (2.14.1 is current); say which version a finding is
+  about.** 2.14.1 adds only an Agent Engine tracing fix (`87e53990a`), so every
+  main-only eval fix is still unreleased. Without a probed runner the checks are
+  written for 2.14.x. `CFG077` (`parallelism`) and
   `AGT082` (memory in an `AgentTool`) warn only on 2.13.0 or older; `EVS121`
   (per-turn rubrics), `AGT085` (`LlmAgent(max_parallel_workers=)`) and `AGT087`
-  (judges grading thoughts) stay broken through 2.14.0 and relax only for
-  `--adk-version main`, since a git-main build also reports 2.14.0. New in 2.14.0
+  (judges grading thoughts) stay broken through 2.14.1 and relax only for
+  `--adk-version main`, since a git-main build also reports 2.14.1. New in 2.14.0
   and worth naming when asked: `adk eval --num_runs` / `--parallelism`, the
   eval, user-simulation, A2A and environment classes graduating, Enum tool
   arguments arriving as members (`AGT086`); pass@k criteria (`CFG078`) and

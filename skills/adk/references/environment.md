@@ -60,8 +60,13 @@ services, Workload Identity in CI, and per-project quota and billing.
 Evaluation lives behind an extra:
 
 ```bash
-pip install "google-adk[eval]==2.14.*"     # the target; 2.9 stays compatible
+pip install "google-adk[eval]==2.14.*"     # the target (2.14.1 today); 2.9 stays compatible
 ```
+
+2.14.1 (2026-11-12) is the current release and adds only the Agent Engine
+tracing fix (`87e53990a`: FastAPI's native tracing off on Agent Engine) to
+2.14.0, so a `==2.14.*` pin already picks it up and every "main after 2.14.1"
+note below is still unreleased.
 
 `google.adk.evaluation` swallows the `ImportError` when the extra is missing, so
 the package imports fine and `AgentEvaluator` simply is not exported. The CLI
@@ -87,7 +92,7 @@ Environment variables worth knowing:
   `override_feature_enabled` and `--disable_features` are silently ignored, so a
   test that switched one off to reproduce old behaviour needs another way.
 - `ADK_TELEMETRY_SCHEMA_VERSION_OPT_IN=otel_semconv_1_36` restores the pre-2.13
-  span names (`/adk:agent-debug` `evidence.md`). On main after 2.14.0,
+  span names (`/adk:agent-debug` `evidence.md`). On main after 2.14.1,
   `ADK_DEBUG_ERRORS=1` brings back exception text in A2A and `/trigger/*`
   responses (`d61f4281d`).
 
@@ -130,8 +135,9 @@ ADK_PYTHON=.venv/bin/python python3 <script>
 
 A candidate found by path alone is reported as **unverified** until ADK has
 actually been imported with it. Treat unverified as unknown. A git-main install
-reports `2.14.0` too (main's `version.py` was merged back from the release), so
-ask which build it is before reading a "fixed on main" note as present.
+reports `2.14.1` too (main's `version.py` was merged back from the release), so
+ask which build it is before reading a "fixed on main" note as present, and pass
+`--adk-version main` to the checks for a main build.
 
 ## Eval result storage
 
@@ -160,7 +166,7 @@ There is no `google-adk[gke]` extra; the GKE code executor needs `[extensions]`.
 `adk create <name>` names the directory, and the directory name is the app name
 every later command loads. Keep it to letters, digits and underscores
 (`claims_agent`, not `claims-agent`): `AgentLoader` refuses anything else with
-`ValueError: Invalid agent name` on 2.9.2 through 2.14.0, yet 2.13.0's `adk create`
+`ValueError: Invalid agent name` on 2.9.2 through 2.14.1, yet 2.13.0's `adk create`
 writes such a directory without complaint (measured). 2.14.0 (`3655990f6`) refuses
 it in `adk create`, along with Python keywords: `Invalid agent name 'my-agent':
 must be a valid Python identifier` (exit 2).
@@ -199,3 +205,4 @@ https://developers.googleblog.com/optimizing-a-200000-line-python-codebase-overn
 `adk-recipes: AGENTS.md` (model deprecations), recipe `.env.example` files;
 `adk-docs: docs/api-reference/cli/` (`2af9bb10d`, the `agent_engine` default),
 `docs/integrations/bigquery.md` and `gke-code-executor.md` (`ba6f5f826`; the shim warning measured on 2.9.2 and 2.14.0).
+2.14.1: `git diff v2.14.0 v2.14.1 -- src` (tag `ae1265b13`) touches only `cli/api_server.py` (`87e53990a`) and `version.py`.

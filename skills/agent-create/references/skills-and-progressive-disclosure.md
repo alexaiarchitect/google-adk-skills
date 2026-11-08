@@ -64,7 +64,10 @@ root_agent = Agent(name="claims_agent", model=MODEL, instruction=..., tools=[too
 
 An eval case that expects a skill to activate expects the call
 `load_skill` with `{"skill_name": "claim-policy"}`. The argument is
-`skill_name`, not `name`.
+`skill_name`, not `name`. **Coming after 2.14.1** (main `287c0b0e6`, `c41bc42fb`):
+the `load_skill` result gains `resources`, the skill's bundled paths
+(`references/...`, `assets/...`, `scripts/...`; omitted when there are none), so
+the model can find L3 files without `SKILL.md` listing each one.
 
 Constructor (2.12.0): `SkillToolset(skills=None, *, registry, code_executor,
 environment, skills_folder, script_timeout=300, save_output_artifacts=False,
@@ -237,4 +240,4 @@ artifact caps; `save_output_artifacts` is commit `beaef0d`, in `v2.12.0`),
 `skills/models.py`, `skills/_utils.py`, `features/_feature_registry.py`
 (`SKILL_LIFECYCLE`), `contributing/samples/environment_and_skills/`; every
 signature, tool schema and validation error above measured on the installed
-2.12.0 wheel, with 2.9.2 and 2.11.0 compared for the constructor.
+2.12.0 wheel, with 2.9.2 and 2.11.0 compared for the constructor. The `resources` key: `tools/skill_toolset.py` (`LoadSkillTool`) at main `287c0b0e6`.

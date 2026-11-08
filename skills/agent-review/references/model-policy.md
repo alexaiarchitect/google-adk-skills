@@ -96,7 +96,8 @@ is truncated or wrong, and nothing warns: ADK accepts
 `GenerateContentConfig(max_output_tokens=300)` silently on every version
 (measured on 2.9.2 and 2.13.0). `AGT084` (info) reports a cap below 1024 on an
 agent whose model id is in the plugin's thinking family — `gemini-2.5-*`, every
-`gemini-3*` text model, and the `-latest` aliases (adk-docs lists no thinking
+`gemini-3*` and `gemini-4*` text model (`gemini-4-carbon`, the `long-horizon-harness`
+recipe's default root model, and `gemini-4-argon`), and the `-latest` aliases (adk-docs lists no thinking
 ids, so the family is this plugin's, from the Gemini thinking behaviour the
 article describes). A config that sets `thinking_budget=0` or
 `thinking_level=MINIMAL` is exempt; an id that only resolves at runtime is
@@ -127,23 +128,23 @@ reads as a normal reply.
 A thinking model's reasoning comes back as `thought=True` parts when
 `include_thoughts=True` is set in its `thinking_config`; a `PlanReActPlanner`
 marks its planning as thoughts, and a `RemoteA2aAgent` marks the remote agent's
-in-progress messages as thoughts. **Through 2.14.0 the judge metrics read those
+in-progress messages as thoughts. **Through 2.14.1 the judge metrics read those
 parts as part of the answer** (`llm_as_judge_utils.get_text_from_content` joins
 every text part), so the reasoning is graded with the reply and can pass or fail
 the case:
 
-| Reads thoughts through 2.14.0 | Does not |
+| Reads thoughts through 2.14.1 | Does not |
 |---|---|
 | `final_response_match_v2`, `rubric_based_final_response_quality_v1`, `rubric_based_tool_use_quality_v1`, the `rubric_based_multi_turn_trajectory_quality_v1` dialogue, `hallucinations_v1` (intermediate responses and context too), `per_turn_user_simulator_quality_v1`, `response_evaluation_score`, `safety_v1`, custom metrics that call `get_text_from_content` | `response_match_score` (skips them from 2.14.0, `571670d9f`; 2.13.0 included them), `multi_turn_task_success_v1`, `multi_turn_trajectory_quality_v1`, `multi_turn_tool_use_quality_v1` (structured content keeps the flag), `tool_trajectory_avg_score` |
 
-Main after 2.14.0 (`dd7161f7a`) skips thought parts everywhere, so scores move:
+Main after 2.14.1 (`dd7161f7a`) skips thought parts everywhere, so scores move:
 a thought-only reply (a `PlanReActPlanner` turn without its final-answer marker)
 scores as empty, `hallucinations_v1` can drop, `safety_v1` sees only the visible
 answer. The fix for an eval run is `include_thoughts=False` (thinking still
 happens; only the parts stop coming back); a planner or a remote agent cannot opt
 out, so grade those with `response_match_score` or the Vertex `multi_turn_*`
-metrics, or pin a build with `dd7161f7a` (its `version.py` also reads 2.14.0).
-`lint_agent.py` warns (`AGT087`) on a runner ≤ 2.14.0 or unprobed when such an
+metrics, or pin a build with `dd7161f7a` (its `version.py` also reads 2.14.1).
+`lint_agent.py` warns (`AGT087`) on a runner ≤ 2.14.1 or unprobed when such an
 agent shares a project with a judge-metric config, and reports info when there is
 no config yet.
 
@@ -177,3 +178,5 @@ https://developers.googleblog.com/cost-per-task-using-cheap-classifiers-to-route
 `evaluation/llm_as_judge_utils.py`, `evaluation/response_evaluator.py` (measured on
 2.9.2, 2.13.0 and 2.14.0 with a thought part), `planners/plan_re_act_planner.py`,
 `a2a/agent/_remote_a2a_agent.py`; the fix `dd7161f7a` read on main `efc7717bf`.
+Gemini 4 ids: `adk-recipes: core/python/long-horizon-harness` (`4509af199`, `LHA_ROOT_MODEL`
+and `horizon/models/registry.py`) at `e05958ea5`; adk-docs names neither id.

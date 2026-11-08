@@ -23,7 +23,7 @@ from 2.14.0 that 2.13.0 cannot read (`0894c03`): a rollback after sessions were
 written on 2.14.0 strands them, so roll forward or migrate. Thought parts are
 kept out of memory (`de34d8d` and siblings).
 
-**Coming after 2.14.0 (unreleased main, checked at `efc7717bf`).** Through 2.14.0,
+**Coming after 2.14.1 (unreleased main, checked at `287c0b0e6`).** Through 2.14.1,
 `DatabaseSessionService` and `RedisSessionService` can lose an `app:` or `user:`
 write when two sessions of the same app or user write at once: each saves its own
 copy of the shared row and the last one wins. Main serialises those writes
@@ -173,7 +173,7 @@ ADK", Google Developers Blog, 2026-05-12,
 https://developers.googleblog.com/build-long-running-ai-agents-that-pause-resume-and-never-lose-context-with-adk/
 (its onboarding example retold as an expense claim).
 Concurrent `app:`/`user:` writes: `sessions/database_session_service.py` and
-`integrations/redis/` at main `175682204` (`6b2d45523`), still main-only at `efc7717bf`
+`integrations/redis/` at main `175682204` (`6b2d45523`), still main-only at `287c0b0e6`
 with `a0339b776` and `d09599e48`. `sessions/vertex_ai_session_service.py` (the
 `ValueError` measured on 2.14.0, `968cd86`); Firestore payloads `0894c03` from the
 2.14.0 CHANGELOG.

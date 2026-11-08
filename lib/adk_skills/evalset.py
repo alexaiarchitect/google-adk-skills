@@ -425,6 +425,8 @@ def validate_evalset(
     registered_skills: set[str] | None = None,
     state_key_read: Any = None,
     rubric_types: set[str] | frozenset[str] | None = None,
+    trajectory_args: str | None = None,
+    confirmation_tools: set[str] | frozenset[str] | None = None,
 ) -> GapReport:
     """Check one evalset against what ADK 2.x will accept and what it needs.
 
@@ -444,6 +446,11 @@ def validate_evalset(
     metrics read (an empty set when a config is known and has none), or None
     when no config is known: then every per-invocation rubric judge is assumed,
     for EVS121, whose severity `adk_version` also decides.
+    `trajectory_args` is `LoadedConfig.trajectory_args_mode()` of the config
+    that governs the evalset (None when no config is known: `adk eval`'s
+    default criteria then score `tool_trajectory_avg_score` with EXACT), for
+    EVS123 and EVS124. `confirmation_tools` names the agent's tools built with
+    `require_confirmation=True` (None when no agent was read), for EVS124.
     """
     report = report or GapReport(subject=loaded.path, skill="eval-review")
     path = loaded.path
@@ -552,6 +559,14 @@ def validate_evalset(
         if state_key_read is not None:
             _check_seeded_state(case, index, state_key_read, report, path)
     _check_restraint_under_lenient_match(cases, trajectory_match_type, report, path)
+    for index, case in enumerate(cases):
+        if isinstance(case, dict):
+            _check_expected_call_args(case, index, report, path, adk_version=adk_version,
+                                      trajectory_args=trajectory_args)
+            _check_confirmation_calls(case, index, report, path, adk_version=adk_version,
+                                      trajectory_args=trajectory_args,
+                                      match_type=trajectory_match_type,
+                                      confirmation_tools=confirmation_tools)
     if registered_skills is not None:
         _check_skill_activations(cases, registered_skills, report, path)
     return report
@@ -635,6 +650,196 @@ def _check_restraint_under_lenient_match(
         source="adk-python: evaluation/trajectory_evaluator.py (IN_ORDER and ANY_ORDER "
                "allow additional tool calls)",
     )
+
+
+#: Function calls ADK itself emits around a tool call (`functions.py`): the
+#: confirmation and credential requests and the `request_input` prompt.
+ADK_CLIENT_CALLS = ("adk_request_confirmation", "adk_request_credential", "adk_request_input")
+#: The two `825a3747e` (main after 2.14.1) drops from evaluated tool calls on
+#: both sides (`adk_request_input` stays in the trajectory).
+DROPPED_CLIENT_CALLS = ("adk_request_confirmation", "adk_request_credential")
+CLIENT_CALLS_FIX = "825a3747e"
+NONE_ARGS_FIX = "6e448cf59"
+#: The first release this plugin takes to carry `6e448cf59` and `825a3747e`.
+#: 2.14.1 does not (it ships only `87e53990a`), and main's version.py also
+#: reads 2.14.1, so a git-main runner is treated as the release.
+TRAJECTORY_FIXES_SINCE = "2.14.2"
+_SRC_NONE_ARGS = (
+    "adk-python v2.14.1 (`ae1265b13`): evaluation/trajectory_evaluator.py (`args` "
+    "compared with ==; an expected call without `args` loads as None); main "
+    f"`{NONE_ARGS_FIX}` (2026-11-10), measured 2026-11-14")
+_SRC_CLIENT_CALLS = (
+    "adk-python v2.14.1 (`ae1265b13`): evaluation/eval_case.py (get_all_tool_calls keeps "
+    "adk_request_confirmation / adk_request_credential), flows/llm_flows/functions.py; "
+    f"main `{CLIENT_CALLS_FIX}` (2026-11-10) drops them, measured 2026-11-14")
+
+
+def _expected_calls(case: dict[str, Any]) -> Iterator[tuple[int, int, dict[str, Any]]]:
+    """(invocation index, position, tool_use) for every expected call in a case."""
+    for turn, invocation in enumerate(iter_invocations(case)):
+        data = invocation.get("intermediate_data")
+        if not isinstance(data, dict) or not isinstance(data.get("tool_uses"), list):
+            continue
+        for position, tool_use in enumerate(data["tool_uses"]):
+            if isinstance(tool_use, dict):
+                yield turn, position, tool_use
+
+
+def _runner_words(adk_version: str | None) -> str:
+    return (f"runner {adk_version}" if adk_version is not None
+            else "runner not probed, so written for the 2.14 target")
+
+
+def _check_expected_call_args(
+    case: dict[str, Any], index: int, report: GapReport, path: str, *,
+    adk_version: str | None, trajectory_args: str | None,
+) -> None:
+    """EVS123: an expected tool call with no `args` key, or `args: null`.
+
+    It loads as `args=None`, and `tool_trajectory_avg_score` compares `args`
+    with `==`, so a call the agent records as `{}` scores 0.0 under every
+    match type through 2.14.1 (main after 2.14.1, `6e448cf59`, treats the two
+    alike). One finding per case. Nothing when the governing config does not
+    score trajectories; info when `ignore_args` is on or `custom_metrics`
+    replaces the metric, and on a newer runner.
+    """
+    if trajectory_args == "absent":
+        return
+    missing = [(turn, position, tool_use) for turn, position, tool_use in _expected_calls(case)
+               if tool_use.get("args") is None
+               and str(tool_use.get("name") or "") not in ADK_CLIENT_CALLS]
+    if not missing:
+        return
+    from .env import runner_at_least  # local import: keeps this module light
+
+    shown = ", ".join(
+        f"conversation[{turn}].tool_uses[{position}] {tool_use.get('name') or '?'}"
+        + (" (`args: null`)" if "args" in tool_use else "")
+        for turn, position, tool_use in missing[:4]) + (" ..." if len(missing) > 4 else "")
+    subject = (f"{len(missing)} expected tool call(s) without `args` ({shown})")
+    locator = f"eval_cases[{index}]"
+    fix = ("write `\"args\": {}` for a call that takes no arguments (and the arguments the "
+           "agent passes for one that does)")
+    if trajectory_args in ("custom", "ignore_args"):
+        why = ("`custom_metrics` replaces `tool_trajectory_avg_score` with your own evaluator, "
+               "so ADK's `args` comparison does not run" if trajectory_args == "custom" else
+               "`ignore_args` is on, so `tool_trajectory_avg_score` does not compare `args`")
+        report.add(
+            "EVS123", "info", "evalset",
+            f"{subject}: {why}; the file still loads them as `args=None`, which the built-in "
+            "trajectory metric scores 0.0 against a recorded `{}` through 2.14.1, should the "
+            "config change",
+            path=path, locator=locator, fix=fix, source=_SRC_NONE_ARGS,
+        )
+        return
+    if runner_at_least(adk_version, TRAJECTORY_FIXES_SINCE, unprobed=False):
+        report.add(
+            "EVS123", "info", "evalset",
+            f"{subject}: main after 2.14.1 (`{NONE_ARGS_FIX}`) scores a missing `args` like "
+            f"`{{}}`; {_runner_words(adk_version)} is newer than any release this plugin has "
+            "measured, so check it carries that fix (2.14.1 and earlier score the call 0.0 "
+            "against a recorded `{}`)",
+            path=path, locator=locator,
+            fix=fix + " while the suite must also run on 2.14.1 or earlier",
+            source=_SRC_NONE_ARGS,
+        )
+        return
+    report.add(
+        "EVS123", "warn", "evalset",
+        f"{subject}: `tool_trajectory_avg_score` compares `args` with `==`: a call the agent "
+        "records as `{}` scores 0.0 against `None` under EXACT, IN_ORDER and ANY_ORDER "
+        f"through 2.14.1 (fixed on main after 2.14.1, `{NONE_ARGS_FIX}`; a main checkout "
+        "also reports 2.14.1, so pass `--adk-version main` for one); "
+        + _runner_words(adk_version),
+        path=path, locator=locator, fix=fix, source=_SRC_NONE_ARGS,
+    )
+
+
+def _check_confirmation_calls(
+    case: dict[str, Any], index: int, report: GapReport, path: str, *,
+    adk_version: str | None, trajectory_args: str | None, match_type: str | None,
+    confirmation_tools: set[str] | frozenset[str] | None,
+) -> None:
+    """EVS124: ADK's confirmation / credential calls in a trajectory.
+
+    Through 2.14.1 `get_all_tool_calls` keeps `adk_request_confirmation` and
+    `adk_request_credential`, so the recorded trajectory of a
+    `require_confirmation=True` tool is `[tool, adk_request_confirmation]`;
+    main after 2.14.1 (`825a3747e`) drops both on both sides. (a) An expected
+    framework call is an info on every version: it is what makes EXACT pass
+    through 2.14.1 and is ignored after. (b) An invocation that expects a
+    confirmation-gated tool without the framework call is a warning through
+    2.14.1 and unprobed when the built-in metric scores it with EXACT, else an
+    info.
+    """
+    gated = set(confirmation_tools or ())
+    for turn, invocation in enumerate(iter_invocations(case)):
+        data = invocation.get("intermediate_data")
+        if not isinstance(data, dict) or not isinstance(data.get("tool_uses"), list):
+            continue
+        names = [str(t.get("name") or "") for t in data["tool_uses"] if isinstance(t, dict)]
+        locator = f"eval_cases[{index}].conversation[{turn}].intermediate_data.tool_uses"
+        framework = [n for n in names if n in DROPPED_CLIENT_CALLS]
+        for name in sorted(set(framework)):
+            report.add(
+                "EVS124", "info", "evalset",
+                f"expected call to `{name}`, which ADK emits itself: through 2.14.1 the "
+                "framework call is part of the trajectory and listing it is what makes EXACT "
+                f"pass; main after 2.14.1 (`{CLIENT_CALLS_FIX}`) drops it on both sides, so "
+                "the entry is ignored, never unmatched",
+                path=path, locator=locator,
+                fix="keep it while the suite runs on 2.14.1 or earlier; on a runner with "
+                    f"`{CLIENT_CALLS_FIX}` it can go",
+                source=_SRC_CLIENT_CALLS,
+            )
+        if not gated or "adk_request_confirmation" in names:
+            continue
+        hit = sorted({n for n in names if n in gated})
+        if not hit:
+            continue
+        from .env import runner_at_least  # local import: keeps this module light
+
+        if trajectory_args is None:
+            effective = "EXACT"           # adk eval's default criteria
+        elif trajectory_args in ("compared", "ignore_args"):
+            effective = (match_type or "EXACT").upper()
+            effective = {"0": "EXACT", "1": "IN_ORDER", "2": "ANY_ORDER"}.get(effective, effective)
+        else:
+            effective = None              # custom evaluator, or no trajectory metric
+        newer = runner_at_least(adk_version, TRAJECTORY_FIXES_SINCE, unprobed=False)
+        tools = ", ".join(f"`{n}`" for n in hit)
+        base = (f"{tools} is built with `require_confirmation=True` and this invocation "
+                "expects it without `adk_request_confirmation`: through 2.14.1 the recorded "
+                "trajectory contains `adk_request_confirmation` right after the gated call, so "
+                "an expectation without it scores 0.0 under EXACT and `tool_call_count_v1` "
+                "counts it; main after 2.14.1 ignores the call")
+        fix = ("list `{\"name\": \"adk_request_confirmation\", ...}` right after the gated call "
+               "as the agent records it, or switch `tool_trajectory_avg_score` to IN_ORDER or "
+               "ANY_ORDER")
+        if effective == "EXACT" and not newer:
+            report.add(
+                "EVS124", "warn", "evalset",
+                f"{base} (`{CLIENT_CALLS_FIX}`; a main checkout also reports 2.14.1, so pass "
+                f"`--adk-version main` for one); {_runner_words(adk_version)}",
+                path=path, locator=locator, fix=fix, source=_SRC_CLIENT_CALLS,
+            )
+            continue
+        if newer:
+            why = (f"{_runner_words(adk_version)} is newer than any release this plugin has "
+                   f"measured, so check it carries `{CLIENT_CALLS_FIX}`")
+        elif effective is None:
+            why = ("the built-in `tool_trajectory_avg_score` does not score this config "
+                   "(not configured, or replaced in `custom_metrics`)")
+        else:
+            why = f"`match_type` {effective} allows the extra call, so the score is unaffected"
+        report.add(
+            "EVS124", "info", "evalset",
+            f"{base} ({CLIENT_CALLS_FIX}); {why}",
+            path=path, locator=locator,
+            fix="nothing to change for the score; expect `tool_call_count_v1` one higher per "
+                "confirmation through 2.14.1",
+            source=_SRC_CLIENT_CALLS,
+        )
 
 
 def _validate_case(
@@ -764,11 +969,11 @@ def _validate_case(
 #: multi-turn trajectory judge (TRAJECTORY_QUALITY) scores the last invocation
 #: only, on every version, so differing lists do not lose verdicts there.
 PER_INVOCATION_RUBRIC_TYPES = ("FINAL_RESPONSE_QUALITY", "TOOL_USE_QUALITY")
-#: Main after 2.14.0 that scores each invocation against its own rubrics
-#: (2.14.0 itself still drops the verdicts, measured 2026-11-08).
+#: Main after 2.14.1 that scores each invocation against its own rubrics
+#: (2.14.0 and 2.14.1 still drop the verdicts, measured 2026-11-08 and 2026-11-14).
 PER_INVOCATION_RUBRICS_FIX = "e4f6c3a9c"
 _SRC_PER_INVOCATION = (
-    "adk-python v2.14.0: evaluation/llm_as_judge.py (every prompt formatted before any "
+    "adk-python v2.14.1 (`ae1265b13`): evaluation/llm_as_judge.py (every prompt formatted before any "
     "reply is parsed), evaluation/rubric_based_evaluator.py "
     "(create_effective_rubrics_list, convert_auto_rater_response_to_score); main "
     f"`{PER_INVOCATION_RUBRICS_FIX}`"
@@ -884,36 +1089,37 @@ def _check_invocation_rubrics(
         lost = sorted(lists[first] - lists[last])
         from .env import runner_at_least  # local import: keeps this module light
 
-        # Still broken on 2.14.0, so unprobed (the 2.14 target) warns; an
+        # Still broken on 2.14.1, so unprobed (the 2.14 target) warns; an
         # unparsable version (`main`) is taken as newer, as CFG077 and AGT082 do.
-        # Main's version.py also reads 2.14.0, so a git-main runner warns too.
-        newer = runner_at_least(adk_version, "2.14.1", unprobed=False)
+        # Main's version.py also reads 2.14.1, so a git-main runner warns too.
+        newer = runner_at_least(adk_version, "2.14.2", unprobed=False)
         detail = (f" (conversation[{first}] has {', '.join(map(repr, lost))}, which "
                   f"conversation[{last}] does not)" if lost else "")
         if newer:
             report.add(
                 "EVS121", "info", "evalset",
                 f"invocations carry different {rubric_type} rubric lists{detail}: main after "
-                f"2.14.0 (`{PER_INVOCATION_RUBRICS_FIX}`) scores each invocation against its "
+                f"2.14.1 (`{PER_INVOCATION_RUBRICS_FIX}`) scores each invocation against its "
                 f"own list; runner {adk_version} is newer than any release this plugin has "
-                "measured, so check it carries that fix (2.14.0 and earlier drop an earlier "
+                "measured, so check it carries that fix (2.14.1 and earlier drop an earlier "
                 "turn's verdicts)",
                 path=path, locator=locator,
                 fix="nothing to change on a runner with the fix; keep the lists identical "
-                    "while the suite must also run on 2.14.0 or earlier",
+                    "while the suite must also run on 2.14.1 or earlier",
                 source=_SRC_PER_INVOCATION,
             )
         else:
             report.add(
                 "EVS121", "warn", "evalset",
                 f"conversation[{first}]'s {rubric_type} rubrics differ from "
-                f"conversation[{last}]'s{detail}: through ADK 2.14.0 the rubric judge formats "
+                f"conversation[{last}]'s{detail}: through ADK 2.14.1 the rubric judge formats "
                 "every invocation's prompt first and then matches every response against the "
                 "last invocation's rubric list, so an earlier turn's verdicts on rubrics only "
                 "it carries are dropped with `Rubric <text> not found in the rubrics provided "
                 "to the metric.`, that turn is scored on the rubrics that remain, and the case "
-                "can pass with a failing rubric (fixed on main after 2.14.0, "
-                f"`{PER_INVOCATION_RUBRICS_FIX}`)",
+                "can pass with a failing rubric (fixed on main after 2.14.1, "
+                f"`{PER_INVOCATION_RUBRICS_FIX}`; a main checkout also reports 2.14.1, so "
+                "pass `--adk-version main` for one)",
                 path=path, locator=locator,
                 fix="give every invocation the same rubric list, or move the rubrics to the "
                     f"case level, until a release includes `{PER_INVOCATION_RUBRICS_FIX}`",
@@ -1136,7 +1342,8 @@ def _validate_invocation(
             if not name:
                 report.add("EVS035", "error", "evalset", "tool use is missing `name`",
                            path=path, locator=tool_locator, source=_SRC_EVAL_CASE)
-            elif tool_known is not None and not tool_known(str(name)):
+            elif (tool_known is not None and not tool_known(str(name))
+                  and str(name) not in ADK_CLIENT_CALLS):
                 report.add(
                     "EVS036", "error", "evalset",
                     f"expected call to {name!r}, which the agent does not define",

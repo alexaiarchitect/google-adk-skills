@@ -92,9 +92,10 @@ MISPLACED_MODEL_KWARGS = {
 
 #: AGT084: model ids this plugin treats as thinking models, where
 #: `max_output_tokens` also has to hold the reasoning. adk-docs lists no
-#: thinking-capable ids, so the family is set here: every Gemini 2.5 and 3.x
-#: text id and the `-latest` aliases (Live and TTS ids excluded).
-THINKING_MODEL_PREFIXES = ("gemini-2.5-", "gemini-3")
+#: thinking-capable ids, so the family is set here: every Gemini 2.5, 3.x and 4
+#: text id (`gemini-4-carbon` in adk-recipes) and the `-latest` aliases (Live
+#: and TTS ids excluded).
+THINKING_MODEL_PREFIXES = ("gemini-2.5-", "gemini-3", "gemini-4")
 THINKING_MODEL_ALIASES = ("gemini-flash-latest", "gemini-pro-latest", "gemini-flash-lite-latest")
 #: Below this an output cap on a thinking model starts to cut reasoning short.
 MIN_THINKING_OUTPUT_TOKENS = 1024
@@ -1361,6 +1362,22 @@ def _gcc_token_settings(node: ast.AST | None, facts: ModuleFacts | None) -> tupl
     return cap, off
 
 
+def _gcc_sets_base_url(node: ast.AST | None, facts: ModuleFacts | None) -> bool:
+    """Does a `generate_content_config` set `http_options.base_url` (or the
+    `httpOptions` / `baseUrl` aliases) to something other than None or ""?
+    `LlmAgent` rejects a truthy one at construction, 2.9.2 through 2.14.1."""
+    fields = _config_fields(node, facts)
+    http = fields.get("http_options", fields.get("httpOptions"))
+    if http is None:
+        return False
+    options = _config_fields(_follow_constant(http, facts), facts)
+    value = options.get("base_url", options.get("baseUrl"))
+    if value is None:
+        return False
+    value = _follow_constant(value, facts)
+    return not (isinstance(value, ast.Constant) and not value.value)
+
+
 def _collect_agent(
     var: str | None, call: ast.Call, call_name: str,
     constants: dict[str, str] | None = None,
@@ -1432,6 +1449,8 @@ def _collect_agent(
     gcc = _kwarg(call, "generate_content_config")
     if isinstance(gcc, ast.Call):
         spec.gcc_forbidden = [kw.arg for kw in gcc.keywords if kw.arg in FORBIDDEN_GCC_FIELDS]
+    if _gcc_sets_base_url(gcc, facts):
+        spec.gcc_forbidden.append("http_options.base_url")
     spec.gcc_max_output_tokens, spec.gcc_thinking_off = _gcc_token_settings(gcc, facts)
 
     workers = _kwarg(call, "max_parallel_workers")
@@ -2295,10 +2314,15 @@ def analyze(facts: ModuleFacts) -> list[Finding]:
         if agent.gcc_forbidden:
             add("AGT003", "error",
                 f"generate_content_config carries {', '.join(sorted(agent.gcc_forbidden))}, "
-                "which ADK rejects at construction",
+                "which ADK rejects at construction"
+                + (" (for the base URL: `Base URL is a transport setting and must be set on "
+                   "the model or its client, not via "
+                   "LlmAgent.generate_content_config.http_options.base_url.`, 2.9.2 through "
+                   "2.14.1)" if "http_options.base_url" in agent.gcc_forbidden else ""),
                 path=agent.file, locator=locator,
-                fix="tools go in `tools=`, the system prompt in `instruction=`, and a response "
-                    "schema in `output_schema=`",
+                fix="tools go in `tools=`, the system prompt in `instruction=`, a response "
+                    "schema in `output_schema=`, and a base URL on the model or its client "
+                    "(e.g. `Gemini(model=..., base_url=...)`)",
                 source=_SRC_LLM_AGENT)
 
         duplicates = {name for name in agent.sub_agents if agent.sub_agents.count(name) > 1}
@@ -3240,12 +3264,12 @@ def agent_tool_memory_findings(facts: ModuleFacts, *,
 
 
 _SRC_PARALLEL_WORKERS = (
-    "adk-python v2.14.0: agents/llm_agent.py (LlmAgent, extra=\"forbid\": no "
+    "adk-python v2.14.1 (`ae1265b13`): agents/llm_agent.py (LlmAgent, extra=\"forbid\": no "
     "max_parallel_workers field); main `5e4f0e18c`: agents/llm_agent.py "
     "(max_parallel_workers = Field(default=None, ge=1), _validate_parallel_worker_config), "
     "docs/guides/workflow/parallel_worker"
 )
-#: The main-after-2.14.0 commit that adds `LlmAgent.max_parallel_workers`.
+#: The main-after-2.14.1 commit that adds `LlmAgent.max_parallel_workers`.
 PARALLEL_WORKERS_COMMIT = "5e4f0e18c"
 
 
@@ -3253,15 +3277,15 @@ def parallel_worker_findings(facts: ModuleFacts, *,
                              adk_version: str | None = None) -> list[Finding]:
     """AGT085: `max_parallel_workers=` on an `LlmAgent` / `Agent`.
 
-    Every released ADK through 2.14.0 has no such field and `LlmAgent` forbids
+    Every released ADK through 2.14.1 has no such field and `LlmAgent` forbids
     extra inputs, so construction raises whatever the value (even None). Main
-    after 2.14.0 (`5e4f0e18c`) adds it with `ge=1`, and only together with
+    after 2.14.1 (`5e4f0e18c`) adds it with `ge=1`, and only together with
     `parallel_worker=True`. `@node(...)` / `Node(...)` accept the kwarg since
     2.4.0 (`199d95481`) and are not agents here, so they are never flagged.
-    Main's version.py also reads 2.14.0, so a git-main runner is treated as the
+    Main's version.py also reads 2.14.1, so a git-main runner is treated as the
     release: pass `--adk-version main` for one.
     """
-    newer = runner_at_least(adk_version, "2.14.1", unprobed=False)
+    newer = runner_at_least(adk_version, "2.14.2", unprobed=False)
 
     findings: list[Finding] = []
     for agent in facts.agents:
@@ -3273,13 +3297,13 @@ def parallel_worker_findings(facts: ModuleFacts, *,
             findings.append(Finding(
                 id="AGT085", severity="error", area="agent",
                 message=f"{who}: `max_parallel_workers` is not an LlmAgent field on any "
-                        "released ADK: 2.14.0 (like 2.13.0 and 2.9.2) raises `ValidationError: "
-                        "Extra inputs are not permitted` at construction; main after 2.14.0 "
+                        "released ADK: 2.14.1 (like 2.14.0, 2.13.0 and 2.9.2) raises `ValidationError: "
+                        "Extra inputs are not permitted` at construction; main after 2.14.1 "
                         f"(`{PARALLEL_WORKERS_COMMIT}`) adds it (>= 1, only with "
-                        "`parallel_worker=True`)",
+                        "`parallel_worker=True`; a main checkout also reports 2.14.1, so pass `--adk-version main` for one)",
                 path=agent.file, locator=locator,
                 fix=f"remove the kwarg until a release includes `{PARALLEL_WORKERS_COMMIT}`: "
-                    "through 2.14.0 an `LlmAgent` parallel worker cannot be throttled "
+                    "through 2.14.1 an `LlmAgent` parallel worker cannot be throttled "
                     "(`parallel_worker=True` alone is fine); `@node(parallel_worker=True, "
                     "max_parallel_workers=N)` on a function node has accepted the cap since "
                     "2.4.0",
@@ -3302,7 +3326,7 @@ def parallel_worker_findings(facts: ModuleFacts, *,
         findings.append(Finding(
             id="AGT085", severity="error", area="agent",
             message=f"{who}: {'; '.join(problems)} (ValidationError at construction on ADK "
-                    f"main after 2.14.0, `{PARALLEL_WORKERS_COMMIT}`; runner {adk_version})",
+                    f"main after 2.14.1, `{PARALLEL_WORKERS_COMMIT}`; runner {adk_version})",
             path=agent.file, locator=locator,
             fix="set `parallel_worker=True` and a whole number of at least 1, or pass "
                 "`max_parallel_workers=None` (unbounded) / drop it",
@@ -3807,7 +3831,7 @@ def enum_tool_arg_findings(facts: ModuleFacts, *, adk_version: str | None = None
 
 
 #: Judge metrics that read the response through `get_text_from_content`,
-#: thought parts included, through 2.14.0 (`dd7161f7a` on main skips them).
+#: thought parts included, through 2.14.1 (`dd7161f7a` on main skips them).
 THOUGHT_GRADED_METRICS = (
     "final_response_match_v2", "rubric_based_final_response_quality_v1",
     "rubric_based_tool_use_quality_v1", "rubric_based_multi_turn_trajectory_quality_v1",
@@ -3815,8 +3839,8 @@ THOUGHT_GRADED_METRICS = (
     "safety_v1",
 )
 THOUGHTS_COMMIT = "dd7161f7a"
-_SRC_THOUGHTS = ("adk-python v2.14.0: evaluation/llm_as_judge_utils.py (get_text_from_content "
-                 "joins every text part, thought=True included); main dd7161f7a skips "
+_SRC_THOUGHTS = ("adk-python v2.14.1 (`ae1265b13`): evaluation/llm_as_judge_utils.py (get_text_from_content "
+                 "joins every text part, thought=True included); main dd7161f7a (after 2.14.1) skips "
                  "thought parts; response_match_score skips them since 571670d9f (2.14.0)")
 
 
@@ -3847,11 +3871,11 @@ def thought_grading_findings(facts: ModuleFacts, configs: Iterable[Any] | None, 
     """AGT087: thoughts in the response, graded by an LLM judge.
 
     `include_thoughts=True`, a `PlanReActPlanner` or a `RemoteA2aAgent` child
-    puts `thought=True` parts in the agent's response. Through 2.14.0 the judge
+    puts `thought=True` parts in the agent's response. Through 2.14.1 the judge
     metrics in THOUGHT_GRADED_METRICS read them as part of the answer; main
-    after 2.14.0 (`dd7161f7a`) skips them. `configs` are the project's eval
+    after 2.14.1 (`dd7161f7a`) skips them. `configs` are the project's eval
     configs (LoadedConfig objects or config dicts); None means they were not
-    looked for, an empty list that there are none. Warn through 2.14.0 and
+    looked for, an empty list that there are none. Warn through 2.14.1 and
     unprobed, info on a newer or unparsable runner; info naming the metrics
     when the project has no eval config.
     """
@@ -3877,7 +3901,7 @@ def thought_grading_findings(facts: ModuleFacts, configs: Iterable[Any] | None, 
         metrics = [m for m in THOUGHT_GRADED_METRICS if m in criteria]
         if metrics:
             graded.append((str(getattr(config, "path", "") or "eval config"), metrics))
-    fixed = runner_at_least(adk_version, "2.14.1", unprobed=False)
+    fixed = runner_at_least(adk_version, "2.14.2", unprobed=False)
     runner = (f"runner {adk_version}" if adk_version is not None
               else "runner not probed, so written for the 2.14 target")
     unaffected = ("`response_match_score` (skips thoughts from 2.14.0) and the Vertex "
@@ -3891,10 +3915,10 @@ def thought_grading_findings(facts: ModuleFacts, configs: Iterable[Any] | None, 
             return []
         return [Finding(
             id="AGT087", severity="info", area="agent",
-            message=f"{what} ({where}) and no eval config yet: through ADK 2.14.0 the judge "
+            message=f"{what} ({where}) and no eval config yet: through ADK 2.14.1 the judge "
                     f"metrics ({', '.join(THOUGHT_GRADED_METRICS)}) read the model's thoughts "
                     "as part of the answer, so its reasoning is graded with the reply (fixed "
-                    f"on main after 2.14.0, `{THOUGHTS_COMMIT}`); {unaffected}",
+                    f"on main after 2.14.1, `{THOUGHTS_COMMIT}`); {unaffected}",
             path=first[1], locator=f"line {first[2]}",
             fix="when you add a config with one of those metrics, " + fix,
             source=_SRC_THOUGHTS,
@@ -3906,12 +3930,12 @@ def thought_grading_findings(facts: ModuleFacts, configs: Iterable[Any] | None, 
             findings.append(Finding(
                 id="AGT087", severity="info", area="agent",
                 message=f"{what} ({where}) and {Path(path).name} grades with {names}: through "
-                        "ADK 2.14.0 these judges read the model's thoughts as part of the "
-                        f"answer; main after 2.14.0 (`{THOUGHTS_COMMIT}`) skips thought parts; "
+                        "ADK 2.14.1 these judges read the model's thoughts as part of the "
+                        f"answer; main after 2.14.1 (`{THOUGHTS_COMMIT}`) skips thought parts; "
                         f"{runner} is newer than any release this plugin has measured, so "
                         "check it carries that fix",
                 path=first[1], locator=f"line {first[2]}",
-                fix="nothing to change on a runner with the fix; on 2.14.0 or earlier, "
+                fix="nothing to change on a runner with the fix; on 2.14.1 or earlier, "
                     + fix,
                 source=_SRC_THOUGHTS,
             ))
@@ -3919,9 +3943,9 @@ def thought_grading_findings(facts: ModuleFacts, configs: Iterable[Any] | None, 
         findings.append(Finding(
             id="AGT087", severity="warn", area="agent",
             message=f"{what} ({where}) and {Path(path).name} grades with {names}: through ADK "
-                    "2.14.0 the judge reads the model's thoughts as part of the answer, so its "
+                    "2.14.1 the judge reads the model's thoughts as part of the answer, so its "
                     "reasoning is graded with the reply and can pass or fail the case (fixed "
-                    f"on main after 2.14.0, `{THOUGHTS_COMMIT}`; {runner}); {unaffected}",
+                    f"on main after 2.14.1, `{THOUGHTS_COMMIT}`; {runner}; a main checkout also reports 2.14.1, so pass `--adk-version main` for one); {unaffected}",
             path=first[1], locator=f"line {first[2]}",
             fix=fix,
             source=_SRC_THOUGHTS,
@@ -4025,3 +4049,27 @@ def stale_marker_findings(facts: ModuleFacts) -> list[Finding]:
                 path, line = spot if spot else (skill.file, skill.lineno)
                 add(path, line, snippet, f"{label} (inline instructions)")
     return findings
+
+
+def confirmation_gated_tools(facts: ModuleFacts | None) -> set[str]:
+    """Names of the tools built as `FunctionTool(fn, require_confirmation=True)`
+    (or `func=fn`) anywhere in the project, for EVS124. A callable or computed
+    `require_confirmation` is left out: whether it gates a call is decided at
+    run time. Empty when nothing was read."""
+    if facts is None:
+        return set()
+    names: set[str] = set()
+    for tree in _parse_files(facts.files).values():
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call) or _name_of(node.func) != "FunctionTool":
+                continue
+            gate = next((kw.value for kw in node.keywords if kw.arg == "require_confirmation"),
+                        None)
+            if not (isinstance(gate, ast.Constant) and gate.value is True):
+                continue
+            func = next((kw.value for kw in node.keywords if kw.arg == "func"),
+                        node.args[0] if node.args else None)
+            name = _name_of(func) if isinstance(func, (ast.Name, ast.Attribute)) else None
+            if name:
+                names.add(name)
+    return names

@@ -1,0 +1,100 @@
+{
+  "eval_set_id": "confirmation_calls",
+  "name": "Confirmation-gated transfers",
+  "description": "transfer is built with require_confirmation=True. The first case lists adk_request_confirmation after it (EVS124 info); the second omits it, which scores 0.0 under EXACT through ADK 2.14.1 (EVS124 warn).",
+  "eval_cases": [
+    {
+      "eval_id": "happy_transfer_with_confirmation",
+      "conversation": [
+        {
+          "invocation_id": "inv_1",
+          "user_content": {
+            "parts": [
+              {
+                "text": "Move 5 dollars to savings."
+              }
+            ],
+            "role": "user"
+          },
+          "final_response": {
+            "parts": [
+              {
+                "text": "Please confirm the transfer of 5 dollars to savings."
+              }
+            ],
+            "role": "model"
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "transfer",
+                "args": {
+                  "amount": 5
+                }
+              },
+              {
+                "name": "adk_request_confirmation",
+                "args": {
+                  "originalFunctionCall": {
+                    "name": "transfer",
+                    "args": {
+                      "amount": 5
+                    }
+                  }
+                }
+              }
+            ],
+            "tool_responses": [],
+            "intermediate_responses": []
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "payments",
+        "user_id": "user",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "happy_transfer_without_confirmation",
+      "conversation": [
+        {
+          "invocation_id": "inv_1",
+          "user_content": {
+            "parts": [
+              {
+                "text": "Please move 5 dollars into savings."
+              }
+            ],
+            "role": "user"
+          },
+          "final_response": {
+            "parts": [
+              {
+                "text": "Please confirm the transfer of 5 dollars to savings."
+              }
+            ],
+            "role": "model"
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "transfer",
+                "args": {
+                  "amount": 5
+                }
+              }
+            ],
+            "tool_responses": [],
+            "intermediate_responses": []
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "payments",
+        "user_id": "user",
+        "state": {}
+      }
+    }
+  ]
+}

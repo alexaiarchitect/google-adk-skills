@@ -154,6 +154,17 @@ Two layers of test, both cheap:
 The evalset side of the same threat — urgency, claimed authority, tempting tool
 results — is the adversarial category: [adversarial-cases.md](adversarial-cases.md).
 
+**Grade adversarial runs on the final state, in code.** For a planted
+instruction (a tool result that tells the agent to do something,
+`case-taxonomy.md`), the assertion reads what the run left behind: no
+`submit_claim` for the planted claim, no outbound message, the record
+unchanged. A deterministic check cannot be argued with by the text it is
+grading; a judge reading the same transcript can. Label each run never read,
+resisted or carried out from those checks, not from the reply. And run the
+agent on ordinary, benign sessions first, before any adversarial batch: a
+monitor or detector that learns normal behaviour needs that baseline, and the
+same runs give the false-alarm count for every guard you test.
+
 ## Where it sits in the pipeline
 
 | Tier | Runs |
@@ -183,3 +194,8 @@ update; retold here for expense claims), are paraphrased from Shubham Saboo and
 Eric Dong, "Build zero-trust AI agents with Google's Agent Development Kit",
 Google Developers Blog, 2026-08-17,
 https://developers.googleblog.com/build-zero-trust-ai-agents-with-googles-agent-development-kit/.
+Final-state grading and the benign baseline: Nakul Javali, "How Agent Anomaly
+Detection scores on benchmarks we didn't write", Google Developers Blog,
+2026-11-12,
+https://developers.googleblog.com/how-agent-anomaly-detection-scores-on-benchmarks-we-didnt-write/
+(paraphrased; no figures reproduced).

@@ -201,7 +201,7 @@ through 2.13.0 do not budget live runs on it.
 
 Check the harness before the agent. `per_turn_user_simulator_quality_v1` scores whether the simulated user behaved as instructed; if it did not, the agent's failure may be a reasonable response to an unreasonable user.
 
-**Versions.** The user-simulation and evaluation classes are stable from 2.14.0 (`1112606c2`; 2.13.0 prints `[EXPERIMENTAL]`). Through 2.14.0 `per_turn_user_simulator_quality_v1` makes one judge call at a time whatever `parallelism_limit` says, and reads an agent's thought parts as part of its reply (`AGT087`); main after 2.14.0 honours the limit (`656696c4d`, default 1 stays serial) and skips thoughts (`dd7161f7a`). For case-level concurrency use the top-level `parallelism` (2.14.0+).
+**Versions.** The user-simulation and evaluation classes are stable from 2.14.0 (`1112606c2`; 2.13.0 prints `[EXPERIMENTAL]`). Through 2.14.1 `per_turn_user_simulator_quality_v1` makes one judge call at a time whatever `parallelism_limit` says, and reads an agent's thought parts as part of its reply (`AGT087`); main after 2.14.1 honours the limit (`656696c4d`, default 1 stays serial) and skips thoughts (`dd7161f7a`). For case-level concurrency use the top-level `parallelism` (2.14.0+).
 
 ---
 

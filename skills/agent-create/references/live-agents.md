@@ -179,16 +179,31 @@ saving off for cascade agents you resume on 2.13.0. The `/run_live` WebSocket no
 closes with code **1007** on a malformed client frame and **1000** when the run
 ends (`3b227d6`); a client or test that treated any close as an error, or waited
 for a different code, needs updating. Live usage reports reach `token_usage_v1`
-(`8cd3b12c8`, `/adk:eval-criteria` `metric-catalog.md`).
+(`8cd3b12c8`, `/adk:eval-criteria` `metric-catalog.md`). With `save_live_blob=True`
+2.14.0 also saves the image frames the user sends (camera or screen share) as an
+`application/zip` artifact per turn plus a `file_data` reference (`3cd8742`);
+2.13.0 saves audio only, so size the artifact store and treat the frames as user
+data. 2.14.1 adds only the Agent Engine tracing fix (`87e53990a`).
 
-### Coming after 2.14.0 (unreleased main, checked at `efc7717bf`)
+### Coming after 2.14.1 (unreleased main, checked at `287c0b0e6`)
 
 On a barge-in with `save_live_blob=True`, main yields `interrupted` before saving
-the model's cached audio (`907414b7e`); through 2.14.0 the save comes first, and
+the model's cached audio (`907414b7e`); through 2.14.1 the save comes first, and
 with a network artifact store such as `GcsArtifactService` each save is an
 upload, so a client keeps playing queued audio over the user. `turn_complete`
 still follows the saved audio. A barge-in latency case run on 2.14.0 with blob
 saving on measures the store, not the agent.
+
+Every live function call runs in its own background task (`e5dd820da`):
+`behavior` and `response_scheduling` go only on the declaration, responses are
+yielded one event per call in the order they finish, a raising live tool answers
+with an error response instead of ending the run, and at a normal end running
+non-streaming calls get up to 10 s. Finished responses are yielded before a
+connection error is re-raised (`1a0ddabf1`). Code that called the internal
+helper gets `DeprecationWarning: handle_function_calls_live is deprecated:
+run_live no longer uses it, there is no replacement outside run_live, and it
+will be removed in a future version.` A live eval that asserted response order
+should assert the set of responses instead.
 
 ---
 
@@ -208,6 +223,8 @@ Voice Agent That Never Goes Silent using ADK", Google Developers Blog,
 https://developers.googleblog.com/step-by-step-guide-build-a-voice-agent-that-never-goes-silent-using-adk/
 (the one quoted line is theirs). `live/` (`e4a824f24`, `50ab3b5e9`) and the
 `/run_live` close codes (`3b227d6`) in 2.14.0; `live/_live_llm_flow.py` (`907414b7e`)
-main-only at `efc7717bf`. Worked example: `adk-recipes`
+and `flows/llm_flows/tools/_live_caller.py`, `_functions.py` (`e5dd820da`,
+`1a0ddabf1`) main-only at `287c0b0e6`; image frames: `adk-docs:
+docs/live/configuration.md` (`b8958e47d`). Worked example: `adk-recipes`
 `core/python/adk-voice-agent/{README.md,AGENTS.md,docs/architecture.md}` at
 `584a7e634` (Apache-2.0; described, not copied).

@@ -42,9 +42,9 @@ def describe(name: str) -> str:
             "automatically on every 2.10 eval run.",
             "",
         ])
-    elif spec.since == "2.14.1":
+    elif spec.since == "2.14.2":
         lines.extend([
-            "**Main after 2.14.0 only.** No released ADK through 2.14.0 registers it: "
+            "**Main after 2.14.1 only.** No released ADK through 2.14.1 registers it: "
             "`adk eval` logs `" + spec.name + " not found in registry.` and the metric reads "
             "NOT_EVALUATED (validate_config.py reports CFG079). It needs a runner built "
             "from main.",

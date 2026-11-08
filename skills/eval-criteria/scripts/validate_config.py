@@ -15,11 +15,11 @@ time), an info from 2.14.0, and an error on every version when 2.14.0 would
 reject the value (< 1 or not a whole number). `multi_run_config` (CFG072 info,
 CFG073 errors) is read by `adk eval` from 2.14.0 and ignored through 2.13.0.
 A `pass_at_k` / `pass_hat_k` entry in `cross_run_criteria` (CFG078) is
-ignored through 2.13.0 (warn), fails the whole config load on 2.14.0 (error),
+ignored through 2.13.0 (warn), fails the whole config load on 2.14.0 and 2.14.1 (error),
 and on a newer runner (`--adk-version main`) needs `k` >= 1 and no more than
 the run count (`--num-runs`, else `num_runs`, else 1), and is informational
 without a `threshold` (info). `criteria.tool_parameter_match` (CFG079) is an
-error through 2.14.0 and unprobed (no release registers it: the metric reads
+error through 2.14.1 and unprobed (no release registers it: the metric reads
 NOT_EVALUATED); on a newer runner a `match_type`, matcher `type` or `tolerance`
 that `ToolParameterMatchCriterion` rejects is an error (an unknown `type` is an
 info when the agent project calls `register_arg_matcher`), and IN_ORDER, the
@@ -102,8 +102,8 @@ def main(argv: list[str] | None = None) -> int:
     # four efficiency metrics exist from 2.10 on), CFG072 (multi_run_config is
     # read from 2.14.0), CFG076 (the multi-turn trajectory judge crashes on
     # built-in tools through 2.13.0), CFG077 (the `parallelism` key is read from
-    # 2.14.0), CFG078 (pass-k criteria exist only on main after 2.14.0) and
-    # CFG079 (`tool_parameter_match`, main after 2.14.0 only). An unprobed runner
+    # 2.14.0), CFG078 (pass-k criteria exist only on main after 2.14.1) and
+    # CFG079 (`tool_parameter_match`, main after 2.14.1 only). An unprobed runner
     # is taken to be the 2.14 target.
     adk_version = args.adk_version
     if adk_version is None and not args.no_probe:

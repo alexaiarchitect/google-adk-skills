@@ -111,7 +111,7 @@ def test_pass_k_fails_the_whole_config_on_2_14_0(entry, quoted, version):
                                       "source"}
 
 
-@pytest.mark.parametrize("version", ["main", "2.14.1", "2.15.0"])
+@pytest.mark.parametrize("version", ["main", "2.14.2", "2.15.0"])
 def test_pass_k_on_a_newer_runner(version):
     findings = _cfg([{"method": "pass_at_k", "k": 3, "threshold": 0.8},
                      {"method": "pass_hat_k", "k": 2}], num_runs=3, version=version)
@@ -344,7 +344,7 @@ def test_thinking_fixture_matrix():
     facts = extract_module(FIXTURES / "agents" / "thinking_judged")
     config = load_config(FIXTURES / "agents" / "thinking_judged" / "tests/eval/test_config.json")
     for version, severity in ((None, "warn"), ("2.13.0", "warn"), ("2.14.0", "warn"),
-                              ("2.14.1", "info"), ("main", "info")):
+                              ("2.14.1", "warn"), ("2.14.2", "info"), ("main", "info")):
         [finding] = thought_grading_findings(facts, [config], adk_version=version)
         assert finding.id == "AGT087" and finding.severity == severity, version
         assert "final_response_match_v2" in finding.message and "dd7161f7a" in finding.message
@@ -452,7 +452,7 @@ def test_agt085_and_evs121_still_apply_to_2_14_0():
     assert "Extra inputs are not permitted" in error.message and "2.14.0" in error.message
     evalset = load_evalset(FIXTURES / "evalsets" / "per_invocation_rubrics.evalset.json")
     [warn] = _ids(validate_evalset(evalset, adk_version="2.14.0").findings, "EVS121")
-    assert warn.severity == "warn" and "through ADK 2.14.0" in warn.message
+    assert warn.severity == "warn" and "through ADK 2.14.1" in warn.message
     [info] = _ids(validate_evalset(evalset, adk_version="main").findings, "EVS121")
     assert info.severity == "info"
 

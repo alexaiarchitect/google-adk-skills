@@ -147,6 +147,23 @@ Third-party sinks read the same spans; ADK's docs link CoreWeave's Agent Lens
 (from the Weave integration page), which groups an agent's conversations, turns
 and tool calls.
 
+## Production sessions in BigQuery
+
+For a failure seen in production, `BigQueryAgentAnalyticsPlugin` (`google.adk.plugins`)
+keeps what a sampled trace or a log line loses: every agent, model and tool event
+as a row in a table you own (`agent_events` by default), linked by `span_id` and
+`parent_span_id`, with `latency_ms` and the model's `usage_metadata`. Rebuild the
+suspect session as its full tool-invocation tree (which call came from which
+model turn, with which arguments and response), then split tokens per turn:
+prompt, cached, thought and output apart. A turn whose thought tokens dwarf its
+answer points at the thinking budget (`AGT084`); a stable prefix with no cached
+tokens points at the cache; a turn that grows every time points at history. On
+main after 2.14.1, rows from a nested `AgentTool` run carry `parent_session_id`
+and `parent_invocation_id` under `attributes.adk` (`5ce1d0c15`). Which content
+gets logged is a decision, not a default to accept (`/adk:agent-create`
+`app-and-plugins.md`); the eval views over the same table are in
+`/adk:eval-analyze` `result-schema.md`.
+
 ## Eval results
 
 `<agent_dir>/.adk/eval_history/*.evalset_result.json` holds, per case, both the
@@ -208,3 +225,11 @@ distinction is paraphrased from Vlad Kolesnikov, "From 'vibe checks' to
 continuous evaluation: engineering reliable AI agents", Google Cloud blog,
 2026-02-28,
 https://cloud.google.com/blog/topics/developers-practitioners/from-vibe-checks-to-continuous-evaluation-engineering-reliable-ai-agents.
+BigQuery rows: `plugins/bigquery_agent_analytics_plugin.py` read at tag
+`v2.14.1` (`table_id`, `parent_span_id`, `latency_ms`, the `usage_metadata` token
+columns) and at main `287c0b0e6` (`5ce1d0c15`). Tool-invocation trees and
+per-turn token splits as evidence: Kate Grinevskaja and Snigdha Jha, "New AI
+agent observability and governance across BigQuery and Looker", Google Cloud
+Blog, 2026-11-14,
+https://cloud.google.com/blog/products/data-analytics/enterprise-ai-agent-observability-with-bigquery-and-looker
+(paraphrased; no figures reproduced).

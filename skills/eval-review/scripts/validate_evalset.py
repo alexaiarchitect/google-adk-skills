@@ -22,12 +22,20 @@ An `eval_set_id` or `app_name` that starts with a drive letter (`c:...`) is
 EVS076: an error on 2.13+ (ADK raises when it saves the results), a warning
 below or when the version is unknown. A multi-turn case whose invocations carry
 different rubric lists (case-level plus the invocation's own, kept by `type` the
-way the judge keeps them) is EVS121: a warning through 2.14.0 or when the
+way the judge keeps them) is EVS121: a warning through 2.14.1 or when the
 version is unknown, since the judge then drops an earlier turn's verdicts; info
-on a newer runner (`--adk-version main`: main's version.py also reads 2.14.0). With a config, only the rubric types its rubric-based metrics
+on a newer runner (`--adk-version main`: main's version.py also reads 2.14.1). With a config, only the rubric types its rubric-based metrics
 read count. Invocation rubrics get the same shape checks as case-level ones
 (EVS080-085), and a `rubric_id` repeated across the case/invocation merge is
 EVS122.
+
+An expected tool call with no `args` key (or `args: null`) is EVS123: a
+warning through 2.14.1 or unprobed, where `tool_trajectory_avg_score` scores it
+0.0 against a recorded `{}`; info on a newer runner, with `ignore_args`, or when
+`custom_metrics` replaces the metric. EVS124: an expected `adk_request_confirmation`
+/ `adk_request_credential` (info on every version), and an expected
+`require_confirmation=True` tool without the confirmation call (warn through
+2.14.1 or unprobed under EXACT, the default; info otherwise).
 
 Exit codes: 0 clean, 1 findings, 2 bad target.
 """
@@ -44,7 +52,9 @@ from adk_skills.eval_config import load_config  # noqa: E402
 from adk_skills.evalset import load_evalset, stats, validate_evalset  # noqa: E402
 from adk_skills.layout import EVALSET_SUFFIXES, detect_layout  # noqa: E402
 from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport  # noqa: E402
-from adk_skills.tools_ast import collect_state_keys, extract_module, tool_resolver  # noqa: E402
+from adk_skills.tools_ast import (  # noqa: E402
+    collect_state_keys, confirmation_gated_tools, extract_module, tool_resolver,
+)
 
 
 def collect_evalsets(target: Path) -> list[Path]:
@@ -114,8 +124,10 @@ def main(argv: list[str] | None = None) -> int:
     known_tools = None
     registered_skills = None
     state_key_read = None
+    confirmation_tools = None
     if agent_dir and Path(agent_dir).exists():
         facts = extract_module(agent_dir)
+        confirmation_tools = confirmation_gated_tools(facts)
         resolver = tool_resolver(facts)
         known_tools = facts.bound_tool_names or None
         registered_skills = facts.registered_skill_names
@@ -127,6 +139,7 @@ def main(argv: list[str] | None = None) -> int:
     reference_metrics = True
     match_type = None
     rubric_types = None
+    trajectory_args = None
     config_path = args.config
     if not config_path:
         for candidate in layout.configs:
@@ -139,6 +152,7 @@ def main(argv: list[str] | None = None) -> int:
             reference_metrics = loaded_config.has_reference_metrics()
             match_type = loaded_config.trajectory_match_type()
             rubric_types = loaded_config.rubric_types()
+            trajectory_args = loaded_config.trajectory_args_mode()
 
     def rel(path: str | None) -> str | None:
         if not path:
@@ -156,6 +170,8 @@ def main(argv: list[str] | None = None) -> int:
         "config": rel(config_path),
         "reference_metrics_configured": reference_metrics,
         "trajectory_match_type": match_type,
+        "trajectory_args": trajectory_args,
+        "confirmation_tools": sorted(confirmation_tools) if confirmation_tools is not None else None,
         "expected_app_name": layout.expected_app_name(),
         "registered_skills": sorted(registered_skills) if registered_skills is not None else None,
         "adk_version": args.adk_version,
@@ -176,6 +192,8 @@ def main(argv: list[str] | None = None) -> int:
             registered_skills=registered_skills,
             state_key_read=state_key_read,
             rubric_types=rubric_types,
+            trajectory_args=trajectory_args,
+            confirmation_tools=confirmation_tools,
         )
         if isinstance(loaded.doc, dict):
             totals["cases"] += stats(loaded.doc)["cases"]

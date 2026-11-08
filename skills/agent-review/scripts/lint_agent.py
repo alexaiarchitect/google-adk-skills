@@ -15,13 +15,13 @@ Fourteen dimensions:
    `RemoteA2aAgent`) while an eval config grades it with an LLM judge
    (`final_response_match_v2`, `rubric_based_*`, `hallucinations_v1`,
    `per_turn_user_simulator_quality_v1`, `response_evaluation_score`,
-   `safety_v1`) (AGT087: warn through 2.14.0 or unprobed, where the judge reads
+   `safety_v1`) (AGT087: warn through 2.14.1 or unprobed, where the judge reads
    the thoughts as part of the answer; info with a newer `--adk-version`, and
    info when the project has no eval config yet)
 3. agent configuration — the kwargs that raise at construction, including
-   `max_parallel_workers=` on an LlmAgent/Agent (AGT085: error through 2.14.0 or
+   `max_parallel_workers=` on an LlmAgent/Agent (AGT085: error through 2.14.1 or
    unprobed, where the field does not exist; with an `--adk-version` newer than
-   2.14.0 or `main`, an error only for a value below 1 or a missing
+   2.14.1 or `main`, an error only for a value below 1 or a missing
    `parallel_worker=True`)
 4. tool contracts — docstrings, type hints, return shapes, raising versus
    returning; an Enum-annotated parameter used as a string (AGT086: compared
@@ -125,7 +125,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="the ADK release the agent runs on, when known (e.g. 2.9.2, "
                              "2.13.0, 2.14.0, main); AGT074 then says when SkillLifecycleConfig "
                              "does not exist yet, 2.13.0 or earlier turns AGT082 into a warning "
-                             "and AGT086 into an info, and a version newer than 2.14.0 (or "
+                             "and AGT086 into an info, and a version newer than 2.14.1 (or "
                              "main) relaxes AGT085 and turns AGT087 into an info")
     args = parser.parse_args(argv)
 
@@ -212,7 +212,7 @@ def main(argv: list[str] | None = None) -> int:
                    path=agent.file,
                    fix="if the agent should ever refuse, say so in the instruction")
 
-    # 3. agent configuration: max_parallel_workers is not an LlmAgent field through 2.14.0
+    # 3. agent configuration: max_parallel_workers is not an LlmAgent field through 2.14.1
     report.extend(parallel_worker_findings(facts, adk_version=args.adk_version))
     # 4. tool contracts: Enum-annotated parameters arrive as members from 2.14.0
     report.extend(enum_tool_arg_findings(
@@ -239,7 +239,7 @@ def main(argv: list[str] | None = None) -> int:
     configs = [loaded.doc for loaded in loaded_configs]
     report.extend(streaming_tool_findings(
         facts, configs, env_model=dotenv_value(layout.agent_dir, "MODEL_NAME")))
-    # 2. model policy: thoughts in the response, graded by an LLM judge through 2.14.0
+    # 2. model policy: thoughts in the response, graded by an LLM judge through 2.14.1
     report.extend(thought_grading_findings(facts, loaded_configs,
                                            adk_version=args.adk_version))
 

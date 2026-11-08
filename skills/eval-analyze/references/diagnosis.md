@@ -78,7 +78,7 @@ rationale before changing anything: it separates two different problems.
 A rubric that fails intermittently across otherwise identical runs is usually the
 second kind, and `num_samples: 1` makes it worse.
 
-**A judge that grades reasoning.** Through 2.14.0 the judge metrics read
+**A judge that grades reasoning.** Through 2.14.1 the judge metrics read
 `thought=True` parts as part of the answer, so on an agent with
 `include_thoughts=True`, a `PlanReActPlanner` or a remote A2A sub-agent the
 rationale can quote the reasoning rather than the reply. That is a harness
@@ -126,7 +126,7 @@ was right by luck, next time the real value will be different.
 
 Sources: this plugin's `lib/adk_skills/trajectory.py`;
 `adk-python: evaluation/trajectory_evaluator.py`, `evaluation/hallucinations_v1.py`,
-`evaluation/llm_as_judge_utils.py` (thought parts read through 2.14.0, skipped on
+`evaluation/llm_as_judge_utils.py` (thought parts read through 2.14.1, skipped on
 main `dd7161f7a`), `docs/guides/evaluation/eval_config/index.md` at `efc7717bf`
 (pass@k and pass^k). Detours: Sam Saccone and Madhuri Garikapati, "Agent
 Distraction", Google Developers Blog, 2026-11-06,

@@ -52,6 +52,17 @@ holds one `EvalCaseResult` per run of each case, each carrying a 0-based
 repeats within one file, each entry is labelled "run k/N" (`repeat`, `repeats`)
 and `RunResult.case_groups()` returns the runs of each case together, so a
 comparison can take the per-case mean instead of letting the last run win.
+
+One shape from main after 2.14.1 (`287c0b0e6`, no release yet) is read when
+present: `multi_run_case_summaries`, ADK's own per-case verdict across the runs
+(`MultiRunCaseSummary`: `eval_set_id`, `eval_id`, `final_eval_status`,
+`num_runs`, `passed_runs`, `failed_runs`, `crashed_runs`, `not_evaluated_runs`,
+`pass_rate` over the decided runs, `overall_eval_metric_results`,
+`metric_methods`, `cross_run_results` of `MethodResult` `name` / `value` /
+`threshold` / `status` / `note`, `max_crashed_runs`). Main writes it `null` for
+a single run; `null` or absent leaves `RunResult.multi_run_summaries` None and
+everything else unchanged. When it is there, the analyzers prefer it to their
+own aggregation of the repeated entries.
 """
 
 from __future__ import annotations
@@ -283,6 +294,78 @@ class CaseResult:
 
 
 @dataclass
+class MethodResult:
+    """How one rule judged the runs of a case (`MethodResult`, main after 2.14.1):
+    a cross-run criterion, or the method a metric was judged with."""
+    name: str
+    value: float | None
+    threshold: float | None
+    status: str
+    note: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class MultiRunSummary:
+    """ADK's persisted verdict for one case across its runs
+    (`MultiRunCaseSummary`, main after 2.14.1, `287c0b0e6`)."""
+    eval_id: str
+    status: str
+    eval_set_id: str = ""
+    num_runs: int = 0
+    passed_runs: int = 0
+    failed_runs: int = 0
+    crashed_runs: int = 0
+    not_evaluated_runs: int = 0
+    #: Passed over decided (passed + failed) runs; None when no run was decided.
+    pass_rate: float | None = None
+    max_crashed_runs: int = 0
+    metrics: list[MetricResult] = field(default_factory=list)
+    metric_methods: dict[str, MethodResult] = field(default_factory=dict)
+    cross_run_results: list[MethodResult] = field(default_factory=list)
+
+    @property
+    def decided_runs(self) -> int:
+        return self.passed_runs + self.failed_runs
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "eval_id": self.eval_id,
+            "eval_set_id": self.eval_set_id,
+            "status": self.status,
+            "num_runs": self.num_runs,
+            "passed_runs": self.passed_runs,
+            "failed_runs": self.failed_runs,
+            "crashed_runs": self.crashed_runs,
+            "not_evaluated_runs": self.not_evaluated_runs,
+            "decided_runs": self.decided_runs,
+            "pass_rate": self.pass_rate,
+            "max_crashed_runs": self.max_crashed_runs,
+            "metrics": [m.to_dict() for m in self.metrics],
+            "metric_methods": {k: v.to_dict() for k, v in self.metric_methods.items()},
+            "cross_run_results": [r.to_dict() for r in self.cross_run_results],
+        }
+
+
+def run_strip(group: Iterable[CaseResult]) -> str:
+    """One letter per run, in run order, the way main's summary table prints
+    it: P passed, F failed, C crashed (failed with no metric result), - neither."""
+    ordered = sorted(enumerate(group), key=lambda pair: (
+        pair[1].repetition_index is None, pair[1].repetition_index or 0, pair[0]))
+    letters = []
+    for _, case in ordered:
+        if case.status == "PASSED":
+            letters.append("P")
+        elif case.status == "FAILED":
+            letters.append("F" if case.gate_metrics() else "C")
+        else:
+            letters.append("-")
+    return "".join(letters)
+
+
+@dataclass
 class RunResult:
     path: str
     eval_set_id: str = ""
@@ -290,6 +373,15 @@ class RunResult:
     timestamp: float | None = None
     cases: list[CaseResult] = field(default_factory=list)
     error: str | None = None
+    #: `multi_run_case_summaries` (main after 2.14.1); None when the file has
+    #: none (every release, and main's single runs, which write `null`).
+    multi_run_summaries: list[MultiRunSummary] | None = None
+
+    def multi_run_summary(self, eval_id: str) -> MultiRunSummary | None:
+        for summary in self.multi_run_summaries or []:
+            if summary.eval_id == eval_id:
+                return summary
+        return None
 
     @property
     def ok(self) -> bool:
@@ -399,7 +491,7 @@ class RunResult:
         return None
 
     def summary(self) -> dict[str, Any]:
-        return {
+        out = {
             "path": self.path,
             "eval_set_id": self.eval_set_id,
             "app_name": self.app_name,
@@ -411,6 +503,12 @@ class RunResult:
             "efficiency": self.efficiency(),
             "cache_hit_ratio": self.token_means()["cache_hit_ratio"],
         }
+        if self.multi_run_summaries is not None:
+            groups = self.case_groups()
+            out["multi_run_case_summaries"] = [
+                {**s.to_dict(), "runs": run_strip(groups.get(s.eval_id, []))}
+                for s in self.multi_run_summaries]
+        return out
 
     def to_dict(self) -> dict[str, Any]:
         return {**self.summary(), "case_results": [c.to_dict() for c in self.cases]}
@@ -618,7 +716,59 @@ def parse_result(path: Path | str) -> RunResult:
             case.repetition_index = repetition
         run.cases.append(case)
     _label_repeats(run)
+    summaries = _get(raw, "multi_run_case_summaries")
+    if isinstance(summaries, list):
+        run.multi_run_summaries = [
+            _multi_run_summary(entry, run.eval_set_id) for entry in summaries
+            if isinstance(entry, dict)]
     return run
+
+
+def _number(value: Any) -> float | None:
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return float(value)
+    return None
+
+
+def _count(value: Any) -> int:
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
+
+
+def _method_result(entry: Any, name: str | None = None) -> MethodResult | None:
+    if not isinstance(entry, dict):
+        return None
+    note = _get(entry, "note")
+    return MethodResult(
+        name=str(_get(entry, "name", default=name or "?") or name or "?"),
+        value=_number(_get(entry, "value")),
+        threshold=_number(_get(entry, "threshold")),
+        status=status_name(_get(entry, "status")),
+        note=str(note) if note is not None else None,
+    )
+
+
+def _multi_run_summary(entry: dict[str, Any], eval_set_id: str) -> MultiRunSummary:
+    methods = _get(entry, "metric_methods") or {}
+    cross = _get(entry, "cross_run_results") or []
+    return MultiRunSummary(
+        eval_id=str(_get(entry, "eval_id", default="?") or "?"),
+        status=status_name(_get(entry, "final_eval_status")),
+        eval_set_id=str(_get(entry, "eval_set_id", default=eval_set_id) or eval_set_id),
+        num_runs=_count(_get(entry, "num_runs")),
+        passed_runs=_count(_get(entry, "passed_runs")),
+        failed_runs=_count(_get(entry, "failed_runs")),
+        crashed_runs=_count(_get(entry, "crashed_runs")),
+        not_evaluated_runs=_count(_get(entry, "not_evaluated_runs")),
+        pass_rate=_number(_get(entry, "pass_rate")),
+        max_crashed_runs=_count(_get(entry, "max_crashed_runs")),
+        metrics=_metric_results(_get(entry, "overall_eval_metric_results", default=[]) or []),
+        metric_methods={
+            str(name): result for name, value in (methods.items() if isinstance(methods, dict)
+                                                  else [])
+            if (result := _method_result(value, str(name))) is not None},
+        cross_run_results=[r for r in (_method_result(e) for e in
+                                       (cross if isinstance(cross, list) else [])) if r],
+    )
 
 
 def _label_repeats(run: RunResult) -> None:

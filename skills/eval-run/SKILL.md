@@ -104,7 +104,7 @@ Never `adk eval` alone in CI. A project with no pytest gate gets one from
 - **Repeat runs with `--runs N`, not `num_runs`.** `AgentEvaluator(num_runs=N)`
   averages scores across runs, which hides the variance you are measuring.
   `--runs N` keeps each run's results separate so `/adk:eval-analyze` can compute
-  pass@k, on every version. On 2.14.0 `--num-runs N` passes `adk eval
+  pass@k, on every version. From 2.14.0 `--num-runs N` passes `adk eval
   --num_runs N` instead (one call, one result file with a `repetition_index` per
   run); it is refused on an older runner.
 - **Concurrency is 4 cases unless 2.14.0 says otherwise.** `--parallelism N`

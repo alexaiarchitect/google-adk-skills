@@ -44,7 +44,7 @@ def my_metric(
 
 The return may be an `EvaluationResult` **or** an awaitable of one:
 `_CustomMetricEvaluator` checks `inspect.isawaitable` and awaits it, so an
-`async def` works with no extra registration. **Coming after 2.14.0** (main,
+`async def` works with no extra registration. **Coming after 2.14.1** (main,
 `67b217d00`): a sync function runs in `asyncio.to_thread`, several at once up to
 `parallelism`, with no running event loop, so it must not touch shared mutable
 state or call `asyncio.get_running_loop()`.

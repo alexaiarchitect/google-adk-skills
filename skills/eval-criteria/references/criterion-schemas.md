@@ -37,7 +37,7 @@ An object carries the threshold plus whatever that metric supports:
 |---|---|---|
 | `BaseCriterion` | simple metrics | `include_intermediate_responses_in_final` — **and nothing else**, in particular no `judge_model_options` |
 | `ToolTrajectoryCriterion` | `tool_trajectory_avg_score` | `match_type`, `ignore_args` |
-| `ToolParameterMatchCriterion` | `tool_parameter_match`, **main after 2.14.0 only** (`04ba41209`; not registered in 2.14.0, which reads it NOT_EVALUATED; `CFG079`) | `match_type` (default `IN_ORDER`, pairs calls by name alone), `args_matcher` (a `ToolArgsMatcher`; `metric-catalog.md`) |
+| `ToolParameterMatchCriterion` | `tool_parameter_match`, **main after 2.14.1 only** (`04ba41209`; not registered in 2.14.0 or 2.14.1, which read it NOT_EVALUATED; `CFG079`) | `match_type` (default `IN_ORDER`, pairs calls by name alone), `args_matcher` (a `ToolArgsMatcher`; `metric-catalog.md`) |
 | `LlmAsAJudgeCriterion` | `final_response_match_v2` | `judge_model_options` |
 | `RubricsBasedCriterion` | the three rubric metrics | `judge_model_options`, `rubrics` |
 | `HallucinationsCriterion` | `hallucinations_v1` | `judge_model_options`, `evaluate_intermediate_nl_responses` |
@@ -171,7 +171,7 @@ four at a time.
 | `custom_methods` | `{name: {code_config, uses_scores}}` | your own combining or counting methods |
 
 `multi_run_config` takes both key styles and forbids extras, so a misspelling
-(`num_run`) fails the load. **`AgentEvaluator` and `adk web` ignore it on 2.14.0**
+(`num_run`) fails the load. **`AgentEvaluator` and `adk web` ignore it on 2.14.0 and 2.14.1**
 (the docs: "ignore these keys for now"); `AgentEvaluator` keeps its own `num_runs=2`.
 `validate_config.py` reports the block as `CFG072` (info), a malformed one as
 `CFG073` (error).
@@ -180,20 +180,20 @@ four at a time.
 |---|---|---|---|
 | `pass_rate` | 2.14.0 | `threshold` (0–1) required | share of runs that passed, against the threshold |
 | a counting `custom_methods` name (`uses_scores: false`) | 2.14.0 | `threshold` required | your rule |
-| `pass_at_k` | main after 2.14.0 (`5c7a8297e`) | `k` ≥ 1 required; `threshold` optional | **capability**: the chance that at least one of k runs passes, 1 − C(n−c, k)/C(n, k) |
-| `pass_hat_k` | main after 2.14.0 | same | **reliability**: the chance that all k pass, C(c, k)/C(n, k) |
+| `pass_at_k` | main after 2.14.1 (`5c7a8297e`) | `k` ≥ 1 required; `threshold` optional | **capability**: the chance that at least one of k runs passes, 1 − C(n−c, k)/C(n, k) |
+| `pass_hat_k` | main after 2.14.1 | same | **reliability**: the chance that all k pass, C(c, k)/C(n, k) |
 
 At k = 1 both equal `pass_rate`. A `pass_hat_k` well below `pass_at_k` marks a case
 the agent can pass but not consistently: flaky rather than wrong. On main a pass-k
 rule without a `threshold` is **informational** — printed only with
 `--print_detailed_results`, never passing or failing the case — and `k` larger than
 the effective run count (`--num_runs`, else `num_runs`) loads but `adk eval` stops
-with a usage error before inference. **On 2.14.0 a pass-k entry fails the whole
+with a usage error before inference. **On 2.14.0 and 2.14.1 a pass-k entry fails the whole
 config load**: `{"method": "pass_at_k", "k": 3}` gives `threshold Field required`
 plus `k Extra inputs are not permitted`; with no `k` it is `Unknown method:
 'pass_at_k'`. A plain `"pass_rate"` in `cross_run_scoring` is refused because it
 needs a threshold of its own. `validate_config.py` reports pass-k rules as
-`CFG078`: warn through 2.13.0 (ignored), error on 2.14.0 and unprobed, and on a
+`CFG078`: warn through 2.13.0 (ignored), error on 2.14.0, 2.14.1 and unprobed, and on a
 newer runner error for a missing, < 1 or too-large `k`, info without a threshold.
 On a release, compute pass@k from repeated runs (`run_evals.py --runs N`, then
 `pass_at_k.py`).

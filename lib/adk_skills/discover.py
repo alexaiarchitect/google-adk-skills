@@ -30,7 +30,7 @@ from .results import find_result_files, latest_per_evalset, parse_result
 from .tools_ast import (
     LLM_AGENT_CALLS, PLUGIN_EXPORTS, ModuleFacts, agent_tool_memory_findings,
     parallel_worker_findings,
-    builtin_model_tools, cache_suite_findings,
+    builtin_model_tools, cache_suite_findings, confirmation_gated_tools,
     compaction_suite_findings, enum_tool_arg_findings, extract_module,
     skill_lifecycle_findings, stale_marker_findings, thought_grading_findings, tool_resolver,
 )
@@ -564,6 +564,11 @@ class Discovery:
                     self.primary_config.rubric_types() if self.primary_config
                     and self.primary_config.ok else None
                 ),
+                trajectory_args=(
+                    self.primary_config.trajectory_args_mode() if self.primary_config
+                    and self.primary_config.ok else None
+                ),
+                confirmation_tools=confirmation_gated_tools(self.facts) if self.facts else None,
             )
 
     def _add_config_findings(self, report: GapReport) -> None:

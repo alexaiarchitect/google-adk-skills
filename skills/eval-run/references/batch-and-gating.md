@@ -85,7 +85,7 @@ through on a 2.14+ runner and refuse them on an older one (exit 2, with the
 `--runs` alternative). `--runs N` is still the portable batch: it repeats the
 whole call on every version and keeps one result file per run, which is what
 `pass_at_k.py` and `compare_runs.py` read. Through 2.13.0 `multi_run_config` and
-`parallelism` are dropped silently (`CFG072`, `CFG077`). Main after 2.14.0
+`parallelism` are dropped silently (`CFG072`, `CFG077`). Main after 2.14.1
 (`5c7a8297e`) adds `pass_at_k` / `pass_hat_k` cross-run criteria, informational
 without a threshold (`run_evals.py --print-detailed-results` shows them); 2.14.0
 refuses them (`CFG078`).

@@ -26,7 +26,7 @@ the first non-`None`), and each is sync or async.
 | Hook | Return a value to |
 |---|---|
 | `before_agent_callback` | skip the agent, returning your `Content` |
-| `after_agent_callback` | replace the output |
+| `after_agent_callback` | add your `Content` as an extra event after the agent's own output, which is still emitted |
 | `before_model_callback` | skip the model call, returning your `LlmResponse` |
 | `after_model_callback` | replace the response |
 | `on_model_error_callback` | suppress the error with a response |
@@ -34,7 +34,7 @@ the first non-`None`), and each is sync or async.
 | `after_tool_callback` | replace the tool result |
 | `on_tool_error_callback` | suppress the error with a result |
 
-**Return `None` to continue.** Returning a value is an override, which is why an
+**Return `None` to continue.** Returning a value is an override (an addition, for `after_agent_callback`), which is why an
 accidental `return {}` from a `before_tool_callback` silently disables the tool.
 
 ## Plugins: per app
@@ -80,12 +80,18 @@ Built-ins worth knowing — **and where each one actually imports from**, becaus
 - **Integrations** (Teams and fsspec are experimental): `TeamsRunner` (`c4376a657`, `google-adk[teams]`) serves a runner to Microsoft Teams; `FsspecArtifactService` (`6bf806a01`, behind `FSSPEC_ARTIFACT_SERVICE`, `google-adk[fsspec]`) reads and lists artifacts over fsspec but cannot save; `MongoDbMemoryService(retrieval_mode=..., memory_ttl_days=...)` (`1c84bb955`) adds vector recall and expiry; `OpenAIDecisionsClassifier` (`aa98d18`); classifier calls carry `google-adk-classifier/<version>+<kind>` labels (`7bfe227f0`); eval-view SQL moves to template files (`6b0171729`) and gains `eval_view_mode` (`5762ef81f`).
 - **A2A graduates** (`95d4a5660`): no experimental warning on `RemoteA2aAgent` and friends ([workflow-graphs.md](workflow-graphs.md)).
 
-### Coming after 2.14.0 (unreleased main, checked at `efc7717bf`)
+### Coming after 2.14.1 (unreleased main, checked at `287c0b0e6`)
 
 - **BigQuery eval views** (`10b716235`, `16898f30c`, `5e83dd5b2`): failed tool calls get `{"error": ...}` responses, human-in-the-loop and transfer requests stop counting as tool calls, a turn with a truncated payload is not eval-ready, protected columns cannot be denied, and the eval query builders are exported without the BigQuery extra.
 - **`append_event` isolates what it stores** (`a0339b776`): `InMemorySessionService` keeps copies, so mutating an event or session after appending it no longer rewrites history (a test relying on that breaks on main).
 - **Remote A2A peers and `/trigger/*` callers no longer see exception text** (`d61f4281d`): a fixed summary plus an opaque id; `ADK_DEBUG_ERRORS=1` restores the detail.
 - **An MCP tool call retries once after the server drops the session** (`10711d053`); `SqliteSessionService` waits up to 30 s on a busy database (`d09599e48`).
+- **Nested `AgentTool` runs keep their own invocation state** (`5ce1d0c15`): with `include_plugins=True` the child run records the caller's invocation id, so tracing and `BigQueryAgentAnalyticsPlugin` attribute nested rows to their parent (`parent_session_id`, `parent_invocation_id` under `attributes.adk`) and the eval views score only top-level conversations; opt-in `BigQueryLoggerConfig.response_text_key` adds a sanitised `content.text_summary` to `AGENT_RESPONSE` rows. Memory inside an `AgentTool` is unchanged (`AGT082`).
+- **Credentials are masked in telemetry** (`b6952874a`): the span serializer writes `<redacted>` for credential types (`AuthCredential`, `OAuth2Auth`, `ServiceAccount` and the rest of one shared list that `AutoTracingPlugin`'s argument capture also uses).
+
+### Logging conversations to BigQuery: decide what is kept
+
+`BigQueryAgentAnalyticsPlugin` streams every event of an ADK agent, tool calls and their arguments included, into a table you own (`table_id` defaults to `agent_events`); `/adk:agent-debug` `evidence.md` reads it. Google's own data agents in BigQuery and Looker show the governance worth copying: conversation logging is switched on per agent by its owners or editors, not by default; operational telemetry (request counts, latency, tokens, spans) is kept apart from content and excludes prompts, responses, thoughts and generated SQL; and logging is skipped, failing closed, for any turn whose data source uses row-level security, column policy tags or dynamic masking, while a logging error never interrupts the user. With the plugin: log content only where you decided to (`event_allowlist` / `event_denylist`, `content_formatter`, `log_multi_modal_content=False`), keep the dataset under the same access controls as the data the agent reads, and leave sessions over governed data out.
 
 ### Tool-call integrity (2.11)
 
@@ -160,7 +166,13 @@ see or edit a payload), and refuse the never-allowed cases in a
 line: an instruction steers the model but is "not an execution boundary". So a
 constraint that matters lives in a callback, a plugin or a confirmation gate, not
 only in the instruction, and the suite holds a case for the approve path and one
-for the reject path.
+for the reject path. An anomaly-detection study on public benchmarks (Javali,
+below) lands on the same layers from the other end: limit each agent's tools to
+what its task needs, block a risky call before it runs (a callback or plugin that
+denies a call the user's request does not justify), require a person's approval
+for high-impact actions such as payments, outbound email or data sharing, and
+treat a detector reading traces afterwards as the last layer: it reports, it
+does not block.
 
 **Policies are contracts.** An instruction ("never approve above the limit") is a soft constraint that an injected prompt, a prompt rewrite or a model upgrade can undo. A rule that must hold lives outside the model: a `before_tool_callback` or plugin that checks tool arguments against fixed bounds, a deterministic gateway for secrets and jailbreak phrasing, Model Armor, a sandboxed code executor for generated code. Test the enforcement directly — a blocked token, a hijack prompt, an out-of-bounds update, an allowed one — and the agent end to end with the policy-contract behaviour from `gen_test_eval.py --behavioral` (`/adk:eval-create` `behavioral-tests.md`).
 
@@ -201,7 +213,7 @@ confirmed absent from 2.9.2,
 (`a84d978`), `agents/base_agent.py` (`6031bb1`), the `[otel]` extra in the 2.13.0
 wheel's `METADATA`. In 2.14.0 (read at `dfd534a88`, `ee8720162`, `70e1cbde7`, `175682204` and
 confirmed against tag `93814c347`): `c54b253eb`, `4496bef70`, `2084efbe1`
-(`agents/_callback_metadata.py`), `cec52fc00`, `73b6790`; main-only at `efc7717bf`:
+(`agents/_callback_metadata.py`), `cec52fc00`, `73b6790`; main-only at `287c0b0e6`:
 `a0339b776`, `d61f4281d`, `10711d053`, `d09599e48`. Governed change:
 Nawalgaria, "Architecting Governed, Self-Evolving AI Agents on Google Cloud",
 Google Developers Blog, 2026-10-22,
@@ -226,3 +238,4 @@ https://cloud.google.com/blog/topics/developers-practitioners/the-devfest-commun
 `utils/_callback_pipeline.py` (`36cb10ddc`), `labs/classifiers/` (`7bfe227f0`),
 `integrations/mongodb/_memory_service.py` (`1c84bb955`), all in 2.14.0;
 `plugins/reflect_retry_tool_plugin.py` (`03b4fbcee`; the `TypeError` measured on 2.9.2 and 2.13.0, the kwargs accepted on 2.14.0); `plugins/bigquery_agent_analytics_plugin.py` and `plugins/_bigquery_agent_analytics_sql_utils.py` (`10b716235`, `16898f30c`, `5e83dd5b2`, main-only; `eval_view_mode` is `5762ef81f`, in 2.14.0).
+Main-only at `287c0b0e6`: `tools/agent_tool.py`, `agents/invocation_context.py` and the BigQuery plugin (`5ce1d0c15`), `telemetry/_serialization.py` and `utils/_credential_names.py` (`b6952874a`); `after_agent_callback` adding an event measured on 2.9.2 and 2.14.1; `table_id`, `event_denylist`, `content_formatter` read at tag `v2.14.1`. Tiered layers: Nakul Javali, "How Agent Anomaly Detection scores on benchmarks we didn't write", Google Developers Blog, 2026-11-12, https://developers.googleblog.com/how-agent-anomaly-detection-scores-on-benchmarks-we-didnt-write/. Conversation logging: Kate Grinevskaja and Snigdha Jha, "New AI agent observability and governance across BigQuery and Looker", Google Cloud Blog, 2026-11-14, https://cloud.google.com/blog/products/data-analytics/enterprise-ai-agent-observability-with-bigquery-and-looker (both paraphrased; no figures reproduced).

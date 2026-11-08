@@ -181,6 +181,29 @@ behaviours gated in an ADK project, translate each case: `prompt` becomes the
 user turn, `tool_called` an expected tool use, the MUST sentences per-case
 rubrics, and the threshold a decision you write into `eval_config.json`.
 
+## Expected calls a release scores 0.0
+
+Two shapes pass on main after 2.14.1 but fail `tool_trajectory_avg_score` on
+every release through 2.14.1 (measured on 2.14.1):
+
+- **A call with no arguments: always write `"args": {}`.** An expected call
+  written `{"name": "get_current_time"}` loads with `args = None`, and through
+  2.14.1 that is not equal to the `{}` an actual no-argument call can carry
+  (the OpenAI and Interactions integrations record `{}`), so the case scores
+  0.0 under EXACT, IN_ORDER and ANY_ORDER alike. Main (`6e448cf59`) treats the
+  two as equal. `EVS123` flags the missing key; adding it is safe everywhere.
+- **A confirmation-gated tool** (`require_confirmation=True`, or a tool calling
+  `tool_context.request_confirmation`). Through 2.14.1 the run records the
+  framework call `adk_request_confirmation` right after the gated call, so an
+  expectation that lists only the gated call scores 0.0 under EXACT (the
+  default) and `tool_call_count_v1` counts both. Either use IN_ORDER or
+  ANY_ORDER, which tolerate the extra call, or, to keep EXACT on a release,
+  copy the recorded `adk_request_confirmation` call (name and `args`, with its
+  `originalFunctionCall` and `toolConfirmation`) from a run into the
+  expectation right after the gated call. Main (`825a3747e`) drops
+  `adk_request_confirmation` and `adk_request_credential` from both sides, so
+  that listed entry is ignored there, not unmatched (`EVS124`).
+
 ## Versioning an evalset with its agent
 
 An evalset is a specification of the agent it was written against, so the two
@@ -218,3 +241,6 @@ layers, one repo: a tour of google/adk-recipes", Google Developers Blog,
 https://developers.googleblog.com/three-layers-one-repo-a-tour-of-googleadk-recipes/.
 Background reading: the LinkedIn Learning course "Evaluating AI Agents with
 Google ADK", which covers the dev-UI evaluation workflow.
+No-argument and confirmation calls: `evaluation/trajectory_evaluator.py` and
+`evaluation/eval_case.py` (`get_all_tool_calls`), measured on 2.14.1 and main
+`287c0b0e6` (`6e448cf59`, `825a3747e`).

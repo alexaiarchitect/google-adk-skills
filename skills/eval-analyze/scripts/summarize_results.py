@@ -26,6 +26,13 @@ For each failing case it reports:
 * **repeated runs** of one case inside one result file (ADK 2.14.0 and later,
   `multi_run_config.num_runs` or `adk eval --num_runs` above 1) are labelled "run k/N", by
   `repetition_index` when the file carries it.
+* ADK's own **multi-run summary** when the file carries one
+  (`multi_run_case_summaries`, main after 2.14.1, `287c0b0e6`): per case the
+  final status, the runs strip (P passed, F failed, C crashed, - neither),
+  passed over decided runs with the pass rate, and each cross-run criterion.
+  It is preferred to the per-run counts: the exit code follows its final
+  statuses. A `null` or absent field (every release; main's single runs)
+  changes nothing.
 
     summarize_results.py <agent-dir | result.json | --dir eval_history>
                          [--latest] [--eval-id ID] [--format json|md]
@@ -49,7 +56,7 @@ from adk_skills.report import (  # noqa: E402
 )
 from adk_skills.results import (  # noqa: E402
     CaseResult, RunResult, cache_hit_ratio, find_result_files, latest_per_evalset,
-    parse_result,
+    parse_result, run_strip,
 )
 from adk_skills.trajectory import cascade_suspect, diff, quadrant
 
@@ -223,11 +230,54 @@ def efficiency_table(metrics: list[dict]) -> list[str]:
     return lines
 
 
+def _fmt(value) -> str:
+    return "n/a" if value is None else f"{value:g}"
+
+
+def multi_run_section(run: RunResult, eval_ids: set[str]) -> list[str]:
+    """ADK's own per-case verdict across runs (main after 2.14.1), when the
+    file carries `multi_run_case_summaries`; nothing otherwise."""
+    summaries = [s for s in run.multi_run_summaries or [] if s.eval_id in eval_ids]
+    if not summaries:
+        return []
+    groups = run.case_groups()
+    lines = ["## Across runs (ADK's multi-run summary)", "",
+             "| case | status | runs | passed/decided | pass rate | crashed | not evaluated |",
+             "|---|---|---|---|---|---|---|"]
+    for s in summaries:
+        rate = "n/a" if s.pass_rate is None else f"{s.pass_rate:.0%}"
+        strip = run_strip(groups.get(s.eval_id, [])) or "-"
+        lines.append(f"| `{s.eval_id}` | {s.status} | `{strip}` | {s.passed_runs}/"
+                     f"{s.decided_runs} | {rate} | {s.crashed_runs} (max "
+                     f"{s.max_crashed_runs}) | {s.not_evaluated_runs} |")
+    for s in summaries:
+        rules = [*s.cross_run_results,
+                 *(m for _, m in sorted(s.metric_methods.items()))]
+        if not rules:
+            continue
+        lines.append("")
+        lines.append(f"`{s.eval_id}`:")
+        for rule in s.cross_run_results:
+            note = f" ({rule.note})" if rule.note else ""
+            lines.append(f"- cross-run `{rule.name}` {_fmt(rule.value)} vs "
+                         f"{_fmt(rule.threshold)} -> {rule.status}{note}")
+        for metric, rule in sorted(s.metric_methods.items()):
+            note = f" ({rule.note})" if rule.note else ""
+            lines.append(f"- `{metric}` by `{rule.name}` {_fmt(rule.value)} vs "
+                         f"{_fmt(rule.threshold)} -> {rule.status}{note}")
+    lines.append("")
+    return lines
+
+
 def render(run: RunResult, cases: list[dict], *, filtered: bool = False) -> str:
     lines = [f"# {Path(run.path).name}", ""]
     lines.append(f"`{run.eval_set_id}`: **{run.passed} passed, {run.failed} failed, "
                  f"{run.not_evaluated} never scored** of {len(run.cases)} case(s).")
-    if run.repeated:
+    if run.multi_run_summaries:
+        lines.append("The file holds ADK's multi-run summary (`multi_run_case_summaries`, "
+                     "main after 2.14.1): the counts above are per run, and the verdict per "
+                     "case is the one under \"Across runs\".")
+    elif run.repeated:
         groups = run.case_groups()
         lines.append(f"The file holds repeated runs ({len(groups)} distinct case(s)); the "
                      "counts above are per run. Per-case means: `compare_runs.py`.")
@@ -238,6 +288,7 @@ def render(run: RunResult, cases: list[dict], *, filtered: bool = False) -> str:
         lines.append("")
         lines.append(f"Showing {len(cases)} of them.")
     lines.append("")
+    lines.extend(multi_run_section(run, {entry["eval_id"] for entry in cases}))
 
     for entry in cases:
         marker = {"PASSED": "PASS", "FAILED": "FAIL", "NOT_EVALUATED": "SKIP"}.get(entry["status"], "?")
@@ -351,8 +402,11 @@ def main(argv: list[str] | None = None) -> int:
         ]
         if not cases:
             continue
-        any_failed = any_failed or any(c["status"] == "FAILED" for c in cases)
-        any_skipped = any_skipped or any(c["status"] == "NOT_EVALUATED" for c in cases)
+        # ADK's own verdict across runs, when the file has one, decides the case.
+        summarized = {s.eval_id: s.status for s in run.multi_run_summaries or []}
+        verdicts = [summarized.get(c["eval_id"], c["status"]) for c in cases]
+        any_failed = any_failed or "FAILED" in verdicts
+        any_skipped = any_skipped or "NOT_EVALUATED" in verdicts
         payloads.append({"run": run.summary(), "cases": cases, "_run": run})
 
     if not payloads:

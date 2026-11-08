@@ -1,7 +1,7 @@
 {
   "eval_set_id": "per_invocation_rubrics",
   "name": "Per-invocation rubrics",
-  "description": "Two turns, each with its own typed rubric: through ADK 2.14.0 the judge parses turn 1 against turn 2's list (EVS121).",
+  "description": "Two turns, each with its own typed rubric: through ADK 2.14.1 the judge parses turn 1 against turn 2's list (EVS121).",
   "eval_cases": [
     {
       "eval_id": "memory_claim_amount_then_approver",

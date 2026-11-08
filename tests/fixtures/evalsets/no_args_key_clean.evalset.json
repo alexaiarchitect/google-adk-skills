@@ -1,0 +1,85 @@
+{
+  "eval_set_id": "no_args_key_clean",
+  "name": "Expected calls with empty args",
+  "description": "The same cases written with \"args\": {}: silent on every version.",
+  "eval_cases": [
+    {
+      "eval_id": "happy_balance_no_args_key",
+      "conversation": [
+        {
+          "invocation_id": "inv_1",
+          "user_content": {
+            "parts": [
+              {
+                "text": "What is my checking balance?"
+              }
+            ],
+            "role": "user"
+          },
+          "final_response": {
+            "parts": [
+              {
+                "text": "Your checking balance is 120 dollars."
+              }
+            ],
+            "role": "model"
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "get_balance",
+                "args": {}
+              }
+            ],
+            "tool_responses": [],
+            "intermediate_responses": []
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "payments",
+        "user_id": "user",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "happy_balance_args_null",
+      "conversation": [
+        {
+          "invocation_id": "inv_1",
+          "user_content": {
+            "parts": [
+              {
+                "text": "How much is in checking?"
+              }
+            ],
+            "role": "user"
+          },
+          "final_response": {
+            "parts": [
+              {
+                "text": "You have 120 dollars in checking."
+              }
+            ],
+            "role": "model"
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "get_balance",
+                "args": {}
+              }
+            ],
+            "tool_responses": [],
+            "intermediate_responses": []
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "payments",
+        "user_id": "user",
+        "state": {}
+      }
+    }
+  ]
+}

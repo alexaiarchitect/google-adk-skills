@@ -31,7 +31,7 @@ validator exists to catch:
   them on both 2.9 and 2.10 - a threshold coerces silently - and the run then
   raises when the evaluator is looked up. They are reported automatically on
   every 2.10 run, so there is nothing to configure.
-* ``tool_parameter_match`` is registered only by main after 2.14.0
+* ``tool_parameter_match`` is registered only by main after 2.14.1
   (``04ba41209``). A release accepts the config and the metric then reads
   NOT_EVALUATED, and on main a criterion ``ToolParameterMatchCriterion``
   rejects is caught per metric, so it reads NOT_EVALUATED too (CFG079).
@@ -79,27 +79,27 @@ MULTI_RUN_FIELDS = frozenset({"num_runs", "max_crashed_runs", "cross_run_scoring
 MULTI_RUN_METHODS = {"mean_over_invocations": True, "mean_of_runs": True,
                      "min_over_runs": True, "pass_rate": False}
 _SRC_MULTI_RUN = "adk-python v2.14.0: evaluation/eval_config.py (MultiRunConfig)"
-#: `cross_run_criteria` methods that only main after 2.14.0 knows
+#: `cross_run_criteria` methods that only main after 2.14.1 knows
 #: (`PassKMultiRunCriterion`, 5c7a8297e + c44adfd68): `k` (>= 1) required,
 #: `threshold` optional (without it the value is only reported).
 PASS_K_METHODS = ("pass_at_k", "pass_hat_k")
 PASS_K_COMMIT = "5c7a8297e"
 #: The first version this plugin takes to have pass-k criteria. Main's
-#: `version.py` also reads 2.14.0, so a git-main runner reports 2.14.0 and is
+#: `version.py` also reads 2.14.1, so a git-main runner reports 2.14.1 and is
 #: treated as the release (conservative).
-PASS_K_SINCE = "2.14.1"
-_SRC_PASS_K = ("adk-python v2.14.0: evaluation/eval_config.py (MultiRunCriterion, "
+PASS_K_SINCE = "2.14.2"
+_SRC_PASS_K = ("adk-python v2.14.1 (`ae1265b13`): evaluation/eval_config.py (MultiRunCriterion, "
                "extra=\"forbid\", threshold required); main 5c7a8297e, c44adfd68: "
                "PassKMultiRunCriterion")
 
-#: A metric only main after 2.14.0 registers (04ba41209): argument-level partial
-#: credit for expected tool calls. Every release through 2.14.0 accepts the
+#: A metric only main after 2.14.1 registers (04ba41209): argument-level partial
+#: credit for expected tool calls. Every release through 2.14.1 accepts the
 #: config and then logs `tool_parameter_match not found in registry.`, so the
-#: metric reads NOT_EVALUATED. Main's `version.py` also reads 2.14.0, so a
+#: metric reads NOT_EVALUATED. Main's `version.py` also reads 2.14.1, so a
 #: git-main runner is treated as the release (conservative), as for pass-k.
 TOOL_PARAMETER_MATCH = "tool_parameter_match"
 TOOL_PARAMETER_MATCH_COMMIT = "04ba41209"
-TOOL_PARAMETER_MATCH_SINCE = "2.14.1"
+TOOL_PARAMETER_MATCH_SINCE = "2.14.2"
 #: The matchers ADK ships (`_RESERVED_ARG_MATCHER_TYPES`) and the fields each
 #: takes. Matchers and `ToolArgsMatcher` set `extra="forbid"`.
 ARG_MATCHER_FIELDS: dict[str, frozenset[str]] = {
@@ -113,11 +113,11 @@ ARG_MATCHER_FIELDS: dict[str, frozenset[str]] = {
 }
 ARGS_MATCHER_KEYS = frozenset({"default_matcher", "per_arg_matchers", "allow_extra_args"})
 _SRC_TOOL_PARAMETER_MATCH = (
-    "adk-python main efc7717bf (2026-11-10), 04ba41209: evaluation/eval_metrics.py "
+    "adk-python main `287c0b0e6` (2026-11-14), 04ba41209: evaluation/eval_metrics.py "
     "(ToolParameterMatchCriterion), evaluation/_tool_parameter_match_evaluator.py "
     "(_get_criterion), tools/tool_args_matcher/_tool_args_matcher.py (ToolArgsMatcher)")
 _SRC_TOOL_PARAMETER_MATCH_RELEASE = (
-    "adk-python v2.14.0: evaluation/metric_evaluator_registry.py (NotFoundError "
+    "adk-python v2.14.1 (`ae1265b13`): evaluation/metric_evaluator_registry.py (NotFoundError "
     "\"not found in registry.\"), evaluation/local_eval_service.py (\"Metric evaluation "
     "failed\" -> NOT_EVALUATED); main 04ba41209 registers tool_parameter_match")
 
@@ -207,6 +207,23 @@ class LoadedConfig:
             return str(value.get("match_type") or "EXACT").upper()
         return "EXACT"
 
+    def trajectory_args_mode(self) -> str:
+        """How the built-in `tool_trajectory_avg_score` treats expected `args`,
+        for EVS123 and EVS124: "custom" (`custom_metrics` replaces the metric
+        with your own evaluator), "absent" (not in `criteria`), "ignore_args"
+        (`ignore_args` is true) or "compared"."""
+        doc = self.doc or {}
+        criteria = doc.get("criteria")
+        custom = doc.get("custom_metrics")
+        if isinstance(custom, dict) and "tool_trajectory_avg_score" in custom:
+            return "custom"
+        if not isinstance(criteria, dict) or "tool_trajectory_avg_score" not in criteria:
+            return "absent"
+        value = criteria["tool_trajectory_avg_score"]
+        if isinstance(value, dict) and value.get("ignore_args", value.get("ignoreArgs")) is True:
+            return "ignore_args"
+        return "compared"
+
     def has_reference_metrics(self) -> bool:
         """Is any *active* criterion comparing against the expected response text?
 
@@ -295,7 +312,7 @@ def validate_config(
     2.13.0, info from 2.14.0 or unprobed: the 2.14 target) and CFG078 (pass-k
     criteria: ignored through 2.13.0, an error on 2.14.0 or unprobed, checked
     against `k` on a newer runner) and CFG079 (`tool_parameter_match`: an error on
-    every release through 2.14.0 and unprobed, checked against
+    every release through 2.14.1 and unprobed, checked against
     `ToolParameterMatchCriterion` on a newer runner). `agent_dir` is also searched
     for a `register_arg_matcher` call (CFG079). `num_runs` is the run count the runner is
     told on the command line (`adk eval --num_runs`), which beats
@@ -1276,9 +1293,9 @@ def _check_pass_k_criteria(config: Any, report: GapReport, path: str, *,
     """CFG078: `pass_at_k` / `pass_hat_k` entries in `cross_run_criteria`.
 
     Through 2.13.0 the whole `multi_run_config` is dropped (warn: ignored). On
-    2.14.0 and unprobed (the 2.14 target) `MultiRunCriterion` forbids `k` and
+    2.14.0, 2.14.1 and unprobed (the 2.14 target) `MultiRunCriterion` forbids `k` and
     knows no such method, so the whole config fails to load (error). On a newer
-    runner (main after 2.14.0, `5c7a8297e`): `k` missing or below 1 is an error,
+    runner (main after 2.14.1, `5c7a8297e`): `k` missing or below 1 is an error,
     `k` above the effective run count stops `adk eval` before inference (error),
     and an entry without `threshold` is only reported (info).
     """
@@ -1297,8 +1314,8 @@ def _check_pass_k_criteria(config: Any, report: GapReport, path: str, *,
             report.add(
                 "CFG078", "warn", "config",
                 f"{subject}: ADK through 2.13.0 ignores `multi_run_config` entirely (each "
-                f"case runs once; runner {adk_version}), and 2.14.0 rejects pass-k "
-                f"criteria; only main after 2.14.0 (`{PASS_K_COMMIT}`) reads them",
+                f"case runs once; runner {adk_version}), and 2.14.0 and 2.14.1 reject "
+                f"pass-k criteria; only main after 2.14.1 (`{PASS_K_COMMIT}`) reads them",
                 path=path, locator=at,
                 fix="on released ADK compute pass@k from repeated runs with run_evals.py "
                     "--runs N and pass_at_k.py; keep the entry only for a runner built "
@@ -1327,14 +1344,14 @@ def _check_pass_k_criteria(config: Any, report: GapReport, path: str, *,
                       else "runner not probed, so written for the 2.14 target")
             report.add(
                 "CFG078", "error", "config",
-                f"{subject}: ADK 2.14.0 has no pass-k criterion, so the whole eval config "
-                f"fails to load and `adk eval` stops: {quoted}; main after 2.14.0 "
+                f"{subject}: ADK 2.14.1 (like 2.14.0) has no pass-k criterion, so the whole eval config "
+                f"fails to load and `adk eval` stops: {quoted}; main after 2.14.1 "
                 f"(`{PASS_K_COMMIT}`) adds `PassKMultiRunCriterion`; {runner}",
                 path=path, locator=at,
-                fix="on 2.14.0 remove the entry (or use {\"method\": \"pass_rate\", "
+                fix="on 2.14.0 or 2.14.1 remove the entry (or use {\"method\": \"pass_rate\", "
                     "\"threshold\": ...}); for pass@k on a release, run the cases with "
                     "run_evals.py --runs N and pass_at_k.py; keep it only on a runner built "
-                    f"with `{PASS_K_COMMIT}` (main's version.py also reads 2.14.0, so pass "
+                    f"with `{PASS_K_COMMIT}` (main's version.py also reads 2.14.1, so pass "
                     "--adk-version main for such a build)",
                 source=_SRC_PASS_K,
             )
@@ -1344,7 +1361,7 @@ def _check_pass_k_criteria(config: Any, report: GapReport, path: str, *,
         if "k" not in entry:
             report.add(
                 "CFG078", "error", "config",
-                f"{subject} with no `k`: main after 2.14.0 rejects the config with "
+                f"{subject} with no `k`: main after 2.14.1 rejects the config with "
                 f"`multi_run_config.cross_run_criteria.{index}.PassKMultiRunCriterion.k  "
                 "Field required`",
                 path=path, locator=at,
@@ -1354,7 +1371,7 @@ def _check_pass_k_criteria(config: Any, report: GapReport, path: str, *,
         elif not isinstance(k, int) or isinstance(k, bool) or k < 1:
             report.add(
                 "CFG078", "error", "config",
-                f"{subject} with `k` {json.dumps(k)}: main after 2.14.0 rejects the config "
+                f"{subject} with `k` {json.dumps(k)}: main after 2.14.1 rejects the config "
                 f"with `multi_run_config.cross_run_criteria.{index}.PassKMultiRunCriterion.k  "
                 "Input should be greater than or equal to 1`",
                 path=path, locator=at,
@@ -1475,9 +1492,9 @@ def _match_type_is_valid(value: Any) -> tuple[bool, str | None]:
 def _check_tool_parameter_match(criterion: dict[str, Any], report: GapReport, path: str,
                                 locator: str, *, adk_version: str | None,
                                 agent_dir: Path | str | None) -> None:
-    """CFG079: `criteria.tool_parameter_match` (main after 2.14.0, `04ba41209`).
+    """CFG079: `criteria.tool_parameter_match` (main after 2.14.1, `04ba41209`).
 
-    On a release through 2.14.0, or unprobed, it is an error: the config loads,
+    On a release through 2.14.1, or unprobed, it is an error: the config loads,
     `adk eval` logs `tool_parameter_match not found in registry.` and the metric
     reads NOT_EVALUATED. On a newer runner the evaluator re-validates the
     criterion as `ToolParameterMatchCriterion` inside the per-metric `except`,
@@ -1491,15 +1508,15 @@ def _check_tool_parameter_match(criterion: dict[str, Any], report: GapReport, pa
                   else "runner not probed, so written for the 2.14 target")
         report.add(
             "CFG079", "error", "config",
-            "`tool_parameter_match` is not registered on any released ADK through 2.14.0: "
+            "`tool_parameter_match` is not registered on any released ADK through 2.14.1: "
             "`adk eval` logs `tool_parameter_match not found in registry.` and the metric "
             "reads NOT_EVALUATED while the case is judged on its other metrics (with none, "
-            "the whole case reads NOT_EVALUATED); main after 2.14.0 adds it "
+            "the whole case reads NOT_EVALUATED); main after 2.14.1 adds it "
             f"(`{TOOL_PARAMETER_MATCH_COMMIT}`); {runner}",
             path=path, locator=locator,
             fix="on a release grade arguments with `tool_trajectory_avg_score` (all or "
                 "nothing per call; keep `ignore_args` off), or pin a main build with "
-                f"`{TOOL_PARAMETER_MATCH_COMMIT}` (main's version.py also reads 2.14.0, so "
+                f"`{TOOL_PARAMETER_MATCH_COMMIT}` (main's version.py also reads 2.14.1, so "
                 "pass --adk-version main for such a build)",
             source=_SRC_TOOL_PARAMETER_MATCH_RELEASE,
         )

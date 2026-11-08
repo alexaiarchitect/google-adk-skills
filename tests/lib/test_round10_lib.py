@@ -79,7 +79,7 @@ def test_fixture_warns_through_213_and_unprobed(version):
     assert not [f for f in findings if f.severity in ("error", "warn") and f.id != "EVS121"]
 
 
-@pytest.mark.parametrize("version", ["2.14.1", "2.15.0", "main"])
+@pytest.mark.parametrize("version", ["2.14.2", "2.15.0", "main"])
 def test_fixture_is_info_on_a_newer_runner(version):
     [finding] = _ids(validate_evalset(load_evalset(PER_INVOCATION), adk_version=version).findings,
                      "EVS121")
@@ -295,7 +295,7 @@ root_agent = Agent(name="review_claim", instruction="Review it.", {kwargs})
     ("parallel_worker=False, max_parallel_workers=2",
      "max_parallel_workers can only be set when parallel_worker is True"),
 ])
-@pytest.mark.parametrize("version", ["2.14.1", "main"])
+@pytest.mark.parametrize("version", ["2.14.2", "main"])
 def test_newer_runner_errors(tmp_path, kwargs, expected, version):
     facts = _agent(tmp_path, HEADER + f"""
 ZERO = 0
@@ -313,7 +313,7 @@ def test_newer_runner_valid_is_silent(tmp_path, kwargs):
     facts = _agent(tmp_path, HEADER + f"""
 root_agent = Agent(name="review_claim", instruction="Review it.", {kwargs})
 """)
-    assert parallel_worker_findings(facts, adk_version="2.14.1") == []
+    assert parallel_worker_findings(facts, adk_version="2.14.2") == []
 
 
 @pytest.mark.parametrize("version", [None, "2.13.0", "2.14.0"])

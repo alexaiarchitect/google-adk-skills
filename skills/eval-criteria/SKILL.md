@@ -90,24 +90,24 @@ are at `${CLAUDE_SKILL_DIR}/../<skill>/scripts/`.
   warns on a runner ≤ 2.13 and is an error for a value below 1 on every version;
   it is not the judge's `parallelism_limit`.
 - **pass@k and pass^k criteria are main-only.** `cross_run_criteria` entries with
-  `pass_at_k`/`pass_hat_k` make 2.14.0 refuse the whole config (`CFG078`, error);
+  `pass_at_k`/`pass_hat_k` make 2.14.0 and 2.14.1 refuse the whole config (`CFG078`, error);
   on main they need `k` ≥ 1 and ≤ the run count, and without a `threshold` they
   are informational. pass@k reads capability, pass^k reliability
   (`criterion-schemas.md`). On a release use `pass_at_k.py` over repeated runs.
-- **`tool_parameter_match` (argument partial credit) is main-only.** 2.14.0
-  reads it NOT_EVALUATED (`CFG079`, error); on a release keep
+- **`tool_parameter_match` (argument partial credit) is main-only.** 2.14.0 and 2.14.1
+  read it NOT_EVALUATED (`CFG079`, error); on a release keep
   `tool_trajectory_avg_score` for arguments (`metric-catalog.md`); a numeric
   tolerance on a release needs a custom metric (`gen_custom_metric.py
   --kind sync`; `--with-args` belongs to the trajectory kinds only).
 - **Through 2.13.0 a rubric the judge skips is averaged away.** A missing or
   "almost" verdict leaves the rubric out of the mean, so two yeses and a skip
   pass 0.7; 2.14.0 scores no such sample. Keep `num_samples` at 3 or more.
-- **Through 2.14.0 keep one rubric list on every turn.** The judge parses every
+- **Through 2.14.1 keep one rubric list on every turn.** The judge parses every
   reply against the last turn's list, so an earlier turn's own rubrics are
   dropped as "not found" and the case can pass with one failing (`EVS121` in
-  `/adk:eval-review`); main after 2.14.0 scores each turn on its own. Put shared
+  `/adk:eval-review`); main after 2.14.1 scores each turn on its own. Put shared
   rubrics at case level, and give every invocation rubric a `type`.
-- **Through 2.14.0 judges grade thoughts.** With `include_thoughts=True`, a
+- **Through 2.14.1 judges grade thoughts.** With `include_thoughts=True`, a
   `PlanReActPlanner` or a remote A2A agent, the judge metrics read the reasoning
   as part of the answer (`AGT087` in `/adk:agent-review`); main skips it.
 - **Restraint needs its own metric.** Trajectory matching and response quality
@@ -152,7 +152,7 @@ Templates: `assets/templates/configs/` (one per criterion family) and
 |---|---|---|
 | `scripts/metric_info.py [name] [--tier pr\|nightly] [--user-sim] [--json]` | the catalog (17 entries: 13 configurable, 4 informational), or one metric in detail | 0, 2 unknown name |
 | `scripts/gen_config.py --tier pr\|nightly\|custom [--metrics ...] [--rubrics-file F] [--judge-model M] [--num-samples N] [--style snake\|camel] [--out F] [--dry-run]` | writes a config and validates it. No tier emits an efficiency metric and `--metrics` refuses one (exit 2) — there is nothing to add, so there is no flag for it | 0, 1 contradictory, 2 usage |
-| `scripts/validate_config.py <config\|agent-dir> [--agent-dir D] [--no-backend] [--no-probe] [--adk-version V] [--num-runs N] [--strict]` | checks an existing config, and reports the resolved `adk_version`: `CFG070` (error) for an efficiency metric named in `criteria`, `CFG071` (info) that 2.10+ reports the four anyway, `CFG072` (info) a `multi_run_config` (read from 2.14.0) and `CFG073` (error) a malformed one, `CFG078` pass-k cross-run criteria (warn through 2.13, error on 2.14.0, checked against `--num-runs N` on main), `CFG079` `tool_parameter_match` (error through 2.14.0, its `match_type` and matchers checked on main), `RUB006` (warn) a compound rubric, `CFG075` (info) an action rubric under the final-response judge with no trajectory metric, `CFG076` (warn through 2.13, info from 2.14) the multi-turn trajectory judge with a built-in tool on the agent (needs `--agent-dir`), `CFG077` a top-level `parallelism` (warn through 2.13, info from 2.14, error for a value below 1 or not a whole number). `--no-probe` skips resolving the runner, `--adk-version` states it | 0 clean, 1 findings, 2 bad target |
+| `scripts/validate_config.py <config\|agent-dir> [--agent-dir D] [--no-backend] [--no-probe] [--adk-version V] [--num-runs N] [--strict]` | checks an existing config, and reports the resolved `adk_version`: `CFG070` (error) for an efficiency metric named in `criteria`, `CFG071` (info) that 2.10+ reports the four anyway, `CFG072` (info) a `multi_run_config` (read from 2.14.0) and `CFG073` (error) a malformed one, `CFG078` pass-k cross-run criteria (warn through 2.13, error on 2.14.0 and 2.14.1, checked against `--num-runs N` on main), `CFG079` `tool_parameter_match` (error through 2.14.1, its `match_type` and matchers checked on main), `RUB006` (warn) a compound rubric, `CFG075` (info) an action rubric under the final-response judge with no trajectory metric, `CFG076` (warn through 2.13, info from 2.14) the multi-turn trajectory judge with a built-in tool on the agent (needs `--agent-dir`), `CFG077` a top-level `parallelism` (warn through 2.13, info from 2.14, error for a value below 1 or not a whole number). `--no-probe` skips resolving the runner, `--adk-version` states it | 0 clean, 1 findings, 2 bad target |
 | `scripts/gen_rubrics.py --kind positive\|restraint\|trajectory [--tool T --condition C] [--spec JSON] [--lint F]` | builds and lints rubrics | 0 clean, 1 findings, 2 usage |
 | `scripts/gen_custom_metric.py --name N --out F [--kind sync\|async\|trajectory-precision\|trajectory-recall] [--with-args] [--threshold F] [--with-metric-info] [--dry-run]` | scaffolds a custom metric that reads `criterion.threshold` and returns per-invocation results, plus its `criteria` + `custom_metrics` config snippet (also kept as `CONFIG_SNIPPET`); the trajectory kinds score extra or missing tool calls as a fraction, multiset match, order ignored | 0 written, 1 refused, 2 usage |
 

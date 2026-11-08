@@ -21,7 +21,7 @@ that is what ADK treats as the agents directory.
 |---|---|
 | `ModuleNotFoundError` | a missing dependency in that interpreter, or the package is not importable from the parent directory |
 | `ImportError` | a symbol that moved in ADK 2.x; check the migration reference |
-| `ValidationError` | a field rejected at construction: a reserved name, a sampling kwarg passed to the agent, or `generate_content_config` carrying tools, system_instruction or response_schema |
+| `ValidationError` | a field rejected at construction: a reserved name, a sampling kwarg passed to the agent, or `generate_content_config` carrying tools, system_instruction, response_schema or `http_options.base_url` ("Base URL is a transport setting and must be set on the model or its client") |
 | `AttributeError` | the module imports but exposes nothing ADK recognises |
 | `TypeError` | a constructor argument that no longer exists |
 
@@ -61,4 +61,4 @@ against it.
 ---
 
 Sources: `adk-python: cli/utils/agent_loader.py`, `cli/cli_eval.py`,
-`apps/app.py`, `agents/llm_agent.py`.
+`apps/app.py`, `agents/llm_agent.py` (the `base_url` rejection measured on 2.9.2, 2.13.0, 2.14.0 and 2.14.1).

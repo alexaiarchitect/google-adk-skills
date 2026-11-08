@@ -14,8 +14,12 @@ variance this measures. So produce the runs with `/adk:eval-run --runs N`, which
 keeps each run's results separate, then aggregate here. ADK 2.14.0 adds
 `multi_run_config` (`num_runs`, `cross_run_scoring`, `pass_rate` criteria) and
 `adk eval --num_runs`, read by `adk eval` only (2.13.0 and earlier ignore the
-key); `pass_at_k` / `pass_hat_k` criteria come only on main after 2.14.0
-(`5c7a8297e`, CFG078). This script works on every version.
+key); `pass_at_k` / `pass_hat_k` criteria come only on main after 2.14.1
+(`5c7a8297e`, CFG078). This script works on every version. A result file that
+carries ADK's `multi_run_case_summaries` (main after 2.14.1, `287c0b0e6`) gives
+each case's counts directly: passed over decided runs, so pass@1 is ADK's
+`pass_rate`, with crashed and not-evaluated runs and the cross-run criteria
+listed under the table; without it (every release) nothing changes.
 
     pass_at_k.py --dir <eval_history> [--evalset ID] [--last N] [--k 1,3,5]
 

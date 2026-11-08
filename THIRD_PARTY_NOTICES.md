@@ -14,17 +14,25 @@ tree it came from.
     Licensed under the Apache License, Version 2.0
     https://github.com/google/adk-python
 
-Snapshot: release **2.14.0** (PyPI upload 2026-11-07; tag `v2.14.0` = `93814c347`,
-on a release branch forked from `main` at `1f49e2894` with ten release-only
-commits, five of them cherry-picks) and `main` at `efc7717bf` (2026-11-10), 21
-commits after the previous snapshot `1cb926d5b` (2026-11-07), with no new
-release (PyPI's latest is still 2.14.0); `tool_parameter_match` (`04ba41209`) is
-the one new metric among them. `1cb926d5b` was 29 commits after `175682204`
+Snapshot: release **2.14.1** (PyPI upload 2026-11-12; tag `v2.14.1` = `ae1265b13`,
+`v2.14.0` plus the Agent Engine tracing fix `87e53990a` and the release commit;
+`git diff v2.14.0 v2.14.1 -- src` touches only `cli/api_server.py` and
+`version.py`) and `main` at `287c0b0e6` (2026-11-14), 42 commits after the
+previous snapshot `efc7717bf` (2026-11-10), the release merge `1ae967e33` among
+them (so `main`'s `version.py` reads 2.14.1). Every main-only sha the references
+cite was re-checked with `git merge-base --is-ancestor <sha> v2.14.1` (none is
+in the tag) and described under "Coming after 2.14.1 (unreleased main, checked
+at `287c0b0e6`)"; behaviour was measured against the installed 2.14.1 wheel and
+that main checkout. Before that: release **2.14.0** (PyPI upload 2026-11-07; tag
+`v2.14.0` = `93814c347`, on a release branch forked from `main` at `1f49e2894`
+with ten release-only commits, five of them cherry-picks) and `main` at
+`efc7717bf` (2026-11-10), 21 commits after `1cb926d5b` (2026-11-07), with no new
+release at the time; `tool_parameter_match` (`04ba41209`) is the one new metric
+among them. `1cb926d5b` was 29 commits after `175682204`
 (2026-11-05), the release merge `5c4fa9285` among them (so `main`'s `version.py`
 also reads 2.14.0). Every sha the references cite was classified with
 `git merge-base --is-ancestor <sha> v2.14.0`: those in the tag are described as
-2.14.0 behaviour, the rest under "Coming after 2.14.0 (unreleased main, checked
-at `efc7717bf`)". Behaviour was measured against the installed
+2.14.0 behaviour, the rest as main-only. Behaviour was measured against the installed
 `google-adk[eval]` 2.9.2, 2.13.0 and 2.14.0 wheels and a main checkout. Before that,
 `175682204` was 31 commits after `70e1cbde7` (2026-11-04), none of them in a
 release at the time; before
@@ -51,9 +59,17 @@ references. No source files are redistributed.
     Licensed under the Apache License, Version 2.0
     https://github.com/google/adk-docs
 
-Snapshot: `ba6f5f826` (2026-11-09; previously `1b75e2de3`, before that `222adf7ee`, before that `dd6f16c0f`, before that
+Snapshot: `9c7037a5a` (2026-11-13; previously `ba6f5f826` (2026-11-09), before that `1b75e2de3`, before that `222adf7ee`, before that `dd6f16c0f`, before that
 `5f1b1b5b3`, before that `49c928f1e`, before that `cc53b6c14`, before that
-`923938a4`). The ten commits since `1b75e2de3` regenerate the CLI, REST and API
+`923938a4`). The 15 commits since `ba6f5f826` remove Experimental labels from
+features now stable in Python, fix broken snippets and stale claims on the
+agents, context, streaming and callbacks pages (one corrects this plugin:
+`after_agent_callback` returning `Content` adds an event after the agent's own
+output instead of replacing it, measured on 2.9.2 and 2.14.1), note that
+`save_live_blob` also saves the user's image frames from 2.14 (`live-agents.md`),
+and add Go and Kotlin pages; the context page's new claim that constructing a
+`ContextCacheConfig` warns did not reproduce (no warning on 2.13.0 or 2.14.1), so
+it is not repeated here. The ten commits between `1b75e2de3` and `ba6f5f826` regenerate the CLI, REST and API
 references for 2.14.0 (one precision taken: the agent_engine `--python_version`
 default is the `.agent_engine_config.json` value, else 3.11), correct the tools
 and graph pages (nothing contradicts this plugin), and move the BigQuery toolset
@@ -88,9 +104,12 @@ Used as a source for the condensed reference pages, including
     Licensed under the Apache License, Version 2.0
     https://github.com/google/adk-recipes
 
-Snapshot: `a93b9cc9c` (2026-11-09; previously `64f61c6ac`, before that `5eee5c911`, before that `dc11493fa`, before that
+Snapshot: `e05958ea5` (2026-11-13; previously `a93b9cc9c` (2026-11-09), before that `64f61c6ac`, before that `5eee5c911`, before that `dc11493fa`, before that
 `584a7e634`, before that `665f7b2a1`, before that `a6d62a409`, before that
-`05811bba`). Since `64f61c6ac`, one commit: a genmedia-for-commerce token
+`05811bba`). Since `a93b9cc9c`, five commits: two new `contrib/python` ADK 2.0
+workflows (`code-security-fixer`, `evolutionary-llm-optimizer`), a deep-search
+credentials fix, a README fix, and `long-horizon-harness` defaulting its root
+model to `gemini-4-carbon` (`model-policy.md`). Between `64f61c6ac` and `a93b9cc9c`, one commit: a genmedia-for-commerce token
 header, nothing about ADK. Between `5eee5c911` and `64f61c6ac`, three commits: a README video thumbnail and the
 genmedia-for-commerce try-on classifier, prompts and goldens, with no agent,
 evalset or eval config changed. Between `dc11493fa` and `5eee5c911`, three commits: genmedia-for-commerce (a newer
@@ -121,7 +140,7 @@ file is redistributed or derived from.
 
 ## Background reading
 
-Thirty-two Google-authored articles (one co-written with CopilotKit) informed the context-caching,
+Thirty-four Google-authored articles (one co-written with CopilotKit) informed the context-caching,
 eval-engineering, shadow-rollout, merge-gates, behavioural-tests, skills,
 context-engineering, layouts, improvement-loop, user-simulation, case-taxonomy,
 state-and-memory, workflows, maturity, rubric-authoring, live-agents,
@@ -284,6 +303,21 @@ their `Sources:` footers, and quote no more than a short phrase.
   markers as the measurable proxy, presubmit checks and cleanup that verifies
   ticket and file history before deleting; the `AGT088` check; paraphrased, no
   phrase quoted, no figures reproduced).
+- Nakul Javali, "How Agent Anomaly Detection scores on benchmarks we didn't
+  write", Google Developers Blog, 2026-11-12 —
+  https://developers.googleblog.com/how-agent-anomaly-detection-scores-on-benchmarks-we-didnt-write/
+  (`case-taxonomy.md`, `behavioral-tests.md`, `reliability.md`,
+  `app-and-plugins.md`; injected-instruction cases graded on the final state by
+  a deterministic check, the never-read / resisted / carried-out outcomes, a
+  benign baseline before adversarial runs, detection over two denominators,
+  tiered controls; paraphrased, no phrase quoted, no figures reproduced).
+- Kate Grinevskaja and Snigdha Jha, "New AI agent observability and governance
+  across BigQuery and Looker", Google Cloud Blog, 2026-11-14 —
+  https://cloud.google.com/blog/products/data-analytics/enterprise-ai-agent-observability-with-bigquery-and-looker
+  (`evidence.md`, `app-and-plugins.md`, `improvement-loop.md`; tool-invocation
+  trees and per-turn token splits as evidence, opt-in conversation logging and
+  what is kept out of it, eval results beside production telemetry, clustered
+  recurring failures; paraphrased, no phrase quoted, no figures reproduced).
 
 ## Not included
 
@@ -295,4 +329,4 @@ evalset, checklist or prose from that repository is included in this plugin;
 every reference page, template and fixture here is original work. The course is
 credited as background reading only. (Snapshot consulted for the background
 reading credit only: `17924c4`, unchanged at the 2026-10-17, 2026-10-24,
-2026-10-29, 2026-11-02, 2026-11-04, 2026-11-05, 2026-11-08 and 2026-11-10 syncs.)
+2026-10-29, 2026-11-02, 2026-11-04, 2026-11-05, 2026-11-08, 2026-11-10 and 2026-11-14 syncs.)
