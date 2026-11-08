@@ -18,8 +18,8 @@ INFORMATIONAL    4  ADK 2.10: the metric reported a value and no verdict
 `NOT_EVALUATED` is not a regression: it means the judge could not be reached, no
 reference was available, or a rubric list was empty. `adk eval`'s own summary
 counts it in the failed column, which is why this parser keeps it separate - the
-fix for a NOT_EVALUATED is a configuration fix, not an agent fix. On main after
-2.13.0 (`d1f2add4f`) a rubric sample whose judge response skips a rubric, names
+fix for a NOT_EVALUATED is a configuration fix, not an agent fix. From 2.14.0
+(`d1f2add4f`) a rubric sample whose judge response skips a rubric, names
 an unknown one, or gives a verdict that contains neither yes nor no is unscored
 (score None) instead of averaged away; through 2.13.0 the remaining rubrics are
 averaged, which can turn a fail into a pass. Result files keep only the
@@ -45,10 +45,10 @@ never required:
   the service's rationale. That entry is an explanation, not a rubric, so it is
   kept out of the verdicts and reported as the metric's rationale.
 
-One shape from ADK main after 2.13.0 (unreleased, 7f3517e43) is tolerated:
-with `multi_run_config.num_runs` above 1, one result file holds one
-`EvalCaseResult` per run of each case, each carrying a 0-based
-`repetition_index`. Released versions write neither. When an `eval_id`
+One shape from ADK 2.14.0 (7f3517e43) is tolerated: with
+`multi_run_config.num_runs` (or `adk eval --num_runs`) above 1, one result file
+holds one `EvalCaseResult` per run of each case, each carrying a 0-based
+`repetition_index`. 2.13.0 and earlier write neither. When an `eval_id`
 repeats within one file, each entry is labelled "run k/N" (`repeat`, `repeats`)
 and `RunResult.case_groups()` returns the runs of each case together, so a
 comparison can take the per-case mean instead of letting the last run win.
@@ -213,7 +213,7 @@ class CaseResult:
     session_id: str = ""
     metrics: list[MetricResult] = field(default_factory=list)
     invocations: list[InvocationResult] = field(default_factory=list)
-    #: ADK main after 2.13.0 (multi-run): the 0-based run index, else None.
+    #: ADK 2.14.0 and later (multi-run): the 0-based run index, else None.
     repetition_index: int | None = None
     #: Set when the same `eval_id` appears more than once in one file:
     #: this entry is run `repeat` of `repeats` (1-based).
@@ -317,8 +317,8 @@ class RunResult:
 
         ADK already averages per invocation within a case; this averages those
         case values, so the figure is per invocation, not per run. For
-        `token_usage_v1`, 2.13.0 averages over every invocation; main after
-        2.13.0 leaves no-usage turns out, so the same run reads higher there.
+        `token_usage_v1`, 2.13.0 averages over every invocation; 2.14.0
+        (`5e52b21a8`) leaves no-usage turns out, so the same run reads higher there.
         """
         totals: dict[str, list[float]] = {}
         usage: dict[str, dict[str, float]] = {}
@@ -382,7 +382,7 @@ class RunResult:
 
     def case_groups(self) -> dict[str, list[CaseResult]]:
         """Every case's entries by `eval_id`, in file order: one entry for a
-        case run once, N for a multi-run file (ADK main after 2.13.0)."""
+        case run once, N for a multi-run file (ADK 2.14.0 and later)."""
         groups: dict[str, list[CaseResult]] = {}
         for case in self.cases:
             groups.setdefault(case.eval_id, []).append(case)

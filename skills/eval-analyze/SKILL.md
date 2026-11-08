@@ -142,11 +142,12 @@ one of k attempts succeeds. The gap is **fragility**.
 | below | unreliable |
 
 A case that passes 2 runs in 5 is not "mostly working"; it fails three requests
-in five. Report `pass@1` first and treat a high `pass@k` as a statement about
-retries, not about quality.
-
-How many runs: 5 separates "usually works" from "often fails" but not 95% from
-90%. Use 10-20 before a release, 50-100 to qualify something that spends money.
+in five. Report `pass@1` first; a high `pass@k` is a statement about retries,
+not quality. Five runs separate "usually works" from "often fails" but not 95%
+from 90%: use 10-20 before a release, 50-100 to qualify something that spends
+money. pass^k (all k attempts pass) is the reliability reading; pass@k well
+above it means flaky, not wrong. On main after 2.14.0 a pass-k criterion with
+no `threshold` is informational and never fails a case (`reliability.md`).
 
 ## Decision rules
 
@@ -192,5 +193,7 @@ How many runs: 5 separates "usually works" from "often fails" but not 95% from
 - [ ] Efficiency values were reported apart from the verdicts, and counted in
       neither the passed nor the failed total.
 - [ ] Failed rubrics were named by id, not counted.
-- [ ] Where reliability matters, `pass@1` was reported, not just `pass@k`.
+- [ ] Where reliability matters, `pass@1` was reported, not just `pass@k`, and
+      the reply itself says what the run count can and cannot tell apart
+      (five runs separate "usually works" from "often fails", not 95% from 90%).
 - [ ] The user was pointed at the next skill rather than left with numbers.

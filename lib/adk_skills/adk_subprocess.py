@@ -215,11 +215,15 @@ def run_adk_eval(
     cwd: Path | str | None = None,
     timeout: float = DEFAULT_TIMEOUT,
     env: dict[str, str] | None = None,
+    num_runs: int | None = None,
+    parallelism: int | None = None,
 ) -> EvalOutcome:
     """Run `adk eval` once and reconcile stdout with the result files.
 
     `cases` selects individual eval ids, which ADK expresses by appending
-    ``:id1,id2`` to the eval set path.
+    ``:id1,id2`` to the eval set path. `num_runs` and `parallelism` become
+    `--num_runs` / `--parallelism`, which exist from ADK 2.14.0 only; the
+    caller checks the runner's version.
     """
     agent = Path(agent_dir).resolve()
     runner = runner or resolve_runner(agent, agent.parent)
@@ -239,6 +243,10 @@ def run_adk_eval(
         args.append("--print_detailed_results")
     if storage_uri:
         args.append(f"--eval_storage_uri={storage_uri}")
+    if num_runs is not None:
+        args.append(f"--num_runs={num_runs}")
+    if parallelism is not None:
+        args.append(f"--parallelism={parallelism}")
 
     before = _snapshot_results(agent)
     command = run_command(build_adk_cmd(runner, args), cwd=work_dir, timeout=timeout, env=env)

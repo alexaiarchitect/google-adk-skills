@@ -481,6 +481,6 @@ def test_a_212_run_without_the_split_has_none(fixtures):
     assert run.duration_means() == {}
 
 
-def test_the_target_release_is_2_13():
-    assert ADK_TARGET == "2.13"
+def test_the_target_release_is_2_14():
+    assert ADK_TARGET == "2.14"
     assert "unload_skill" in SKILL_TOOL_NAMES

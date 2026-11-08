@@ -37,6 +37,7 @@ An object carries the threshold plus whatever that metric supports:
 |---|---|---|
 | `BaseCriterion` | simple metrics | `include_intermediate_responses_in_final` — **and nothing else**, in particular no `judge_model_options` |
 | `ToolTrajectoryCriterion` | `tool_trajectory_avg_score` | `match_type`, `ignore_args` |
+| `ToolParameterMatchCriterion` | `tool_parameter_match`, **main after 2.14.0 only** (`04ba41209`; not registered in 2.14.0, which reads it NOT_EVALUATED; `CFG079`) | `match_type` (default `IN_ORDER`, pairs calls by name alone), `args_matcher` (a `ToolArgsMatcher`; `metric-catalog.md`) |
 | `LlmAsAJudgeCriterion` | `final_response_match_v2` | `judge_model_options` |
 | `RubricsBasedCriterion` | the three rubric metrics | `judge_model_options`, `rubrics` |
 | `HallucinationsCriterion` | `hallucinations_v1` | `judge_model_options`, `evaluate_intermediate_nl_responses` |
@@ -81,7 +82,7 @@ against each criterion class's real field set.
 |---|---|---|
 | `judge_model` | `gemini-2.5-flash` | always set this. This plugin's policy treats that id as retiring and the reviewer warns on it; the source is `adk-recipes: AGENTS.md`, not ADK, which still ships it as the default |
 | `num_samples` | 5 | judge calls per invocation, majority vote. 3 is a good balance; 1 lets one unlucky sample decide. Raising it is also a stability probe: a verdict that moves means an ambiguous rubric |
-| `parallelism_limit` | 1 | concurrent judge calls inside one metric. Not the top-level `parallelism` key (eval cases at once, main only, below) |
+| `parallelism_limit` | 1 | concurrent judge calls inside one metric. Not the top-level `parallelism` key (eval cases at once, 2.14.0+, below) |
 
 Vertex-served metrics (`safety_v1`, `response_evaluation_score`, `multi_turn_*`)
 ignore these: the evaluation service picks its own model.
@@ -141,13 +142,16 @@ From 2.13.0, `judge_model_options.judge_model` and the simulator's `model` also
 accept a `BaseLlm` instance on the programmatic path; a JSON config still names a
 model id.
 
-## Coming after 2.13.0 (unreleased main)
+## Repeated runs and case parallelism (new in 2.14.0)
 
-Main after the `v2.13.0` tag adds a fifth top-level key, `multi_run_config`
-(`7f3517e`):
+2.14.0 reads two more top-level keys (`7f3517e43`, `e9e8f6156`). **Through 2.13.0
+`EvalConfig` drops both silently, whatever they hold** (measured on 2.9.2 and
+2.13.0, `num_runs: 0` and `"parallelism": "many"` included): each case runs once,
+four at a time.
 
 ```json
 {"criteria": {"tool_trajectory_avg_score": 1.0},
+ "parallelism": 4,
  "multi_run_config": {
    "num_runs": 5,
    "cross_run_scoring": "mean_over_invocations",
@@ -156,44 +160,54 @@ Main after the `v2.13.0` tag adds a fifth top-level key, `multi_run_config`
    "max_crashed_runs": 0}}
 ```
 
-Methods are `mean_over_invocations` (default), `mean_of_runs`, `min_over_runs`,
-a `{"method": "pass_rate", "threshold": ...}` rule, or a name from
-`custom_methods` (each with a `code_config` and `uses_scores`); every key of
-`cross_run_scoring_by_metric` must also be in `criteria`. Main also ships
-`google.adk.tools.tool_args_matcher` (exact, casefold, numeric, contains and
-ignore matchers; `ToolArgsMatcher(allow_extra_args=...)`), which no criterion
-uses yet, so `tool_trajectory_avg_score` still compares arguments exactly; plus
-per-session compaction from a plugin's `before_run_callback` and prompt-cache
-creation tokens on `LlmResponse`. **Released versions drop `multi_run_config`
-silently** — `EvalConfig` ignores unknown keys, measured on 2.9.2, 2.12.0 and
-2.13.0 — so `pass_at_k.py` and `--runs` remain the way to batch today.
-`validate_config.py` reports the key as `CFG072` (info) and a malformed one as
-`CFG073` (error).
-
-No criterion shape changed in the later main commits (post-tag at
-`dfd534a88`), but four scores do: `token_usage_v1` averages only turns that
-reported usage (2.13.0: every turn); `response_match_score` ignores thought
-parts; `final_response_match_v2` maps `almost`/`partially…` to INVALID and an
-unknown label to NOT_FOUND (2.13.0: VALID); and the multi-turn trajectory judge
-lists built-in tools instead of crashing on them (2.13.0: `TypeError`, see
-`CFG076`). The judge, rubric and simulator classes also stop printing
-`[EXPERIMENTAL]` (`1112606c2`). `metric-catalog.md` has the detail.
-
-Checked again at `ee8720162` (2026-11-02), main adds a sixth top-level key
-(`e9e8f6156`):
-
 | Key | Type | Meaning |
 |---|---|---|
-| `parallelism` | integer ≥ 1, optional | how many eval cases run at once (inference and scoring); `adk eval --parallelism` or `AgentEvaluator.evaluate(parallelism=)` overrides it; unset → 4 |
+| `parallelism` | integer ≥ 1 | eval cases at once (inference and scoring); `adk eval --parallelism` or `AgentEvaluator.evaluate(parallelism=)` overrides it; unset → 4. Unrelated to `parallelism_limit`. `0` fails the load: `Input should be greater than or equal to 1` (`CFG077`) |
+| `num_runs` | integer ≥ 1 | runs per case; `adk eval --num_runs` overrides it; unset → 1 |
+| `max_crashed_runs` | integer ≥ 0 (0) | runs allowed to crash before the case fails |
+| `cross_run_scoring` | method name | combines each metric's per-run scores: `mean_over_invocations` (default), `mean_of_runs`, `min_over_runs`, or a `custom_methods` name |
+| `cross_run_scoring_by_metric` | `{metric: method}` | per-metric override; every key must also be in `criteria` |
+| `cross_run_criteria` | list of rules | verdicts over the runs (next table) |
+| `custom_methods` | `{name: {code_config, uses_scores}}` | your own combining or counting methods |
 
-It sits beside `criteria`, not inside `judge_model_options`, and has nothing to do
-with `parallelism_limit`. **Released versions drop it silently, whatever the
-value** (measured on 2.9.2 and 2.13.0: `{"parallelism": 0}` and `"many"` load
-too), so cases still run 4 at a time; main refuses a value below 1 with
-`Input should be greater than or equal to 1`. `validate_config.py` reports it as
-`CFG077`. The rubric judge also changes on main (`d1f2add4f`): a sample whose
-response leaves a rubric without a yes/no verdict is unscored instead of averaged
-over the rubrics it did answer (`metric-catalog.md`).
+`multi_run_config` takes both key styles and forbids extras, so a misspelling
+(`num_run`) fails the load. **`AgentEvaluator` and `adk web` ignore it on 2.14.0**
+(the docs: "ignore these keys for now"); `AgentEvaluator` keeps its own `num_runs=2`.
+`validate_config.py` reports the block as `CFG072` (info), a malformed one as
+`CFG073` (error).
+
+| `cross_run_criteria` method | Released | Fields | Reads as |
+|---|---|---|---|
+| `pass_rate` | 2.14.0 | `threshold` (0–1) required | share of runs that passed, against the threshold |
+| a counting `custom_methods` name (`uses_scores: false`) | 2.14.0 | `threshold` required | your rule |
+| `pass_at_k` | main after 2.14.0 (`5c7a8297e`) | `k` ≥ 1 required; `threshold` optional | **capability**: the chance that at least one of k runs passes, 1 − C(n−c, k)/C(n, k) |
+| `pass_hat_k` | main after 2.14.0 | same | **reliability**: the chance that all k pass, C(c, k)/C(n, k) |
+
+At k = 1 both equal `pass_rate`. A `pass_hat_k` well below `pass_at_k` marks a case
+the agent can pass but not consistently: flaky rather than wrong. On main a pass-k
+rule without a `threshold` is **informational** — printed only with
+`--print_detailed_results`, never passing or failing the case — and `k` larger than
+the effective run count (`--num_runs`, else `num_runs`) loads but `adk eval` stops
+with a usage error before inference. **On 2.14.0 a pass-k entry fails the whole
+config load**: `{"method": "pass_at_k", "k": 3}` gives `threshold Field required`
+plus `k Extra inputs are not permitted`; with no `k` it is `Unknown method:
+'pass_at_k'`. A plain `"pass_rate"` in `cross_run_scoring` is refused because it
+needs a threshold of its own. `validate_config.py` reports pass-k rules as
+`CFG078`: warn through 2.13.0 (ignored), error on 2.14.0 and unprobed, and on a
+newer runner error for a missing, < 1 or too-large `k`, info without a threshold.
+On a release, compute pass@k from repeated runs (`run_evals.py --runs N`, then
+`pass_at_k.py`).
+
+2.14.0 also ships `google.adk.tools.tool_args_matcher` (`ToolArgsMatcher` with
+`default_matcher`, `per_arg_matchers`, `allow_extra_args`; matchers `exact`,
+`casefold`, `numeric` with a `tolerance`, `contains`, `ignore` and an LLM
+`semantic` one). Only `EnvironmentSimulation` injection configs use it
+(`args_matcher`, which needs `match_args`; `/adk:eval-simulation`); no released
+criterion does, so `tool_trajectory_avg_score` still compares arguments exactly;
+main adds `tool_parameter_match` (`04ba41209`), which scores arguments with it. Four scores
+change in 2.14.0 without a shape change (`token_usage_v1`, `response_match_score`,
+`final_response_match_v2`, the multi-turn trajectory judge), and an unanswered
+rubric leaves its sample unscored (`d1f2add4f`): `metric-catalog.md`.
 
 ---
 
@@ -206,10 +220,14 @@ Sources: `adk-python: evaluation/eval_config.py` (the
 `evaluation/llm_as_judge.py` and `evaluation/hallucinations_v1.py`
 (`criterion_type.model_validate(...)`, the subclass re-validation),
 `evaluation/eval_rubrics.py`, `evaluation/custom_metric_evaluator.py`,
-`evaluation/rubric_based_evaluator.py`; `MultiRunConfig` and
-`tools/tool_args_matcher/` on main `12c7bed76` (post-tag); the score changes
-`5e52b21a8`, `571670d9f`, `4c66a0091`, `047815043` at `dfd534a88`; `parallelism`
-(`e9e8f6156`) and the unscored sample (`d1f2add4f`) at `ee8720162`;
+`evaluation/rubric_based_evaluator.py`; `ToolParameterMatchCriterion` and
+`evaluation/_tool_parameter_match_evaluator.py` read at main `efc7717bf` (`04ba41209`); `MultiRunConfig`, `parallelism` and
+`tools/tool_args_matcher/` read and measured on the 2.14.0 wheel (tag `93814c347`;
+`7f3517e43`, `e9e8f6156`, `ed76f94`; no module under `evaluation/` imports the matcher),
+the 2.13.0 drop measured on 2.9.2 and 2.13.0; `PassKMultiRunCriterion` on main
+`efc7717bf` (`5c7a8297e`, `c44adfd68`), measured from source;
+`adk-python: docs/guides/evaluation/eval_config/index.md` at `efc7717bf` (pass@k and
+pass^k, "ignore these keys for now");
 `adk-docs: docs/evaluate/criteria.md`, `docs/evaluate/custom_metrics.md`.
 The `gemini-2.5-flash` judgement is this plugin's policy, from
 `adk-recipes: AGENTS.md`.

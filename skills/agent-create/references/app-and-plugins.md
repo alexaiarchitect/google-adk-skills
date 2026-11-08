@@ -58,42 +58,34 @@ Built-ins worth knowing — **and where each one actually imports from**, becaus
 
 ### 2.13, in one line each
 
-- **Stable from 2.13**: tool confirmation (`require_confirmation`), tool config, authenticated function tools, progressive SSE streaming, JSON-schema function declarations, the `AGENT_CONFIG` flag and six more. Their `[EXPERIMENTAL] feature ... is enabled.` warnings are gone; the YAML loader still warns through 2.13.0 (main after 2.13.0 drops that one too, below).
-- **`ADK_SUPPRESS_EXPERIMENTAL_FEATURE_WARNINGS=1`** silences the experimental warnings that remain through 2.13.0 (decorator ones on 2.9.2 already, feature-registry ones from 2.13); `/adk:adk` `check_env.py` knows it.
+- **Stable from 2.13**: tool confirmation (`require_confirmation`), tool config, authenticated function tools, progressive SSE streaming, JSON-schema function declarations, the `AGENT_CONFIG` flag and six more. Their `[EXPERIMENTAL] feature ... is enabled.` warnings are gone; the YAML loader still warns through 2.13.0 (2.14.0 drops that one too, below).
+- **`ADK_SUPPRESS_EXPERIMENTAL_FEATURE_WARNINGS=1`** silences the experimental warnings that remain (decorator ones on 2.9.2 already, feature-registry ones from 2.13; 48 `@experimental` APIs still warn on 2.14.0); `/adk:adk` `check_env.py` knows it.
 - **`pip install "google-adk[otel]"`** pulls the OTLP exporter and GenAI/gRPC/httpx instrumentation; without it a configured exporter now degrades to a warning.
 - **`ForceEscalationPlugin()`** (`google.adk.plugins`) forces `ModelConsultTool` calls a weak executor would skip: the first step, after repeated identical calls, or before named state-changing tools. Forced consults are tool calls, so the trajectory changes.
 - **Duplicate agent names** anywhere in the tree are logged (siblings before 2.13; cousins and an agent reused below itself from 2.13); `find_agent()` returns the first depth-first match. `AGT015` reports the whole tree.
 - **Eval views from production logs** (`BigQueryAgentAnalyticsPlugin(project_id, dataset_id, config=BigQueryLoggerConfig(create_eval_views=True))`, or `await plugin.create_eval_views()` on demand; absent on 2.9.2): `v_eval_session` (one row per session: turn, tool-call and error counts, `has_tool_loop`, token and latency totals, `eval_ready`, a multi-turn `trace` JSON) and `v_eval_turn` (one row per invocation), prefix set by `view_prefix`. They need the `content` column (denylisting it raises `ValueError`) and all 15 required events (`USER_MESSAGE_RECEIVED` … `INVOCATION_COMPLETED`; an allow- or denylist that drops one is rejected). Use them to pick the production sessions worth turning into eval cases; they do not score anything.
 - **Deferred capacity** (`RunConfig(service_tier=ServiceTier.DEFERRED)`, 2.10+, Preview, allowlisted projects, `Gemini(use_interactions_api=True)` only): `/adk:eval-run` `batch-and-gating.md` has what it takes and why `adk eval` cannot pass it on.
 
-### Coming after 2.13.0 (unreleased main)
+### New in 2.14.0
 
-Post-tag at `adk-python` `dfd534a88`; nothing here is in a release:
-
-- **No more `[EXPERIMENTAL]` on App features** (`c54b253eb`): through 2.13.0 `App(resumability_config=...)`, `EventsCompactionConfig`, context caching (the warning comes from `GeminiContextCacheManager`; `ContextCacheConfig` never warned), the credential services behind tool auth and the YAML loader all warn; main graduates them.
+- **No more `[EXPERIMENTAL]` on App features** (`c54b253eb`): `App(resumability_config=...)`, `EventsCompactionConfig`, context caching (`GeminiContextCacheManager`), the credential services behind tool auth and the YAML loader all warn through 2.13.0; 2.14.0 graduates them.
 - **`google.adk.plugins` exports every shipped plugin** (`4496bef70`), incl. `GlobalInstructionPlugin` and `BigQueryAgentAnalyticsPlugin`; the submodule paths above work on every version, so keep them while you support 2.13.0.
 - **Which hook is running** (`2084efbe1`): contexts carry `callback_info` (`CallbackInfo(type=CallbackType.BEFORE_TOOL)` and so on), so one function can serve several hooks.
 - **`InMemorySessionService.create_session` copies `state`** (`cec52fc00`): a test that mutated the dict it passed and expected the session to follow breaks.
-
-Checked again at `ee8720162` (2026-11-02), also main only:
-
-- **Compaction stops when the run stops** (`87d9dcdf5`): if the invocation aborts (`abort_signal`, a cancelled task), an in-flight compaction summary is cancelled and no compaction event is appended afterwards.
-- **`FsspecArtifactService`** (`6bf806a01`, experimental, behind the `FSSPEC_ARTIFACT_SERVICE` feature, off by default; `pip install "google-adk[fsspec]"` plus the protocol backend such as `gcsfs`): reads and lists artifacts in the GCS object layout over any fsspec filesystem; saving and deleting raise `NotImplementedError`, so it is not yet a drop-in artifact service.
-- **YAML configs refuse more references** (`1c7e8f76b`): the module denylist, on by default, now also blocks `anyio`, `click`, `dotenv`, `graphviz`, `uvicorn`, `watchdog`, anything under `google.adk.cli`, `pydantic._internal` or `pydantic.v1`, and any private `google.adk` module or symbol (`Blocked module reference: ...`). The key denylist (`args`) now also runs in `BaseAgent.from_config`, but stays off unless `adk web` turns it on. A `root_agent.yaml` that names such a callback stops loading on main.
-- **`TeamsRunner`** (`c4376a657`, `google.adk.integrations.teams`, `pip install "google-adk[teams]"`, experimental): serves an ADK runner to Microsoft Teams, acknowledging at once and answering in the background.
-
-Checked again at `70e1cbde7` (2026-11-04), also main only:
-
-- **`on_model_error` runs on cancellation** (`36cb10ddc`): every plugin then agent `on_model_error` callback is called with the `asyncio.CancelledError` when a model call is cancelled (or a stream is closed after partial chunks), for cleanup only; a returned `LlmResponse` is ignored and the cancellation propagates. Through 2.13.0 the handler catches only `Exception` (`flows/llm_flows/core/_finalizer.py:405`), so a cancelled model call skips `on_model_error`; tool cancellation already runs `on_tool_error`. Release a lock or a span you opened in `before_model` from somewhere that runs on 2.13.0 too.
-- **Eval-view SQL in template files** (`6b0171729`): the 2.13.0 views above, same rows, now under `plugins/bigquery_agent_analytics_sql/*_v1.sql`.
-- **Classifier request labels** (`7bfe227f0`): calls made by the labs classifiers carry `google-adk-classifier/<version>+<kind>` (`llm`, `typesafe`, `openai`, `custom`); an outer eval label is kept, so judge and classifier spend stay separable in billing.
-- **`MongoDbMemoryService(retrieval_mode="keyword" | "vector" | "auto", memory_ttl_days=None)`** (`1c84bb955`): keyword stays the default; `vector` embeds at ingest and recalls with `$vectorSearch` scoped to app and user; `memory_ttl_days` adds an expiry index.
-
-Checked again at `175682204` (2026-11-05), also main only:
-
-- **Tool retry guidance** (`03b4fbcee`): `ReflectAndRetryToolPlugin(..., reflection_guidance=..., retry_exceeded_guidance=...)`, keyword-only, each a string or a sync or async callable taking a `ToolReflectionContext` (with `default_guidance`). On 2.13.0 either keyword raises `TypeError: ... got an unexpected keyword argument 'reflection_guidance'`, and subclasses overriding the private reflection hooks break on main.
-- **BigQuery eval views** (`10b716235`, `16898f30c`, `5e83dd5b2`): failed tool calls get `{"error": ...}` responses, human-in-the-loop and transfer requests stop counting as tool calls, a turn with a truncated payload is not eval-ready, protected columns cannot be denied, and `build_eval_session_query_sql` / `build_eval_turn_query_sql` are exported without the BigQuery extra. `eval_view_mode` (`"full"` makes TOOL_ERROR a required event) is main only too.
+- **Compaction stops when the run stops** (`87d9dcdf5`): an aborted invocation cancels an in-flight summary and appends no compaction event; the token trigger counts tool outputs (`a72a8ed`, `context-engineering.md`).
+- **`on_model_error` runs on cancellation** (`36cb10ddc`): plugin then agent `on_model_error` get the `asyncio.CancelledError` when a model call is cancelled, for cleanup only (a returned `LlmResponse` is ignored). Through 2.13.0 the handler catches only `Exception`, so release a lock or span opened in `before_model` from somewhere that runs on 2.13.0 too.
+- **Tool retry guidance** (`03b4fbcee`): `ReflectAndRetryToolPlugin(..., reflection_guidance=..., retry_exceeded_guidance=...)`, keyword-only, each a string or a sync or async callable taking a `ToolReflectionContext`. On 2.13.0 either keyword raises `TypeError: ... got an unexpected keyword argument 'reflection_guidance'`; subclasses overriding the private reflection hooks break on 2.14.0.
+- **`output_schema` with a transfer target** (`73b6790`): an agent with `output_schema`, no tools and a transfer target gets a `set_model_response` tool on models that cannot combine a schema with function calling, which adds two events per response; a trajectory eval must expect that call.
+- **YAML configs refuse more references** (`1c7e8f76b`): the module denylist blocks `anyio`, `click`, `dotenv`, `graphviz`, `uvicorn`, `watchdog`, `google.adk.cli`, `pydantic._internal` / `pydantic.v1` and private `google.adk` names (`Blocked module reference: ...`).
+- **Integrations** (Teams and fsspec are experimental): `TeamsRunner` (`c4376a657`, `google-adk[teams]`) serves a runner to Microsoft Teams; `FsspecArtifactService` (`6bf806a01`, behind `FSSPEC_ARTIFACT_SERVICE`, `google-adk[fsspec]`) reads and lists artifacts over fsspec but cannot save; `MongoDbMemoryService(retrieval_mode=..., memory_ttl_days=...)` (`1c84bb955`) adds vector recall and expiry; `OpenAIDecisionsClassifier` (`aa98d18`); classifier calls carry `google-adk-classifier/<version>+<kind>` labels (`7bfe227f0`); eval-view SQL moves to template files (`6b0171729`) and gains `eval_view_mode` (`5762ef81f`).
 - **A2A graduates** (`95d4a5660`): no experimental warning on `RemoteA2aAgent` and friends ([workflow-graphs.md](workflow-graphs.md)).
+
+### Coming after 2.14.0 (unreleased main, checked at `efc7717bf`)
+
+- **BigQuery eval views** (`10b716235`, `16898f30c`, `5e83dd5b2`): failed tool calls get `{"error": ...}` responses, human-in-the-loop and transfer requests stop counting as tool calls, a turn with a truncated payload is not eval-ready, protected columns cannot be denied, and the eval query builders are exported without the BigQuery extra.
+- **`append_event` isolates what it stores** (`a0339b776`): `InMemorySessionService` keeps copies, so mutating an event or session after appending it no longer rewrites history (a test relying on that breaks on main).
+- **Remote A2A peers and `/trigger/*` callers no longer see exception text** (`d61f4281d`): a fixed summary plus an opaque id; `ADK_DEBUG_ERRORS=1` restores the detail.
+- **An MCP tool call retries once after the server drops the session** (`10711d053`); `SqliteSessionService` waits up to 30 s on a busy database (`d09599e48`).
 
 ### Tool-call integrity (2.11)
 
@@ -207,8 +199,10 @@ confirmed absent from 2.9.2,
 `docs/plugins/index.md`, `docs/2.0/index.md`, `docs/safety/index.md`. 2.13: `features/_feature_registry.py` (`ea298d4`),
 `utils/feature_decorator.py`, `tools/model_consult/_force_escalation_plugin.py`
 (`a84d978`), `agents/base_agent.py` (`6031bb1`), the `[otel]` extra in the 2.13.0
-wheel's `METADATA`. Main after 2.13.0 (`dfd534a88`): `c54b253eb`, `4496bef70`,
-`2084efbe1` (`agents/_callback_metadata.py`), `cec52fc00`. Governed change:
+wheel's `METADATA`. In 2.14.0 (read at `dfd534a88`, `ee8720162`, `70e1cbde7`, `175682204` and
+confirmed against tag `93814c347`): `c54b253eb`, `4496bef70`, `2084efbe1`
+(`agents/_callback_metadata.py`), `cec52fc00`, `73b6790`; main-only at `efc7717bf`:
+`a0339b776`, `d61f4281d`, `10711d053`, `d09599e48`. Governed change:
 Nawalgaria, "Architecting Governed, Self-Evolving AI Agents on Google Cloud",
 Google Developers Blog, 2026-10-22,
 https://developers.googleblog.com/architecting-governed-self-evolving-ai-agents-on-gemini-agent-platform/.
@@ -222,12 +216,13 @@ Christina Lin, "The DevFest Community Workshop Experience: Building Real Agents
 Together", Google Cloud Blog, 2026-09-19,
 https://cloud.google.com/blog/topics/developers-practitioners/the-devfest-community-workshop-experience-building-real-agents-together
 (paraphrased; one phrase quoted). `require_confirmation` (bool or callable) and
-`request_confirmation(hint=, payload=)` read in the 2.13.0 wheel. Main at
-`ee8720162`: `apps/compaction.py` (`87d9dcdf5`), `integrations/fsspec/`
-(`6bf806a01`), `agents/config_agent_utils.py` and `agents/base_agent.py`
-(`1c7e8f76b`), `integrations/teams/` (`c4376a657`), all post-tag. Eval views:
+`request_confirmation(hint=, payload=)` read in the 2.13.0 wheel.
+`apps/compaction.py` (`87d9dcdf5`), `integrations/fsspec/` (`6bf806a01`),
+`agents/config_agent_utils.py` and `agents/base_agent.py` (`1c7e8f76b`),
+`integrations/teams/` (`c4376a657`), all in 2.14.0. Eval views:
 `plugins/bigquery_agent_analytics_plugin.py` on 2.13.0 (`create_eval_views`,
 `_validate_eval_view_config`), `adk-docs: docs/integrations/bigquery-agent-analytics.md`
-("Agent evaluation views"). Main at `70e1cbde7`: `flows/llm_flows/core/_finalizer.py`
-and `utils/_callback_pipeline.py` (`36cb10ddc`), `labs/classifiers/` (`7bfe227f0`),
-`integrations/mongodb/_memory_service.py` (`1c84bb955`), all post-tag. Main at `175682204`: `plugins/reflect_retry_tool_plugin.py` (`03b4fbcee`; the `TypeError` measured on 2.9.2 and 2.13.0), `plugins/bigquery_agent_analytics_plugin.py` and `plugins/_bigquery_agent_analytics_sql_utils.py` (`10b716235`, `16898f30c`, `5e83dd5b2`; `eval_view_mode` is `5762ef81f`), all post-tag.
+("Agent evaluation views"). `flows/llm_flows/core/_finalizer.py` and
+`utils/_callback_pipeline.py` (`36cb10ddc`), `labs/classifiers/` (`7bfe227f0`),
+`integrations/mongodb/_memory_service.py` (`1c84bb955`), all in 2.14.0;
+`plugins/reflect_retry_tool_plugin.py` (`03b4fbcee`; the `TypeError` measured on 2.9.2 and 2.13.0, the kwargs accepted on 2.14.0); `plugins/bigquery_agent_analytics_plugin.py` and `plugins/_bigquery_agent_analytics_sql_utils.py` (`10b716235`, `16898f30c`, `5e83dd5b2`, main-only; `eval_view_mode` is `5762ef81f`, in 2.14.0).

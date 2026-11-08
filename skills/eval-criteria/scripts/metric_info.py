@@ -42,6 +42,14 @@ def describe(name: str) -> str:
             "automatically on every 2.10 eval run.",
             "",
         ])
+    elif spec.since == "2.14.1":
+        lines.extend([
+            "**Main after 2.14.0 only.** No released ADK through 2.14.0 registers it: "
+            "`adk eval` logs `" + spec.name + " not found in registry.` and the metric reads "
+            "NOT_EVALUATED (validate_config.py reports CFG079). It needs a runner built "
+            "from main.",
+            "",
+        ])
     lines.extend([
         f"- cost: **{spec.cost}**" + {
             "free": " (deterministic, no model calls)",
@@ -62,7 +70,7 @@ def describe(name: str) -> str:
     ])
     if spec.extra_fields:
         lines.append(f"- criterion fields: {', '.join(f'`{f}`' for f in spec.extra_fields)}")
-    if spec.name == "tool_trajectory_avg_score":
+    if spec.name in ("tool_trajectory_avg_score", "tool_parameter_match"):
         lines.append(f"- match types: {', '.join(MATCH_TYPES)}")
     if spec.when:
         lines.extend(["", "**When to use it.** " + spec.when])

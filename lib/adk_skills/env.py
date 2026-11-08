@@ -213,13 +213,22 @@ def dotenv_value(agent_dir: Path | str | None, name: str) -> str | None:
 OPTIONAL_KNOBS: dict[str, str] = {
     "ADK_SUPPRESS_EXPERIMENTAL_FEATURE_WARNINGS":
         "silences ADK's [EXPERIMENTAL] warnings (the YAML loader's through 2.13.0, dropped "
-        "on main after 2.13.0; the feature registry's from 2.13)",
+        "in 2.14.0; the feature registry's from 2.13; 48 `@experimental` APIs still warn on "
+        "2.14.0). It does not silence the `LlmAgentConfig is deprecated` DeprecationWarning",
+    "ADK_SUPPRESS_A2A_EXPERIMENTAL_FEATURE_WARNINGS":
+        "silenced the A2A [EXPERIMENTAL] warnings through 2.13.0; still read but a no-op "
+        "from 2.14.0, where A2A is no longer experimental",
     "ADK_ENABLE_SKILL_LIFECYCLE": "turns on skill lifecycles (unload_skill), experimental",
     "ADK_TELEMETRY_SCHEMA_VERSION_OPT_IN":
-        "otel_semconv_1_36 brings back the v1 span schema on 2.13 (call_llm, llm_request)",
+        "otel_semconv_1_36 brings back the v1 span schema from 2.13 (call_llm, llm_request)",
     "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT":
-        "SPAN_ONLY puts prompts and responses on the 2.13 (v2) spans",
+        "SPAN_ONLY puts prompts and responses on the v2 spans (2.13 and later)",
 }
+
+
+#: Knobs ADK still reads but that change nothing on the target release: shown
+#: when set, never suggested.
+NOOP_KNOBS = frozenset({"ADK_SUPPRESS_A2A_EXPERIMENTAL_FEATURE_WARNINGS"})
 
 
 #: One sentence every script uses when it has to say what is missing, so the
@@ -413,7 +422,7 @@ def _version_tuple(version: str) -> tuple[int, ...]:
 
 
 def version_is_supported(version: str | None) -> bool:
-    """This plugin targets ADK 2.x: 2.9 through 2.13 are all supported."""
+    """This plugin targets ADK 2.x: 2.9 through 2.14 are all supported."""
     if not version:
         return False
     return version.split(".", 1)[0] == ADK_TARGET.split(".", 1)[0]
@@ -431,6 +440,27 @@ def version_at_least(version: str | None, minimum: str = ADK_TARGET) -> bool:
     return _version_tuple(version) >= _version_tuple(minimum)
 
 
+def version_is_parsable(version: str | None) -> bool:
+    """`2.14`, `2.14.0`: a plain release number. `main`, `2.15.0.dev1` or a
+    git sha are not, and the version-aware checks take those as newer than
+    any release this plugin has measured."""
+    return bool(version) and bool(re.match(r"^\d+\.\d+(?:\.\d+)?$", str(version).strip()))
+
+
+def runner_at_least(version: str | None, minimum: str, *, unprobed: bool) -> bool:
+    """Does the runner have what `minimum` first shipped?
+
+    None (nothing probed, no `--adk-version`) answers `unprobed`, which each
+    rule sets from what ADK_TARGET has; an unparsable version (`main`, a dev
+    build) counts as newer; a release number is compared numerically.
+    """
+    if version is None or not str(version).strip():
+        return unprobed
+    if not version_is_parsable(version):
+        return True
+    return version_at_least(str(version).strip(), minimum)
+
+
 def default_judge_model(backend: BackendInfo | None = None) -> str:
     """The judge model generated configs should name explicitly."""
     if backend and backend.model_name:
@@ -438,9 +468,9 @@ def default_judge_model(backend: BackendInfo | None = None) -> str:
     return DEFAULT_MODEL
 
 
-#: A `google-adk` requirement with its specifier: `google-adk[eval]>=2.13,<3`,
-#: `google-adk==2.13.0`, `"google-adk[eval]==2.13.*"` in a `uv run --with`, or
-#: Poetry's `google-adk = "^2.13"`. `google-adk-community` and other packages
+#: A `google-adk` requirement with its specifier: `google-adk[eval]>=2.14,<3`,
+#: `google-adk==2.14.0`, `"google-adk[eval]==2.14.*"` in a `uv run --with`, or
+#: Poetry's `google-adk = "^2.14"`. `google-adk-community` and other packages
 #: whose name only starts with `google-adk` are not matched.
 _ADK_REQUIREMENT = re.compile(
     r"""google[-_]adk(?![\w-])(?:\[[^\]]*\])?\s*(?:=\s*["'])?\s*"""

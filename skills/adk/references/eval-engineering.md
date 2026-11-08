@@ -91,13 +91,16 @@ asserts, not only for whether it parses. `/adk:eval-create`'s
 Inference over a large suite is parallel work. Through 2.13.0 ADK exposes
 `InferenceConfig.parallelism` / `EvaluateConfig.parallelism` (a semaphore, default
 4) on the programmatic path only; `adk eval` has no flag for it and a
-`"parallelism"` key in the config is ignored. **Coming after 2.13.0 (unreleased
-main, `e9e8f6156`):** the config key, `adk eval --parallelism N` and
+`"parallelism"` key in the config is ignored. **From 2.14.0 (`e9e8f6156`)** the
+config key, `adk eval --parallelism N` and
 `AgentEvaluator.evaluate(..., parallelism=N)` set the same semaphore (flag or
 argument over key over 4, values below 1 refused); raise it for a large suite whose
 quota allows, lower it when the judge or the model rate-limits. Running that inference
 against a not-yet-released revision of a deployed agent is the shadow pattern in
-`/adk:eval-ci`'s `shadow-rollout.md`.
+`/adk:eval-ci`'s `shadow-rollout.md`. Repetition is built in from 2.14.0 too
+(`adk eval --num_runs N`, `multi_run_config`), and main after 2.14.0 adds pass@k
+(capability) and pass^k (reliability) as cross-run criteria; `/adk:eval-analyze`
+`reliability.md` reads them.
 
 ## Two traces
 
@@ -163,7 +166,7 @@ cost half without extra configuration.
 
 Sources: `adk-python: evaluation/eval_metrics.py`, `evaluation/eval_case.py`,
 `evaluation/eval_set.py`, `evaluation/eval_config.py`,
-`evaluation/local_eval_service.py` (`_parallelism_semaphore`; the main-only key and flag are `e9e8f6156`, checked at `ee8720162`),
+`evaluation/local_eval_service.py` (`_parallelism_semaphore`; the key and flag are `e9e8f6156`, in 2.14.0; multi-run `7f3517e43`; pass-k `5c7a8297e` on main `efc7717bf`),
 `evaluation/_efficiency_evaluators.py`; `adk-docs: docs/evaluate/index.md`,
 `docs/evaluate/criteria.md`. The two modes, the three-level taxonomy, the
 dataset-as-code fields, the 0.85 grounding example and the two-trace distinction

@@ -66,9 +66,11 @@ from .report import Finding, GapReport
 EVAL_SET_ID_RE = re.compile(r"^[a-zA-Z0-9_]+$")
 
 #: Subtrees whose keys belong to the user's tools or state, never to ADK.
+#: `per_arg_matchers` (an eval config's `tool_parameter_match.args_matcher`) is
+#: keyed by the tool's own argument names.
 OPAQUE_KEYS = frozenset({
     "args", "state", "response", "final_session_state", "metadata", "labels",
-    "environment_data", "custom_metadata",
+    "environment_data", "custom_metadata", "per_arg_matchers",
 })
 
 #: Structural fields, snake_case. `EvalSet` is a plain BaseModel, so extras are
@@ -762,16 +764,17 @@ def _validate_case(
 #: multi-turn trajectory judge (TRAJECTORY_QUALITY) scores the last invocation
 #: only, on every version, so differing lists do not lose verdicts there.
 PER_INVOCATION_RUBRIC_TYPES = ("FINAL_RESPONSE_QUALITY", "TOOL_USE_QUALITY")
-#: Main after 2.13.0 that scores each invocation against its own rubrics.
+#: Main after 2.14.0 that scores each invocation against its own rubrics
+#: (2.14.0 itself still drops the verdicts, measured 2026-11-08).
 PER_INVOCATION_RUBRICS_FIX = "e4f6c3a9c"
 _SRC_PER_INVOCATION = (
-    "adk-python v2.13.0: evaluation/llm_as_judge.py (every prompt formatted before any "
+    "adk-python v2.14.0: evaluation/llm_as_judge.py (every prompt formatted before any "
     "reply is parsed), evaluation/rubric_based_evaluator.py "
     "(create_effective_rubrics_list, convert_auto_rater_response_to_score); main "
     f"`{PER_INVOCATION_RUBRICS_FIX}`"
 )
 _SRC_RUBRIC_COPY = (
-    "adk-python v2.13.0: evaluation/local_eval_service.py (_add_rubrics_to_invocation, "
+    "adk-python v2.14.0: evaluation/local_eval_service.py (_add_rubrics_to_invocation, "
     "_copy_eval_case_rubrics_to_actual_invocations, "
     "_copy_invocation_rubrics_to_actual_invocations)"
 )
@@ -879,38 +882,37 @@ def _check_invocation_rubrics(
         # The earliest turn whose list differs from the last one formatted.
         first = next((i for i, ids in enumerate(lists) if ids != lists[last]), 0)
         lost = sorted(lists[first] - lists[last])
-        from .env import version_at_least  # local import: keeps this module light
+        from .env import runner_at_least  # local import: keeps this module light
 
-        parsable = bool(adk_version) and bool(
-            re.match(r"^\d+\.\d+(?:\.\d+)?$", str(adk_version).strip()))
-        # An unparsable version (`main`) is taken as newer, as CFG077 and AGT082 do.
-        newer = bool(adk_version) and (
-            not parsable or version_at_least(adk_version, "2.13.1"))
+        # Still broken on 2.14.0, so unprobed (the 2.14 target) warns; an
+        # unparsable version (`main`) is taken as newer, as CFG077 and AGT082 do.
+        # Main's version.py also reads 2.14.0, so a git-main runner warns too.
+        newer = runner_at_least(adk_version, "2.14.1", unprobed=False)
         detail = (f" (conversation[{first}] has {', '.join(map(repr, lost))}, which "
                   f"conversation[{last}] does not)" if lost else "")
         if newer:
             report.add(
                 "EVS121", "info", "evalset",
                 f"invocations carry different {rubric_type} rubric lists{detail}: main after "
-                f"2.13.0 (`{PER_INVOCATION_RUBRICS_FIX}`) scores each invocation against its "
+                f"2.14.0 (`{PER_INVOCATION_RUBRICS_FIX}`) scores each invocation against its "
                 f"own list; runner {adk_version} is newer than any release this plugin has "
-                "measured, so check it carries that fix (2.13.0 and earlier drop an earlier "
+                "measured, so check it carries that fix (2.14.0 and earlier drop an earlier "
                 "turn's verdicts)",
                 path=path, locator=locator,
                 fix="nothing to change on a runner with the fix; keep the lists identical "
-                    "while the suite must also run on 2.13.0 or earlier",
+                    "while the suite must also run on 2.14.0 or earlier",
                 source=_SRC_PER_INVOCATION,
             )
         else:
             report.add(
                 "EVS121", "warn", "evalset",
                 f"conversation[{first}]'s {rubric_type} rubrics differ from "
-                f"conversation[{last}]'s{detail}: through ADK 2.13.0 the rubric judge formats "
+                f"conversation[{last}]'s{detail}: through ADK 2.14.0 the rubric judge formats "
                 "every invocation's prompt first and then matches every response against the "
                 "last invocation's rubric list, so an earlier turn's verdicts on rubrics only "
                 "it carries are dropped with `Rubric <text> not found in the rubrics provided "
                 "to the metric.`, that turn is scored on the rubrics that remain, and the case "
-                "can pass with a failing rubric (fixed on main after 2.13.0, "
+                "can pass with a failing rubric (fixed on main after 2.14.0, "
                 f"`{PER_INVOCATION_RUBRICS_FIX}`)",
                 path=path, locator=locator,
                 fix="give every invocation the same rubric list, or move the rubrics to the "

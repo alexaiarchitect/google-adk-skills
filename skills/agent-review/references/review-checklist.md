@@ -19,7 +19,8 @@ comes from. Ids are stable.
 | `AGT015` | warn | two agents anywhere in the tree share a `name`: siblings, cousins, or an agent and one of its descendants | ADK only logs a warning (siblings before 2.13; the whole tree from 2.13, "find_agent() returns the first match in a depth-first walk"), but routing and `find_agent` by name become ambiguous |
 | `AGT016` | **error** | `temperature`, `top_p`, `max_output_tokens` and friends passed to the agent | raises at construction; move them into `generate_content_config` |
 | `AGT084` | info | `generate_content_config` (inline `GenerateContentConfig(...)`, a module constant or a dict) sets an int `max_output_tokens` below 1024 on an agent whose resolved model id is in the plugin's thinking family (`gemini-2.5-*`, `gemini-3*`, `gemini-flash-latest`, `gemini-pro-latest`, `gemini-flash-lite-latest`; Live and TTS ids excluded; an env-only or unknown id is skipped). Exempt when the same config's `thinking_config` sets `thinking_budget=0` or `thinking_level` MINIMAL (LOW is not exempt) | the cap is a ceiling, not a thinking budget: a hard turn spends it on reasoning and stops mid-chain, so the reply is truncated or wrong, while easy turns use the same thinking tokens either way; ADK accepts the value silently. Bound the answer with the instruction or `thinking_config`; keep the cap at 1024 or more, or drop it (`model-policy.md`) |
-| `AGT085` | **error** | `max_parallel_workers=` on an `LlmAgent` / `Agent`: any value (even `None`) on a runner ≤ 2.13.0 or with no `--adk-version`; on a newer runner, a value below 1 or no `parallel_worker=True` (`None` or an unreadable value is left alone). `@node(...)` / `Node(...)` are never flagged | no release has the field and `LlmAgent` forbids extra inputs, so 2.13.0 raises `ValidationError ... Extra inputs are not permitted` at construction; main after 2.13.0 (`5e4f0e18c`) adds it (≥ 1, only with `parallel_worker=True`). Until a release has it, drop the kwarg (an agent worker cannot be throttled; `parallel_worker=True` alone is fine), or cap a function node with `@node(parallel_worker=True, max_parallel_workers=N)` (2.4.0+) |
+| `AGT087` | warn / info | `include_thoughts=True`, a `PlanReActPlanner` or a `RemoteA2aAgent` in a project whose eval config uses a judge metric (`final_response_match_v2`, the rubric metrics, `hallucinations_v1`, `per_turn_user_simulator_quality_v1`, `response_evaluation_score`, `safety_v1`). **Warn** on a runner ≤ 2.14.0 or with no `--adk-version`; info on a newer one, or when there is no eval config yet | through 2.14.0 those judges read `thought=True` parts as part of the answer, so the reasoning is graded with the reply; main after 2.14.0 (`dd7161f7a`) skips them. Set `include_thoughts=False` for eval runs, or grade a planner or remote agent with `response_match_score` or the Vertex `multi_turn_*` metrics (`model-policy.md`) |
+| `AGT085` | **error** | `max_parallel_workers=` on an `LlmAgent` / `Agent`: any value (even `None`) on a runner ≤ 2.14.0 or with no `--adk-version`; on a newer runner (`--adk-version main`), a value below 1 or no `parallel_worker=True` (`None` or an unreadable value is left alone). `@node(...)` / `Node(...)` are never flagged | no release has the field and `LlmAgent` forbids extra inputs, so 2.14.0 (like 2.13.0) raises `ValidationError ... Extra inputs are not permitted` at construction; main after 2.14.0 (`5e4f0e18c`) adds it (≥ 1, only with `parallel_worker=True`). Until a release has it, drop the kwarg (an agent worker cannot be throttled; `parallel_worker=True` alone is fine), or cap a function node with `@node(parallel_worker=True, max_parallel_workers=N)` (2.4.0+) |
 | `AGT019` | info | `output_schema` together with `tools` | supported in 2.x, but the model may answer with structured output instead of calling a tool |
 | `AGT020` | warn | no `instruction` | behaviour is whatever the model guesses, and nothing is testable |
 
@@ -35,6 +36,7 @@ comes from. Ids are stable.
 | `AGT045` | info | returns something that is not a dict or a string (streaming tools are skipped; see `AGT081`) | a dict gives judges and groundedness checks something to read |
 | `AGT046` | info | a returned dict with no `status` key | makes success and failure explicit |
 | `AGT047` | warn | `time.sleep`, `requests`, `subprocess` in a sync tool | a sync tool is awaited inline, so a blocking call freezes the whole run |
+| `AGT086` | **error** / info | a parameter annotated with a plain `Enum` (or `Optional[...]`, `... \| None`) used as a string: `== "x"`, `in` a string collection, `json.dumps`, a `str` method, a string-keyed lookup, a `match` with string cases. **Error** on 2.14.0, newer or no `--adk-version` (and on 2.13.0 when `.env` sets `ADK_ENABLE_FUNCTION_TOOL_ARG_VALIDATION`), info otherwise. Info on every version for `str()` or an f-string of a non-`StrEnum` | from 2.14.0 the argument arrives as the member (`82fe029`), so `category == "travel"` is always false and `json.dumps` raises `TypeError`; a `(str, Enum)` still compares but renders `Cls.MEMBER`. Compare with the member or `.value`, or use `enum.StrEnum`; a value the model got wrong still arrives as a string (`../../agent-create/references/eval-ready-architecture.md`) |
 | `AGT030` | info | a bound tool defined outside the project | its contract could not be read statically |
 
 ## State, app and structure
@@ -44,7 +46,7 @@ comes from. Ids are stable.
 | `AGT013` | **error** | `session.state[...] = ...` on a service-fetched session | not recorded as an event, so not persisted and not replayed |
 | `AGT080` | warn | a `{key}` placeholder in a string `instruction` that nothing writes — no `output_key`, `tool_context.state[...]`, `callback_context.state[...]` or `state_delta` in the agent directory — and no evalset seeds in `session_input.state`; skipped when a write uses a computed key, and for `{artifact.…}` and `{key?}` | building the instruction raises `KeyError: Context variable not found`, so the first turn fails. Write it in a `before_agent_callback`, from a tool or `output_key`, seed it, or make it optional with `{key?}` |
 | `AGT014` | info | no `App` exported | the loader prefers one, and plugins, caching and resumability only reach a run through it |
-| `AGT050` | warn | a `root_agent.yaml` config agent | the config classes are deprecated in 2.x; 2.13 made the `AGENT_CONFIG` flag stable, but through 2.13.0 the loader still warns `[EXPERIMENTAL]` (main after 2.13.0 drops that warning) and the classes stay `@deprecated` |
+| `AGT050` | warn | a `root_agent.yaml` config agent | the config classes are deprecated in 2.x; 2.13 made the `AGENT_CONFIG` flag stable, through 2.13.0 the loader also warns `[EXPERIMENTAL]` (gone in 2.14.0), and on every version the classes stay `@deprecated` (`LlmAgentConfig is deprecated`, which no `ADK_SUPPRESS_*` silences) |
 | `AGT051` | **error** | nothing loadable exported | `AgentLoader` looks for `app`, then `root_agent`; `adk eval` and `AgentEvaluator` additionally accept `get_agent_async`, so a factory-only module evaluates but will not load in `adk web` / `adk run` |
 | `AGT000` | **error** | the file could not be parsed | |
 
@@ -87,7 +89,7 @@ What a skill is, the limits ADK enforces and the activation evals:
 | `AGT075` | **error** | `SkillLifecycleConfig(max_active_skills < 1)`, literal or through a constant | ADK raises `ValueError` at construction |
 | `AGT083` | info | two skills in the `SkillToolset`s bound to one agent (both readable, no `AGT070` problem, not registry or GCS) whose description tokens (lowercase words minus stopwords) overlap: the shorter has 4+ tokens and Jaccard ≥ 0.5 or containment of the shorter in the longer ≥ 0.8; each pair once | the model chooses a skill from `list_skills`' name and description alone (or the same list in the system instruction under `EAGER` discovery), so the broader one can take requests meant for the other. Say what each does and when, in words the other does not use, and add an activation case per skill that must load it and not its sibling |
 
-## Context engineering (`AGT076`–`AGT079`, `AGT082`)
+## Context engineering (`AGT076`–`AGT079`, `AGT082`, `AGT088`)
 
 Compaction, `include_contents`, agents as tools and artifacts:
 `../../agent-create/references/context-engineering.md`.
@@ -98,7 +100,8 @@ Compaction, `include_contents`, agents as tools and artifacts:
 | `AGT077` | info | no `App` sets `events_compaction_config` while some eval case has 6+ invocations or a `conversation_scenario` (discovery and lint) | long sessions resend the whole history; consider compaction, and keep the long case as its test |
 | `AGT078` | info | a sub-agent of an `LlmAgent` parent (a transfer target) keeps `include_contents='default'`. Children of `SequentialAgent` / `ParallelAgent` / `LoopAgent` are skipped; an `AgentTool` runs in a fresh session and is out of scope | each of its requests carries the whole conversation; set `'none'` if it only needs the handed-over turn, or call it as an `AgentTool` |
 | `AGT079` | warn | a bound tool returns a string over 2,000 characters (a literal, `"..." * N`, a dict value, or a module constant) | it lands in the history and is resent on every later call; save it as an artifact and return a reference |
-| `AGT082` | warn / info | an agent wrapped as `AgentTool(agent=x)` (inline or through a constant) where `x`, or an agent in its `sub_agents` tree, binds `load_memory`, `preload_memory`, `LoadMemoryTool()` or `PreloadMemoryTool()`. **Warn** on a runner ≤ 2.13 or with no `--adk-version`; **info** on a newer one | through 2.13.0 an AgentTool runs its agent with a fresh, empty `InMemoryMemoryService` (`tools/agent_tool.py:275`; 2.9.2 `:269`) whatever the Runner was given, so the memory tools search an empty store and find nothing; main after 2.13.0 (`4e0ac64e3`) shares the parent's. Call the memory tool from the parent and pass what it found in the request, or reach the agent by transfer |
+| `AGT082` | warn / info | an agent wrapped as `AgentTool(agent=x)` (inline or through a constant) where `x`, or an agent in its `sub_agents` tree, binds `load_memory`, `preload_memory`, `LoadMemoryTool()` or `PreloadMemoryTool()`. **Warn** on a runner ≤ 2.13; **info** from 2.14.0 and with no `--adk-version` | through 2.13.0 an AgentTool runs its agent with a fresh, empty `InMemoryMemoryService` (`tools/agent_tool.py:275`; 2.9.2 `:269`) whatever the Runner was given, so the memory tools search an empty store and find nothing; 2.14.0 (`4e0ac64e3`) shares the parent's. On 2.13.0 or earlier call the memory tool from the parent and pass what it found in the request, or reach the agent by transfer; otherwise pin `google-adk>=2.14` |
+| `AGT088` | info | a task marker (`TODO`, `FIXME`, `XXX`) with a ticket reference — `b/` plus digits, `#` plus digits, a project key such as `PROJ-` plus digits, an issue-tracker URL — in an instruction (there also a bare marker line), a loaded skill's `SKILL.md` or its `references/*.md` | an agent reads that text and can go looking for the ticket or the code it names instead of doing the task. Resolve or delete it, after checking that the ticket is closed and the file history agrees (Google's "Agent Distraction"; `../../agent-create/references/context-engineering.md`) |
 
 ## Evaluation readiness
 
@@ -117,7 +120,7 @@ Compaction, `include_contents`, agents as tools and artifacts:
 | `ENV004` | **error** | a backend selected but missing project or location |
 | `ENV006` | info | the model comes from the environment and `MODEL_NAME` is unset, so the code default applies |
 | `ENV013` | warn | `App.name` differs from the agent directory |
-| `ENV015` | **error** / info | the app directory name fails `^[a-zA-Z0-9_]+$` (error: `AgentLoader` refuses it with `ValueError: Invalid agent name` on 2.9.2–2.13.0, though 2.13.0's `adk create` writes it), or is a keyword or starts with a digit (info: it loads, but main's `adk create` refuses it); rename the directory and every reference |
+| `ENV015` | **error** / info | the app directory name fails `^[a-zA-Z0-9_]+$` (error: `AgentLoader` refuses it with `ValueError: Invalid agent name` on 2.9.2–2.14.0; 2.13.0's `adk create` writes it, 2.14.0's refuses it), or is a keyword or starts with a digit (info: it loads, but `adk create` from 2.14.0 refuses it); rename the directory and every reference |
 | `ENV014` | info | (discovery) the target is an `adk-recipes` Agent-Plugins skill layer (`plugin.json`, `skills/*/SKILL.md`, `EVAL.yaml`), not an agent; check its `EVAL.yaml` with `/adk:eval-review` `validate_eval_yaml.py` |
 
 ## Reading the severities
@@ -146,14 +149,16 @@ Sources: `adk-python: agents/base_agent.py`, `agents/llm_agent.py`,
 missing `{key}`, measured on 2.9.2 and 2.13.0); `agents/base_agent.py`
 (`AGT015`: `validate_sub_agents_unique_names`, tree-wide from `6031bb1`, in
 `v2.13.0`, measured on 2.12.0 and 2.13.0); `agents/llm_agent.py` (`AGT085`: the
-`ValidationError` measured on 2.9.2 and 2.13.0, `5e4f0e18c` on main `175682204`)
+`ValidationError` measured on 2.9.2, 2.13.0 and 2.14.0, `5e4f0e18c` on main, not in 2.14.0)
 and `workflow/_node.py` (`199d95481`, `v2.4.0`);
 `flows/llm_flows/tools/_agent_tools.py` and `tools/function_tool.py` (`AGT081`:
 `mark_live_async_tools_non_blocking` only under `run_live`; the `run_async`
 outcome measured on 2.9.2, 2.12.0 and 2.13.0); `tools/agent_tool.py` (`AGT082`:
-the sub-runner's memory service captured at runtime on 2.9.2 and 2.13.0;
-`4e0ac64e3` on main `ee8720162`); `cli/utils/agent_loader.py` (`ENV015`, measured
-on 2.9.2 and 2.13.0; `adk create` check `3655990f6` on main);
+the sub-runner's memory service captured at runtime on 2.9.2, 2.13.0 and 2.14.0;
+`4e0ac64e3`, in 2.14.0); `cli/utils/agent_loader.py` (`ENV015`, measured
+on 2.9.2, 2.13.0 and 2.14.0; `adk create` check `3655990f6`, in 2.14.0);
+`tools/function_tool.py` (`AGT086`: members measured on 2.13.0 and 2.14.0, `82fe029`);
+`evaluation/llm_as_judge_utils.py` (`AGT087`, 2.14.0; `dd7161f7a` on main `efc7717bf`);
 `adk-docs: docs/tools-custom/function-tools.md`, `docs/sessions/state.md`,
 `docs/2.0/index.md`, `docs/context/caching.md` (`AGT060`–`AGT063`, `AGT065`–`AGT067`),
 `docs/live/tools.md` (`AGT081`); `skills/prompt.py` (`format_skills_as_xml`) and
@@ -170,4 +175,6 @@ policy — the sole source for it). Reviewing agent-made changes: Weale, Yang an
 "Optimizing a 200,000-line Python codebase overnight with Gemini 4 Argon", Google
 Developers Blog, 2026-10-13,
 https://developers.googleblog.com/optimizing-a-200000-line-python-codebase-overnight-with-gemini-4-argon/
-(paraphrased).
+(paraphrased). `AGT088`: Sam Saccone and Madhuri Garikapati, "Agent Distraction",
+Google Developers Blog, 2026-11-06, https://developers.googleblog.com/agent-distraction/
+(paraphrased; no figures reproduced).

@@ -163,33 +163,27 @@ parser has to tolerate both shapes; this plugin's does.
 
 2.13.0 also makes bare `adk eval` exit 1 when a case fails or none ran (`c2ff634`; 0 whatever happened through 2.12.0), and rejects a drive-qualified `eval_set_id` (`c:pass`) when it saves these files, after inference. The exit code of `run_evals.py`, computed from these files, stays the recommended verdict on every version: it separates failed from never-scored and carries the pass-rate gate.
 
-## Coming after 2.13.0 (unreleased main)
+## New in 2.14.0
 
-`adk-python` main after the `v2.13.0` tag (`7f3517e`) adds `repetition_index` to `EvalCaseResult` and `InferenceResult`, set when `adk eval --num_runs N` or `EvalConfig.multi_run_config` repeats a case; the cross-run verdict comes from `cross_run_scoring` (`mean_over_invocations` default, `mean_of_runs`, `min_over_runs`, or a `pass_rate` rule with a `threshold`) and `cross_run_criteria`, with `max_crashed_runs` default 0. `summarize_results.py` already groups repeated runs of one `eval_id` when the field is present. Main also serialises prompt-cache creation tokens on `LlmResponse`, has a tool argument matcher not yet used by any evaluator, and lets a plugin set compaction per session. Released versions drop `multi_run_config` silently, so `pass_at_k.py` and `run_evals.py --runs` remain the way to batch today.
+`EvalCaseResult` and `InferenceResult` carry `repetition_index` (`7f3517e43`), set when `adk eval --num_runs N` or `multi_run_config.num_runs` repeats a case: one result file holds every run, and the cross-run verdict comes from `cross_run_scoring` (`mean_over_invocations` default, `mean_of_runs`, `min_over_runs`) and `cross_run_criteria` (a `pass_rate` rule with a `threshold`), with `max_crashed_runs` default 0 (`/adk:eval-criteria` `criterion-schemas.md`). `summarize_results.py` groups repeated runs of one `eval_id` when the field is present. `AgentEvaluator` and `adk web` ignore `multi_run_config`; through 2.13.0 every path drops it, so `run_evals.py --runs` and `pass_at_k.py` are the batch on older runners. 2.14.0 also serialises prompt-cache creation tokens on `LlmResponse`.
 
-Three scores move on main without a shape change, so a baseline recorded on
-2.13.0 and a candidate on main can differ for no behavioural reason:
+Scores that move between 2.13.0 and 2.14.0 without a shape change, so pin baseline and candidate to one ADK version before reading a delta:
 
-- **`token_usage_v1`** (`5e52b21a8`): through 2.13.0 each count is averaged over every invocation, so a turn that reported no usage pulls the mean down; main averages only invocations that reported input or output tokens.
-- **`response_match_score`** (`571670d9f`): main ignores thought parts when computing ROUGE-1; 2.13.0 joins every text part, thoughts included, so a thinking model scores lower than its visible answer deserves.
-- **`final_response_match_v2`** (`4c66a0091`): through 2.13.0 any judge label other than `true`/`invalid` counts as VALID; main maps `almost` and `partially…` to INVALID and an unknown label to NOT_FOUND.
+- **`token_usage_v1`** (`5e52b21a8`): through 2.13.0 each count is averaged over every invocation, so a turn that reported no usage pulls the mean down; 2.14.0 averages only invocations that reported input or output tokens.
+- **`response_match_score`** (`571670d9f`): 2.14.0 ignores thought parts in ROUGE-1; 2.13.0 joins every text part, so a thinking model scores lower than its visible answer deserves.
+- **`final_response_match_v2`** (`4c66a0091`): through 2.13.0 any label other than `true`/`invalid` counts as VALID; 2.14.0 maps `almost` and `partially…` to INVALID and an unknown label to NOT_FOUND.
+- **Unscored rubric samples** (`d1f2add4f`): a judge response that leaves a criterion rubric without a yes/no verdict makes that sample unscored (no `rubric_scores`, score None); if all are unscored the metric's `score` is null and `eval_status` 3 (`NOT_EVALUATED`). A case that passed on 2.13.0 because a rubric went missing can read `NOT_EVALUATED` or `FAILED` on 2.14.0.
+- **Live usage** (`8cd3b12c8`): under `live_model_config`, standalone Gemini Live usage reports reach `token_usage_details` and the call count; through 2.13.0 they were dropped. Do not compare live token usage across the two.
+- **Reloaded tool declarations** (`425576020`): through 2.13.0 `app_details.agent_details.<name>.tool_declarations` read back from a saved file stay plain dicts, so re-judging saved invocations makes `rubric_based_multi_turn_trajectory_quality_v1` raise `AttributeError: 'dict' object has no attribute 'function_declarations'` and pads the other judges' tool block with every unset field as `null`; 2.14.0 restores `genai.types.Tool` objects. This plugin's readers never touch the field.
+- **Silent turns** (`94eb6c4fc`): a turn the agent answered with no event appears as an invocation whose `final_response` is null; through 2.13.0 no result file is written at all (`/adk:eval-run` `cli-reference.md`).
 
-Pin both runs to one ADK version before reading a delta on these metrics.
+## Coming after 2.14.0 (unreleased main, checked at `efc7717bf`)
 
-Checked again at `ee8720162` (2026-11-02), two more:
-
-- **Unscored rubric samples** (`d1f2add4f`): a judge response that leaves a criterion rubric without a yes/no verdict makes that sample unscored (no `rubric_scores`, score None) instead of averaging the answered rubrics. The vote skips such samples; if all are unscored the metric's `score` is null and `eval_status` 3 (`NOT_EVALUATED`). A case that passed on 2.13.0 because a rubric went missing can read `NOT_EVALUATED` or `FAILED` on main.
-- **Live usage** (`8cd3b12c8`): for evals under `live_model_config`, standalone Gemini Live usage reports now reach `token_usage_v1`'s `token_usage_details` (and the call count); through 2.13.0 they were dropped, so live token figures were zero or partial. Do not compare live token usage across the two.
-
-Checked again at `70e1cbde7` (2026-11-04), two more:
-
-- **Reloaded tool declarations** (`425576020`): through 2.13.0, `app_details.agent_details.<name>.tool_declarations` read back from a result or history file stay plain dicts. A live run is unaffected; code that reloads saved invocations and judges them again is not: `rubric_based_multi_turn_trajectory_quality_v1` raises `AttributeError: 'dict' object has no attribute 'function_declarations'` (`rubric_based_multi_turn_trajectory_evaluator.py:268`), and the other rubric and hallucination judges receive a tool block padded with every unset field as `null` (measured: about six times longer). Main restores them as `genai.types.Tool` objects. This plugin's readers never touch the field.
-- **Silent turns** (`94eb6c4fc`): a case with a turn the agent answered with no event now appears with an invocation whose `final_response` is null; through 2.13.0 no result file is written at all (`/adk:eval-run` `cli-reference.md`).
-
-Checked again at `175682204` (2026-11-05):
-
-- **Per-turn rubric scores** (`e4f6c3a9c`): through 2.13.0 an earlier turn's verdicts on rubrics only that turn carries are missing from its `rubric_scores` (dropped as not found), so a turn and its case can read PASSED with a failing rubric; main scores each turn on its own list. Read `eval-criteria` `rubric-authoring.md`; `validate_evalset.py` warns (`EVS121`).
-- **BigQuery eval views** (`16898f30c`, `10b716235`, `5e83dd5b2`): a turn whose trace holds a truncated payload is no longer eval-ready; a failed tool call gets an `{"error": ...}` function response, and with `eval_view_mode="full"` (itself main only) TOOL_ERROR becomes a required event; transfer and human-in-the-loop requests stop counting as tool calls or errors; `build_eval_session_query_sql` / `build_eval_turn_query_sql` are exported from `google.adk.plugins` and need no BigQuery extra.
+- **Per-turn rubric scores** (`e4f6c3a9c`): through 2.14.0 an earlier turn's verdicts on rubrics only that turn carries are missing from its `rubric_scores` (dropped as not found), so a turn and its case can read PASSED with a failing rubric; main scores each turn on its own list (`rubric-authoring.md`, `EVS121`).
+- **Judges skip thoughts** (`dd7161f7a`): judge-metric scores of an agent with `include_thoughts=True`, a `PlanReActPlanner` or a remote A2A sub-agent move between 2.14.0 and main (`AGT087`); a thought-only reply scores as empty.
+- **pass@k and pass^k rules** (`5c7a8297e`, `c44adfd68`): a pass-k `cross_run_criteria` entry without a `threshold` is informational — it never passes or fails the case, and its value is printed only with `adk eval --print_detailed_results` (`run_evals.py --print-detailed-results`).
+- **`session_details` for every case** (`f1b1f9d96`): through 2.14.0 a case's `session_details` is `None` (no session events or final state saved; scores unaffected) unless it had a `session_input` whose app matched the run's, and an empty `user_id` there was replaced by `test_user_id`. On main every case keeps its `session_details`, and `user_id` is the `session_input`'s own value even when empty (`test_user_id` only without a `session_input`). Do not read a missing session as a failed case.
+- **BigQuery eval views** (`16898f30c`, `10b716235`, `5e83dd5b2`): a turn whose trace holds a truncated payload is no longer eval-ready; a failed tool call gets an `{"error": ...}` function response, and with `eval_view_mode="full"` TOOL_ERROR becomes a required event; transfer and human-in-the-loop requests stop counting as tool calls or errors; `build_eval_session_query_sql` / `build_eval_turn_query_sql` are exported from `google.adk.plugins` without the BigQuery extra.
 
 **From production traces (in 2.13.0).** The BigQuery agent analytics plugin can build two views over logged sessions, `v_eval_session` and `v_eval_turn` (`create_eval_views`); they hold session-level counts and an eval-ready trace, not these result files. `/adk:agent-create` `app-and-plugins.md` has the setup; use them to choose which sessions to turn into cases.
 
@@ -215,14 +209,14 @@ read off the evaluators driven over a synthetic invocation. The 2.13.0 shapes
 (`DurationDetails`, `duration_details` on `invocation_duration_v1` only) were
 measured on the installed 2.13.0 wheel with a deterministic fake model; the
 rubric-verdict rows (`bc220d2`) were read in source, not measured, because they
-need Vertex credentials. `repetition_index` is `evaluation/eval_result.py` on main
-`12c7bed76`, post-tag; the three score changes are post-tag at `dfd534a88`
+need Vertex credentials. `repetition_index` is `evaluation/eval_result.py` in the
+2.14.0 wheel (tag `93814c347`); the three score changes were read at `dfd534a88`
 (2.13.0 behaviour read in the installed wheel's `_efficiency_evaluators.py`,
 `response_evaluator.py` and `final_response_match_v2.py`); the unscored sample
-and live usage are post-tag at `ee8720162` (`rubric_based_evaluator.py`,
+and live usage at `ee8720162` (all in 2.14.0) (`rubric_based_evaluator.py`,
 `evaluation_generator.py`); the absence of per-sample verdicts was read off the
 2.9.2 and 2.13.0 result models (`local_eval_service.py` writes the voted list).
 Tool declarations and silent turns: `evaluation/app_details.py` and
 `evaluation_generator.py` at `70e1cbde7`, measured on 2.9.2 and 2.13.0 by a JSON
 round trip and a two-turn case; eval views: `plugins/bigquery_agent_analytics_plugin.py`
-on 2.13.0, `adk-docs: docs/integrations/bigquery-agent-analytics.md`; per-turn rubrics and the eval-view changes read at main `175682204` (rubric parsing measured with a stub judge on 2.13.0 and main).
+on 2.13.0, `adk-docs: docs/integrations/bigquery-agent-analytics.md`; `session_details` (`evaluation/local_eval_service.py`, `f1b1f9d96`) read at main `efc7717bf`; per-turn rubrics and the eval-view changes read at main `175682204`, still main-only at `efc7717bf` (rubric parsing measured with a stub judge on 2.13.0, 2.14.0 and main); thoughts `dd7161f7a` and pass-k `5c7a8297e` at `efc7717bf`.

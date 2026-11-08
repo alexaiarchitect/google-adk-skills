@@ -166,23 +166,29 @@ once and feed updates back as text turns, which costs some first-audio latency a
 resends the history each turn. Its two eval suites are in `/adk:eval-simulation`
 `user-simulation.md`.
 
-### Coming after 2.13.0 (unreleased main)
+### New in 2.14.0
 
-Checked at `ee8720162`. `CascadeLive` starts reasoning when the history it is
-handed ends with a user turn (`e4a824f24`), which is the case when it runs as a
-workflow node or right after a transfer; through 2.13.0 it waits for new input
-there, so send it a user turn to make it answer. It also drops saved audio and
-`artifact://` live blobs from the history it replays to its reasoning model,
-keeping the transcriptions (`50ab3b5e9`); through 2.13.0 a resumed cascade session
-that had saved live blobs (`save_live_blob`) failed every turn with
-`CASCADE_TURN_FAILED`, so leave blob saving off for cascade agents you resume.
+`CascadeLive` starts reasoning when the history it is handed ends with a user
+turn (`e4a824f24`), which is the case when it runs as a workflow node or right
+after a transfer; through 2.13.0 it waits for new input there, so send it a user
+turn to make it answer. It also drops saved audio and `artifact://` live blobs
+from the history it replays to its reasoning model, keeping the transcriptions
+(`50ab3b5e9`); through 2.13.0 a resumed cascade session that had saved live blobs
+(`save_live_blob`) failed every turn with `CASCADE_TURN_FAILED`, so leave blob
+saving off for cascade agents you resume on 2.13.0. The `/run_live` WebSocket now
+closes with code **1007** on a malformed client frame and **1000** when the run
+ends (`3b227d6`); a client or test that treated any close as an error, or waited
+for a different code, needs updating. Live usage reports reach `token_usage_v1`
+(`8cd3b12c8`, `/adk:eval-criteria` `metric-catalog.md`).
 
-Checked again at `175682204`. On a barge-in with `save_live_blob=True`, main yields
-`interrupted` before saving the model's cached audio (`907414b7e`); through 2.13.0
-the save came first, and with a network artifact store such as
-`GcsArtifactService` each save is an upload, so a client kept playing queued
-audio over the user. `turn_complete` still follows the saved audio. A barge-in
-latency case run on 2.13.0 with blob saving on measures the store, not the agent.
+### Coming after 2.14.0 (unreleased main, checked at `efc7717bf`)
+
+On a barge-in with `save_live_blob=True`, main yields `interrupted` before saving
+the model's cached audio (`907414b7e`); through 2.14.0 the save comes first, and
+with a network artifact store such as `GcsArtifactService` each save is an
+upload, so a client keeps playing queued audio over the user. `turn_complete`
+still follows the saved audio. A barge-in latency case run on 2.14.0 with blob
+saving on measures the store, not the agent.
 
 ---
 
@@ -200,7 +206,8 @@ the docstring and latch, `stop_streaming`, barge-in, scheduling modes and the
 Voice Agent That Never Goes Silent using ADK", Google Developers Blog,
 2026-10-19,
 https://developers.googleblog.com/step-by-step-guide-build-a-voice-agent-that-never-goes-silent-using-adk/
-(the one quoted line is theirs). Main at `ee8720162`: `live/` (`e4a824f24`,
-`50ab3b5e9`, post-tag); at `175682204`: `live/_live_llm_flow.py` (`907414b7e`, post-tag). Worked example: `adk-recipes`
+(the one quoted line is theirs). `live/` (`e4a824f24`, `50ab3b5e9`) and the
+`/run_live` close codes (`3b227d6`) in 2.14.0; `live/_live_llm_flow.py` (`907414b7e`)
+main-only at `efc7717bf`. Worked example: `adk-recipes`
 `core/python/adk-voice-agent/{README.md,AGENTS.md,docs/architecture.md}` at
 `584a7e634` (Apache-2.0; described, not copied).

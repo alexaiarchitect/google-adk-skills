@@ -13,14 +13,26 @@
 `session_input.app_name` differs from production reads and writes a different
 scope.
 
-**Coming after 2.13.0 (unreleased main, `6b2d45523`).** Through 2.13.0,
+**Session services in 2.14.0.** `VertexAiSessionService.create_session` accepts
+only `display_name`, `ttl`, `expire_time` and `labels` (camelCase too) as extra
+options; anything else raises before any network call (`968cd86`, breaking):
+`ValueError: Unsupported create_session option(s): 'http_options'. Supported
+options are: ...` (HTTP 400 through `adk api_server`), and `ttl` with
+`expire_time` is refused. `FirestoreSessionService` writes JSON-string payloads
+from 2.14.0 that 2.13.0 cannot read (`0894c03`): a rollback after sessions were
+written on 2.14.0 strands them, so roll forward or migrate. Thought parts are
+kept out of memory (`de34d8d` and siblings).
+
+**Coming after 2.14.0 (unreleased main, checked at `efc7717bf`).** Through 2.14.0,
 `DatabaseSessionService` and `RedisSessionService` can lose an `app:` or `user:`
 write when two sessions of the same app or user write at once: each saves its own
 copy of the shared row and the last one wins. Main serialises those writes
-(row locks on PostgreSQL and MySQL, a watched transaction on Redis). Until then,
-keep counters and lists that many sessions update out of `app:`/`user:` state
-(a table your tool owns), and do not read a lost key in a concurrent load test as
-an agent bug.
+(`6b2d45523`: row locks on PostgreSQL and MySQL, a watched transaction on Redis),
+isolates what `InMemorySessionService.append_event` stores (`a0339b776`), and
+gives SQLite a 30 s busy timeout (`d09599e48`). Until a release has them, keep
+counters and lists that many sessions update out of `app:`/`user:` state (a table
+your tool owns), and do not read a lost key in a concurrent load test as an agent
+bug.
 
 ## Write through the framework
 
@@ -161,4 +173,7 @@ ADK", Google Developers Blog, 2026-05-12,
 https://developers.googleblog.com/build-long-running-ai-agents-that-pause-resume-and-never-lose-context-with-adk/
 (its onboarding example retold as an expense claim).
 Concurrent `app:`/`user:` writes: `sessions/database_session_service.py` and
-`integrations/redis/` at main `175682204` (`6b2d45523`, post-tag).
+`integrations/redis/` at main `175682204` (`6b2d45523`), still main-only at `efc7717bf`
+with `a0339b776` and `d09599e48`. `sessions/vertex_ai_session_service.py` (the
+`ValueError` measured on 2.14.0, `968cd86`); Firestore payloads `0894c03` from the
+2.14.0 CHANGELOG.

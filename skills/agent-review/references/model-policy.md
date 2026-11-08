@@ -112,16 +112,40 @@ turns forfeits the cache discount, so keep long, context-heavy turns on one mode
 run setting, not a model choice: `RunConfig(service_tier=ServiceTier.DEFERRED)`
 (2.10+, Preview, `/adk:eval-run` `batch-and-gating.md`).
 
-**Coming after 2.13.0 (unreleased main, `d5ecb990f`).** A `LiteLlm` tool call
-whose arguments cannot be used (a non-string key at any depth, a set or bytes
-from the Python-literal repair, an oversized integer, very deep nesting) is
-reported as `MALFORMED_FUNCTION_CALL` instead of raising out of response parsing
-or reaching the tool as that value. Through 2.13.0 such a turn crashes the run or
-hands the tool a set; on main it is a finish reason an eval can count.
-Checked again at `175682204` (`f1f63d303`): a `LiteLlm` stream that ends with
-buffered text but no finish reason (mostly a custom `llm_client`) is reported as
-`finish_reason` `OTHER` with `error_code` `OTHER` and a message that the response
-may be truncated; through 2.13.0 the cut-off text reads as a normal reply.
+**New in 2.14.0 (`d5ecb990f`, `f1f63d303`).** A `LiteLlm` tool call whose
+arguments cannot be used (a non-string key at any depth, a set or bytes from the
+Python-literal repair, an oversized integer, very deep nesting) is reported as
+`MALFORMED_FUNCTION_CALL` instead of raising out of response parsing or reaching
+the tool as that value; through 2.13.0 such a turn crashes the run or hands the
+tool a set. A `LiteLlm` stream that ends with buffered text but no finish reason
+(mostly a custom `llm_client`) is reported as `finish_reason` `OTHER` with a
+message that the response may be truncated; through 2.13.0 the cut-off text
+reads as a normal reply.
+
+## Thinking output and judge metrics (`AGT087`)
+
+A thinking model's reasoning comes back as `thought=True` parts when
+`include_thoughts=True` is set in its `thinking_config`; a `PlanReActPlanner`
+marks its planning as thoughts, and a `RemoteA2aAgent` marks the remote agent's
+in-progress messages as thoughts. **Through 2.14.0 the judge metrics read those
+parts as part of the answer** (`llm_as_judge_utils.get_text_from_content` joins
+every text part), so the reasoning is graded with the reply and can pass or fail
+the case:
+
+| Reads thoughts through 2.14.0 | Does not |
+|---|---|
+| `final_response_match_v2`, `rubric_based_final_response_quality_v1`, `rubric_based_tool_use_quality_v1`, the `rubric_based_multi_turn_trajectory_quality_v1` dialogue, `hallucinations_v1` (intermediate responses and context too), `per_turn_user_simulator_quality_v1`, `response_evaluation_score`, `safety_v1`, custom metrics that call `get_text_from_content` | `response_match_score` (skips them from 2.14.0, `571670d9f`; 2.13.0 included them), `multi_turn_task_success_v1`, `multi_turn_trajectory_quality_v1`, `multi_turn_tool_use_quality_v1` (structured content keeps the flag), `tool_trajectory_avg_score` |
+
+Main after 2.14.0 (`dd7161f7a`) skips thought parts everywhere, so scores move:
+a thought-only reply (a `PlanReActPlanner` turn without its final-answer marker)
+scores as empty, `hallucinations_v1` can drop, `safety_v1` sees only the visible
+answer. The fix for an eval run is `include_thoughts=False` (thinking still
+happens; only the parts stop coming back); a planner or a remote agent cannot opt
+out, so grade those with `response_match_score` or the Vertex `multi_turn_*`
+metrics, or pin a build with `dd7161f7a` (its `version.py` also reads 2.14.0).
+`lint_agent.py` warns (`AGT087`) on a runner ≤ 2.14.0 or unprobed when such an
+agent shares a project with a judge-metric config, and reports info when there is
+no config yet.
 
 ## When a literal is unavoidable
 
@@ -149,4 +173,7 @@ https://developers.googleblog.com/cost-per-task-using-cheap-classifiers-to-route
 (paraphrased; one phrase quoted; no figures reproduced); the silent acceptance of
 `max_output_tokens=300` measured on 2.9.2 and 2.13.0 with `gemini-3.8-flash`,
 `gemini-3.8-pro`, `gemini-flash-latest` and `gemini-2.5-flash`. LiteLlm:
-`models/lite_llm.py` at `70e1cbde7` (`d5ecb990f`, post-tag) and `175682204` (`f1f63d303`, post-tag).
+`models/lite_llm.py` (`d5ecb990f`, `f1f63d303`, both in 2.14.0). Thoughts and judges:
+`evaluation/llm_as_judge_utils.py`, `evaluation/response_evaluator.py` (measured on
+2.9.2, 2.13.0 and 2.14.0 with a thought part), `planners/plan_re_act_planner.py`,
+`a2a/agent/_remote_a2a_agent.py`; the fix `dd7161f7a` read on main `efc7717bf`.

@@ -25,22 +25,23 @@ def _cfg077(doc, adk_version=None):
 
 # -- CFG077 --------------------------------------------------------------------
 
-@pytest.mark.parametrize("version", [None, "2.9.2", "2.13", "2.13.0"])
+@pytest.mark.parametrize("version", ["2.9.2", "2.13", "2.13.0"])
 def test_parallelism_warns_through_2_13(version):
     [finding], cfg004 = _cfg077({"criteria": CRITERIA, "parallelism": 8}, version)
     assert finding.severity == "warn"
     assert finding.message == (
-        "`parallelism` is read only by ADK main after 2.13.0 (`e9e8f6156`); every released "
-        "version drops it silently, so cases still run 4 at a time")
+        f"`parallelism` is ignored by ADK through 2.13.0 (runner {version}): the key is "
+        "dropped silently, so cases still run 4 at a time; 2.14.0 (`e9e8f6156`) reads it")
     assert finding.locator == "parallelism"
     assert not cfg004
 
 
-@pytest.mark.parametrize("version", ["2.13.1", "2.14.0", "3.0", "main"])
-def test_parallelism_is_an_info_on_a_newer_runner(version):
+@pytest.mark.parametrize("version", [None, "2.14.0", "3.0", "main"])
+def test_parallelism_is_an_info_from_2_14(version):
     [finding], _ = _cfg077({"criteria": CRITERIA, "parallelism": 8}, version)
     assert finding.severity == "info"
-    assert f"runner {version} is newer" in finding.message
+    assert "from ADK 2.14.0" in finding.message
+    assert (f"runner {version}" if version else "written for the 2.14 target") in finding.message
 
 
 @pytest.mark.parametrize("value, needle", [
@@ -61,8 +62,10 @@ def test_a_value_main_rejects_is_an_error_on_every_version(value, needle, versio
 
 @pytest.mark.parametrize("value", [1, 4, "8", 8.0, True])
 def test_values_main_accepts_are_not_errors(value):
-    [finding], _ = _cfg077({"criteria": CRITERIA, "parallelism": value})
+    [finding], _ = _cfg077({"criteria": CRITERIA, "parallelism": value}, "2.13.0")
     assert finding.severity == "warn"
+    [finding], _ = _cfg077({"criteria": CRITERIA, "parallelism": value})
+    assert finding.severity == "info"
 
 
 def test_null_parallelism_and_no_key_are_silent():
@@ -73,7 +76,7 @@ def test_null_parallelism_and_no_key_are_silent():
 def test_other_unknown_keys_still_trip_cfg004():
     cfg077, [cfg004] = _cfg077({"criteria": CRITERIA, "parallelism": 2, "paralelism": 2})
     assert cfg004.message == "unrecognized top-level key(s): paralelism"
-    assert [f.severity for f in cfg077] == ["warn"]
+    assert [f.severity for f in cfg077] == ["info"]
 
 
 def test_parallelism_is_not_the_judge_parallelism_limit():
@@ -85,8 +88,11 @@ def test_parallelism_is_not_the_judge_parallelism_limit():
 
 def test_fixture_configs(fixtures):
     for name, severity in (("parallelism.json", "warn"), ("parallelism_zero.json", "error")):
-        report = validate_config(load_config(fixtures / "eval_configs" / name))
+        report = validate_config(load_config(fixtures / "eval_configs" / name),
+                                 adk_version="2.13.0")
         assert [f.severity for f in report.findings if f.id == "CFG077"] == [severity]
+    report = validate_config(load_config(fixtures / "eval_configs" / "parallelism.json"))
+    assert [f.severity for f in report.findings if f.id == "CFG077"] == ["info"]
 
 
 CONFIG_TEMPLATES = sorted(
@@ -183,7 +189,7 @@ def _write(tmp_path: Path, body: str) -> Path:
 
 def test_memory_tool_in_an_agent_tool_warns(agent_dir):
     facts = extract_module(agent_dir("agent_tool_memory"))
-    [finding] = agent_tool_memory_findings(facts)
+    [finding] = agent_tool_memory_findings(facts, adk_version="2.13.0")
     assert finding.id == "AGT082" and finding.severity == "warn"
     assert finding.message.startswith(
         "'claims_agent' wraps 'policy_lookup' in an AgentTool, and that agent binds "
@@ -192,7 +198,7 @@ def test_memory_tool_in_an_agent_tool_warns(agent_dir):
 
 
 @pytest.mark.parametrize("version, severity", [
-    (None, "warn"), ("2.9.2", "warn"), ("2.13.0", "warn"), ("2.13.1", "info"),
+    (None, "info"), ("2.9.2", "warn"), ("2.13.0", "warn"), ("2.13.1", "warn"),
     ("2.14.0", "info"), ("main", "info"),
 ])
 def test_agt082_is_version_aware(agent_dir, version, severity):

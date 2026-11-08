@@ -1,0 +1,13 @@
+{
+  "criteria": {
+    "tool_parameter_match": {
+      "match_type": "bogus",
+      "args_matcher": {
+        "default_matcher": {"type": "nope"},
+        "per_arg_matchers": {
+          "amount": {"type": "numeric", "tolerance": -1}
+        }
+      }
+    }
+  }
+}

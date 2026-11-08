@@ -22,12 +22,12 @@ Inside the module, `AgentLoader` — which is what `adk web`, `adk run` and the 
 **`get_agent_async` is not one of them.** The async-factory fallback exists only in `cli/cli_eval.py` and `AgentEvaluator`, so a module that exports nothing but `get_agent_async` evaluates fine and then does not load in `adk web`, `adk run` or the dev UI's agent list. If you use the factory, also export `app` or `root_agent` — or accept that the agent is evaluable but not runnable.
 
 **The directory name: letters, digits and underscores only.** `AgentLoader`
-(2.9.2, 2.13.0 and main) refuses an app whose directory name fails
+(2.9.2, 2.13.0 and 2.14.0) refuses an app whose directory name fails
 `^[a-zA-Z0-9_]+$` (a hyphen, dot, space or non-ASCII letter) with
 `ValueError: Invalid agent name: 'my-agent'. Agent names must be valid Python
 identifiers (letters, digits, and underscores only).`, though `list_agents()` still
 lists it. On 2.13.0 `adk create my-agent` writes that directory and `adk run
-my-agent` then fails (measured); main after 2.13.0 (`3655990f6`) refuses the name
+my-agent` then fails (measured); 2.14.0 (`3655990f6`) refuses the name
 in `adk create`, and keywords too, which the loader itself still accepts, like
 digit-leading names. `discover.py` and `lint_agent.py` report `ENV015` (error for a name the loader refuses, info for a keyword or leading digit). Rename the directory, and the
 `app_name` in any evalset or test that names it.
@@ -177,7 +177,7 @@ also what the results file is named after. When the module exports
 
 ## YAML config agents
 
-`root_agent.yaml` is still loadable. 2.13.0 promoted the `AGENT_CONFIG` feature flag to stable, so its "feature is enabled" warning is gone — but through 2.13.0 the loader (`AgentLoader._load_from_yaml_config`) still prints `[EXPERIMENTAL]` (main after 2.13.0 drops that decorator, `c54b253eb`), the docs still label Agent Config experimental, and the config classes behind it (`AgentConfig`, `LlmAgentConfig`, ...) are marked `@deprecated` in the library. `ADK_SUPPRESS_EXPERIMENTAL_FEATURE_WARNINGS=1` silences the loader warning. Treat an existing one as something to migrate to code (`AGT050`); do not start a new agent that way. Main after 2.13.0 (`1c7e8f76b`) also widens the list of modules a config may not reference (`/adk:agent-create` `app-and-plugins.md`).
+`root_agent.yaml` is still loadable. 2.13.0 promoted the `AGENT_CONFIG` feature flag to stable, so its "feature is enabled" warning is gone — but through 2.13.0 the loader (`AgentLoader._load_from_yaml_config`) still prints `[EXPERIMENTAL]` (2.14.0 drops that decorator, `c54b253eb`; the `LlmAgentConfig is deprecated` DeprecationWarning stays on every version), the docs still label Agent Config experimental, and the config classes behind it (`AgentConfig`, `LlmAgentConfig`, ...) are marked `@deprecated` in the library. `ADK_SUPPRESS_EXPERIMENTAL_FEATURE_WARNINGS=1` silences the loader warning, not the deprecation. Treat an existing one as something to migrate to code (`AGT050`); do not start a new agent that way. 2.14.0 (`1c7e8f76b`) also widens the list of modules a config may not reference (`/adk:agent-create` `app-and-plugins.md`).
 
 ---
 
@@ -186,12 +186,12 @@ Sources: `adk-python: cli/utils/agent_loader.py` (`app` then `root_agent` only),
 `cli/cli_tools_click.py` (eval command and `_resolve_eval_config_file_path`),
 `cli/agent_test_runner.py`, `evaluation/evaluation_generator.py`, `runners.py`,
 `cli/utils/agent_loader.py` (`_VALID_AGENT_NAME_RE`) and `cli/cli_create.py`
-(`3655990f6`, main at `ee8720162`), the name rule measured on 2.9.2 and 2.13.0,
+(`3655990f6`, in 2.14.0), the name rule measured on 2.9.2, 2.13.0 and 2.14.0,
 `evaluation/local_eval_sets_manager.py`, `apps/app.py`;
 `adk-docs: docs/evaluate/index.md`, `docs/agents/config.md`,
 `docs/agents/service-registration.md` (new at `cc53b6c14`); `cli/dev_server.py`
 (`initial_state.json`, `3c8c63e`, in `v2.13.0`); the YAML-loader warning and the
-`AGENT_CONFIG` stage measured on 2.9.2, 2.12.0 and 2.13.0. Python as the home of
+`AGENT_CONFIG` stage measured on 2.9.2, 2.12.0 and 2.13.0, the warning's absence on 2.14.0. Python as the home of
 evaluation: Karl Weinmeister, "One Agent Development Kit, five languages", Google
 Cloud blog, 2026-10-13,
 https://cloud.google.com/blog/topics/developers-practitioners/one-agent-development-kit-five-languages.

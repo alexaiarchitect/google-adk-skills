@@ -60,9 +60,9 @@ are at `${CLAUDE_SKILL_DIR}/../<skill>/scripts/`.
 | # | Dimension | What goes wrong |
 |---|---|---|
 | 1 | loader and naming | nothing loadable exported; a name that is not an identifier, or is `user`; two agents in the tree with one name (`AGT015`); an app directory `adk` cannot load (`ENV015`) |
-| 2 | model policy | retiring `gemini-2.0-flash` / `gemini-2.5-flash` (a plugin policy, so a warning), preview ids, hardcoded dated ids; a `max_output_tokens` below 1024 on a thinking model (`AGT084`) |
+| 2 | model policy | retiring `gemini-2.0-flash` / `gemini-2.5-flash` (a plugin policy, so a warning), preview ids, hardcoded dated ids; a `max_output_tokens` below 1024 on a thinking model (`AGT084`); thoughts graded by a judge metric (`AGT087`) |
 | 3 | agent configuration | sampling kwargs passed directly; `generate_content_config` carrying tools, system_instruction or response_schema; `max_parallel_workers=` on an `LlmAgent` (`AGT085`) |
-| 4 | tool contracts | no docstring, no `Args:`, untyped parameters, raising instead of returning, no `status` |
+| 4 | tool contracts | no docstring, no `Args:`, untyped parameters, raising instead of returning, no `status`; an `Enum` parameter used as a string (`AGT086`) |
 | 5 | state | `session.state[...] = ...` on a service-fetched session; an instruction `{key}` nothing writes or seeds (`AGT080`) |
 | 6 | App wiring | no `App`, so plugins, caching and resumability cannot reach a run |
 | 7 | 2.x drift | `SequentialAgent` / `ParallelAgent` / `LoopAgent`, `global_instruction`, YAML config agents |
@@ -71,7 +71,7 @@ are at `${CLAUDE_SKILL_DIR}/../<skill>/scripts/`.
 | 10 | blocking calls | `time.sleep`, `requests`, `subprocess` in a synchronous tool |
 | 11 | context caching | a cached prefix that changes per request, a long instruction nothing caches, an out-of-range `ContextCacheConfig`, caching no eval case can exercise (`AGT060`–`AGT063`), and plugin imports that need 2.11 or a public path (`AGT065`, `AGT066`), and a prefix too small for the cache floor (`AGT067`) |
 | 12 | skills | a `SKILL.md` ADK will reject, instructions too long to disclose progressively, an agent instruction that repeats a skill's body, a description too vague to trigger it, lifecycle settings out of range (`AGT070`–`AGT075`), two sibling skills described in mostly the same words (`AGT083`) |
-| 13 | context engineering | an `EventsCompactionConfig` ADK rejects, long conversations with no compaction, a sub-agent scoped wider than its job, a tool returning a large inline blob instead of an artifact (`AGT076`–`AGT079`), memory tools inside an `AgentTool` (`AGT082`) |
+| 13 | context engineering | an `EventsCompactionConfig` ADK rejects, long conversations with no compaction, a sub-agent scoped wider than its job, a tool returning a large inline blob instead of an artifact (`AGT076`–`AGT079`), memory tools inside an `AgentTool` (`AGT082`), stale task markers in instruction or skill text (`AGT088`) |
 | 14 | streaming tools | an async-generator tool on a text model, or on a live model whose evals lack `live_model_config` (`AGT081`) |
 
 ## Decision rules
@@ -93,15 +93,22 @@ are at `${CLAUDE_SKILL_DIR}/../<skill>/scripts/`.
   `run_async` run, on 2.9 its body never runs. As an info it means the agent is
   live but no eval config sets `live_model_config`, so evals never exercise the
   streaming. Point at `../agent-create/references/live-agents.md`.
-- **Released behaviour decides the severity.** `AGT082` (memory tools inside an
-  `AgentTool`) warns because through 2.13.0 they search a fresh, empty store;
-  main after 2.13.0 shares the parent's memory, so with `--adk-version` above
-  2.13.0 it drops to info. `ENV015` is an error when the loader refuses the app
-  directory name (a hyphen, dot, space or non-ASCII letter) and an info for a
-  keyword or leading digit, which loads today. `AGT085`
-  (`max_parallel_workers=` on an `LlmAgent`) is an error on every release, which
-  refuses the kwarg at construction; above 2.13.0 it is an error only for a value
-  below 1 or a missing `parallel_worker=True`. Never flag `@node` / `Node`.
+- **Released behaviour decides the severity; the target is 2.14.** `AGT082`
+  (memory tools inside an `AgentTool`) warns only for `--adk-version` ≤ 2.13.0,
+  where they search a fresh, empty store; 2.14.0 shares the parent's memory.
+  `ENV015` is an error when the loader refuses the app directory name (a hyphen,
+  dot, space or non-ASCII letter) and an info for a keyword or leading digit.
+  `AGT085` (`max_parallel_workers=` on an `LlmAgent`) is an error on every
+  release through 2.14.0; only `--adk-version main` narrows it. Never flag
+  `@node` / `Node`. Main's `version.py` also reads 2.14.0, so ask which build.
+- **Three 2.14.0 checks.** `AGT086` (error): an `Enum`-typed tool parameter
+  compared or used as a string, which 2.14.0 breaks by passing members; fix with
+  the member, `.value` or `enum.StrEnum`. `AGT087` (warn): thoughts
+  (`include_thoughts=True`, a planner, a remote A2A agent) in a project graded by
+  a judge metric, which reads them as the answer through 2.14.0; fix with
+  `include_thoughts=False` for evals (`model-policy.md`). `AGT088` (info): a
+  task marker with a ticket reference in an instruction or skill text, which
+  can send the agent on a detour; resolve or delete it.
 - **Two infos that read like style notes and are not.** `AGT083`: the model
   picks a skill from its name and description alone, so two descriptions in the
   same words let the broader skill take the other's requests; suggest rewording
@@ -133,7 +140,7 @@ The 1.x-to-2.x drift table lives in the router skill:
 
 | Command | Does | Exit codes |
 |---|---|---|
-| `scripts/lint_agent.py <agent-dir> [--strict] [--no-backend] [--adk-version V] [--json]` | the static review, fourteen dimensions (streaming tools: `AGT081`, warn on a text model, info on a live one whose evals lack `live_model_config`); `--adk-version` stands in for the resolved runner in version-gated checks (`AGT066`, `AGT074`, `AGT082`) | 0 clean, 1 findings, 2 no agent |
+| `scripts/lint_agent.py <agent-dir> [--strict] [--no-backend] [--adk-version V] [--json]` | the static review, fourteen dimensions (streaming tools: `AGT081`, warn on a text model, info on a live one whose evals lack `live_model_config`); `--adk-version` stands in for the resolved runner in version-gated checks (`AGT066`, `AGT074`, `AGT082`, `AGT085`, `AGT086`, `AGT087`; without it the review is written for the 2.14 target, and `main` stands for a git-main build) | 0 clean, 1 findings, 2 no agent |
 | `scripts/load_agent.py <agent-dir> [--json]` | imports it the way ADK does | 0 loaded, 1 did not load, 2 no runner |
 
 ## Completion checklist

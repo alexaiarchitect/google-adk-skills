@@ -212,7 +212,7 @@ def test_compare_uses_the_per_case_mean_of_repeated_runs(run_script, tmp_path):
 
 def test_pass_at_k_points_to_the_upstream_multi_run_config(plugin_root):
     text = (plugin_root / "skills/eval-analyze/scripts/pass_at_k.py").read_text()
-    assert "multi_run_config" in text and "future replacement" in text
+    assert "multi_run_config" in text and "5c7a8297e" in text and "every version" in text
 
 
 # -- config, simulation and voice --------------------------------------------------
@@ -451,8 +451,9 @@ def test_the_yaml_agent_message_is_version_aware(run_script, agent_dir):
     [finding] = [f for f in findings if f["id"] == "AGT050"]
     assert finding["message"] == (
         "this is a YAML config agent: the feature flag is stable from 2.13; the YAML loader "
-        "still prints an [EXPERIMENTAL] warning through 2.13.0 (main after 2.13.0 drops it) "
-        "and the config classes are deprecated")
+        "prints an [EXPERIMENTAL] warning through 2.13.0 (2.14.0 drops it) and the config "
+        "classes are deprecated (`LlmAgentConfig is deprecated` is a DeprecationWarning on "
+        "2.14.0 too)")
 
 
 # -- environment knobs ---------------------------------------------------------------

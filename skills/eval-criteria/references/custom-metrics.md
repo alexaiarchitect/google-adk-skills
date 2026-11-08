@@ -17,9 +17,8 @@ Reach for one when all three hold:
    submitted claim id equals the one in the user's message" is a real invariant;
    "the answer is good" is a rubric.
 
-Do **not** write a custom metric that calls a model. That is a judge metric with
-none of the calibration machinery around it — no sampling, no rubric, no way to
-check it against human judgement — and it will drift without anyone noticing.
+Do **not** write a custom metric that calls a model: it is a judge with no
+sampling, no rubric and no check against human judgement, and it drifts unseen.
 If judgement is needed, use `rubric_based_*` and write the rubric.
 
 ## The call contract
@@ -44,8 +43,11 @@ def my_metric(
 | `conversation_scenario` | the scenario, for user-simulation cases |
 
 The return may be an `EvaluationResult` **or** an awaitable of one:
-`_CustomMetricEvaluator` checks `inspect.isawaitable` and awaits it. So an
-`async def` works with no extra registration.
+`_CustomMetricEvaluator` checks `inspect.isawaitable` and awaits it, so an
+`async def` works with no extra registration. **Coming after 2.14.0** (main,
+`67b217d00`): a sync function runs in `asyncio.to_thread`, several at once up to
+`parallelism`, with no running event loop, so it must not touch shared mutable
+state or call `asyncio.get_running_loop()`.
 
 ## The threshold gotcha
 
@@ -87,8 +89,6 @@ EvaluationResult(
 ```
 
 `EvalStatus` is `PASSED = 1`, `FAILED = 2`, `NOT_EVALUATED = 3`.
-
-Two details worth getting right:
 
 - **Emit one `PerInvocationResult` per invocation.** Without them the result
   file can say the case failed but not which turn, which is most of the value of
@@ -146,8 +146,8 @@ Without `metric_info` ADK assumes a 0–1 range. `MetricInfo`, `MetricValueInfo`
 and `Interval` all forbid unknown keys, so `min_value` at the top of
 `metric_info` fails validation loudly. A key spelled `metric` instead of
 `metric_info` is not a field of `CustomMetricConfig`, so it is dropped and the
-metric quietly gets default info. Older ADK docstrings showed that wrong shape;
-the field has been `metric_info` on every 2.x release. `validate_config.py`
+metric quietly gets default info (it has been `metric_info` on every 2.x
+release). `validate_config.py`
 catches both: `CFG057` (warn) for an unrecognized key on a custom metric, with
 a pointer to `metric_info.metric_value_info.interval`, and `CFG058` (error) for
 a `metric_info` missing `metric_name` or `metric_value_info`, or an interval
@@ -233,6 +233,7 @@ Sources: `adk-python/src/google/adk/evaluation/custom_metric_evaluator.py`
 (the call signature, the awaitable handling, and the `threshold = None` line);
 `adk-python/src/google/adk/evaluation/evaluator.py` (`EvaluationResult`,
 `PerInvocationResult`, `EvalStatus`);
+`custom_metric_evaluator.py` at main `efc7717bf` (`asyncio.to_thread`, `67b217d00`);
 `adk-python/src/google/adk/evaluation/eval_metrics.py` (`EvalMetric`,
 `BaseCriterion`, `MetricInfo`, `MetricValueInfo`, `Interval`);
 `adk-python/src/google/adk/evaluation/eval_config.py` (`CustomMetricConfig`:

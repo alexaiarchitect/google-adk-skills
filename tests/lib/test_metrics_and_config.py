@@ -11,8 +11,11 @@ def ids(report: GapReport) -> set[str]:
 
 
 def test_catalog_covers_every_prebuilt_metric():
-    # 13 registered in ADK 2.9.2, plus the four efficiency metrics added in 2.10.
-    assert len(m.METRIC_CATALOG) == 17
+    # 13 registered in ADK 2.9.2, plus the four efficiency metrics added in 2.10,
+    # plus tool_parameter_match, which only main after 2.14.0 registers.
+    assert len(m.METRIC_CATALOG) == 18
+    assert [n for n, s in m.METRIC_CATALOG.items() if s.since == "2.14.1"] == [
+        "tool_parameter_match"]
     for name, spec in m.METRIC_CATALOG.items():
         assert spec.name == name
         assert spec.value_range[0] < spec.value_range[1]

@@ -127,18 +127,22 @@ graph read `nodeInfo.path` in traces; a node may set its output once.
 - **A remote step is a state, not a crash.** A `RemoteA2aAgent` that cannot be
   reached yields an error event and the pipeline runs on; write the
   manual-review hold yourself ([workflow-graphs.md](references/workflow-graphs.md)).
-  Through 2.13.0 constructing it prints an `[EXPERIMENTAL]` warning
-  (`ADK_SUPPRESS_A2A_EXPERIMENTAL_FEATURE_WARNINGS=1`); only main after 2.13.0
-  graduates A2A.
+  A2A is stable from 2.14.0 (2.13.0 warns `[EXPERIMENTAL]`), and
+  `adk generate_agent_card` writes the card.
 - **Throttle a parallel worker on a function node, not an agent.**
-  `max_parallel_workers` on an `LlmAgent` exists only on main after 2.13.0, and
-  every release refuses it at construction (`AGT085`); `parallel_worker=True`
+  `max_parallel_workers` on an `LlmAgent` exists only on main after 2.14.0, and
+  every release through 2.14.0 refuses it at construction (`AGT085`); `parallel_worker=True`
   alone is fine, and `@node(parallel_worker=True, max_parallel_workers=N)` caps a
   function node since 2.4.0.
-- **Memory stays with the caller of an `AgentTool` through 2.13.0.** A wrapped
-  agent's `load_memory` searches a fresh, empty store (`AGT082`); call the
-  memory tool from the parent, or transfer
-  ([context-engineering.md](references/context-engineering.md)).
+- **Target ADK 2.14 (`google-adk[eval]>=2.14,<3`).** On 2.13.0 an `AgentTool`'s
+  `load_memory` searches a fresh, empty store (`AGT082`); 2.14.0 shares the
+  parent's ([context-engineering.md](references/context-engineering.md)).
+- **An `Enum`-typed tool parameter receives the member from 2.14.0.** Compare
+  with `Category.TRAVEL` or `.value`, or use `enum.StrEnum`; `== "travel"` is
+  always false (`AGT086`, [eval-ready-architecture.md](references/eval-ready-architecture.md)).
+- **Keep the text the agent reads current.** Task markers for closed tickets
+  and obsolete notes in the instruction or a skill's references send it on
+  detours (`AGT088`; [context-engineering.md](references/context-engineering.md)).
 - **The generated TODOs are not decoration.** A tool docstring that still says
   "TODO" is a tool the model has to guess about; say so before the user runs
   anything.
@@ -147,7 +151,7 @@ graph read `nodeInfo.path` in traces; a node may set its output once.
 
 | Question | File |
 |---|---|
-| Why each structural choice makes an agent evaluable | [eval-ready-architecture.md](references/eval-ready-architecture.md) |
+| Why each structural choice makes an agent evaluable; `Enum` arguments from 2.14.0 | [eval-ready-architecture.md](references/eval-ready-architecture.md) |
 | Writing the instruction so its branches are testable | [instruction-design.md](references/instruction-design.md) |
 | App, plugins, callbacks and where guardrails belong; BigQuery eval views; deferred capacity | [app-and-plugins.md](references/app-and-plugins.md) |
 | State, memory and what persists | [state-and-memory.md](references/state-and-memory.md) |
@@ -155,7 +159,7 @@ graph read `nodeInfo.path` in traces; a node may set its output once.
 | Live and voice agents: streaming and non-blocking tools, `stop_streaming`, barge-in, scheduling | [live-agents.md](references/live-agents.md) |
 | Context caching: when it pays, what breaks the prefix, proving the gain | [context-caching.md](references/context-caching.md) |
 | ADK skills: `SKILL.md`, `SkillToolset`, discovery and lifecycles, activation evals | [skills-and-progressive-disclosure.md](references/skills-and-progressive-disclosure.md) |
-| What the model sees: compaction, `include_contents`, agents as tools, artifacts | [context-engineering.md](references/context-engineering.md) |
+| What the model sees: compaction, `include_contents`, agents as tools, pruning stale text, artifacts | [context-engineering.md](references/context-engineering.md) |
 
 ## Scripts
 

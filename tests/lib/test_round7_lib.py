@@ -137,7 +137,7 @@ def _cfg076(version, builtins=("google_search",)):
     return [f for f in report.findings if f.id == "CFG076"]
 
 
-@pytest.mark.parametrize("version", [None, "2.9.2", "2.12.0", "2.13.0"])
+@pytest.mark.parametrize("version", ["2.9.2", "2.12.0", "2.13.0", "2.13.1"])
 def test_the_trajectory_judge_with_a_builtin_tool_warns_through_2_13(version):
     [finding] = _cfg076(version)
     assert finding.severity == "warn"
@@ -145,10 +145,17 @@ def test_the_trajectory_judge_with_a_builtin_tool_warns_through_2_13(version):
     assert "google_search" in finding.message
 
 
-@pytest.mark.parametrize("version", ["2.13.1", "2.14.0", "2.14.0.dev1"])
+@pytest.mark.parametrize("version", ["2.14", "2.14.0", "2.15.1", "2.14.0.dev1"])
 def test_a_newer_or_unknown_runner_gets_an_info(version):
     [finding] = _cfg076(version)
     assert finding.severity == "info" and version in finding.message
+    assert "047815043" in finding.message
+
+
+def test_an_unprobed_runner_is_the_2_14_target():
+    [finding] = _cfg076(None)
+    assert finding.severity == "info"
+    assert "runner not probed, so written for the 2.14 target" in finding.message
 
 
 def test_no_builtin_tool_no_cfg076():

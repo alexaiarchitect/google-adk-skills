@@ -104,11 +104,16 @@ Never `adk eval` alone in CI. A project with no pytest gate gets one from
 - **Repeat runs with `--runs N`, not `num_runs`.** `AgentEvaluator(num_runs=N)`
   averages scores across runs, which hides the variance you are measuring.
   `--runs N` keeps each run's results separate so `/adk:eval-analyze` can compute
-  pass@k.
-- **Concurrency is fixed at 4 cases through 2.13.0.** `adk eval` has no
-  `--parallelism` and drops a `parallelism` config key (`CFG077`); main after
-  2.13.0 adds both, plus `AgentEvaluator.evaluate(parallelism=)`. To go easier on
-  a quota today, split the evalset; `run_evals.py --dry-run` says the same.
+  pass@k, on every version. On 2.14.0 `--num-runs N` passes `adk eval
+  --num_runs N` instead (one call, one result file with a `repetition_index` per
+  run); it is refused on an older runner.
+- **Concurrency is 4 cases unless 2.14.0 says otherwise.** `--parallelism N`
+  passes `adk eval --parallelism` (2.14+; refused below); through 2.13.0 the
+  flag does not exist and a `parallelism` config key is dropped (`CFG077`), so
+  split the evalset to go easier on a quota.
+- **`--print-detailed-results`** passes `--print_detailed_results` on every
+  version (alias `--detailed`); on main it also shows informational pass-k
+  values. `--storage file:///abs/dir` needs 2.14.0.
 - **An empty suite fails on 2.10+, and used to pass.** `AgentEvaluator.evaluate`
   and `evaluate_eval_set` raise `ValueError` when there are no eval cases, no
   `*.test.json` under the directory, or `num_runs < 1`. On 2.9.2 all three passed
@@ -129,7 +134,7 @@ Never `adk eval` alone in CI. A project with no pytest gate gets one from
   answers a user turn with no event, `adk eval` and `AgentEvaluator` raise
   `ValueError: Inferences should match conversations in eval case` and score no
   case; `run_evals.py` names it and exits 2. Give the agent a fallback reply or
-  move the turn; main records it as a turn with no final response, which only a
+  move the turn; 2.14.0 records it as a turn with no final response, which only a
   response metric fails ([cli-reference.md](references/cli-reference.md)).
 - **Deferred capacity is not an `adk eval` option.** No eval entry point takes a
   `RunConfig`, so a bulk run on `ServiceTier.DEFERRED` (2.10+, Preview,
@@ -137,7 +142,7 @@ Never `adk eval` alone in CI. A project with no pytest gate gets one from
 - **Run the cheap tier first.** There is no point paying a judge to score an
   agent that called the wrong tool.
 - **Resolve the runner honestly.** `$ADK_PYTHON`, a project venv, an `adk` on
-  PATH, then `uv run --with "google-adk[eval]==2.13.*"`. If none works, say so and
+  PATH, then `uv run --with "google-adk[eval]==2.14.*"` (the 2.14 target). If none works, say so and
   give the install command.
 - **Recording conformance needs a running dev server** on 127.0.0.1:8000 started
   with the recordings plugin; the script checks the port and prints the command.
@@ -160,7 +165,7 @@ Templates: `assets/templates/{eval_registry.json,test_eval.py.tmpl,test_behavior
 
 | Command | Does | Exit codes |
 |---|---|---|
-| `scripts/run_evals.py <agent-dir> [--evalset F] [--config F] [--cases a,b] [--runs N] [--detailed] [--storage gs://] [--not-evaluated fail\|warn] [--min-pass-rate P] [--dry-run]` | runs and gates; `--min-pass-rate` also fails a run whose pass rate is below `P` | 0 clean, 1 failures, 2 env, 3 only never-scored |
+| `scripts/run_evals.py <agent-dir> [--evalset F] [--config F] [--cases a,b] [--runs N] [--num-runs N] [--parallelism N] [--print-detailed-results] [--storage gs://\|file://] [--not-evaluated fail\|warn] [--min-pass-rate P] [--dry-run]` | runs and gates; `--min-pass-rate` also fails a run whose pass rate is below `P`; `--num-runs`, `--parallelism` and a `file://` storage need ADK 2.14+ (exit 2 below) | 0 clean, 1 failures, 2 env, 3 only never-scored |
 | `scripts/run_registry.py --registry F [--tier pr\|nightly] [--suite NAME]` / `--init [--root D] [--out F]` | batch of suites; `--init` builds the manifest by discovery and writes `"frozen": false` on each suite (the template marks `trajectory_pr` frozen, `judge_nightly` not); a frozen suite's cases are protected by `manage_cases.py` (`EVS120`) | 0 clean, 1 failures, 2 env |
 | `scripts/run_pytest_eval.py <path> [-k EXPR] [--num-runs N] [--agent-name N] [--behavioral [--runs N] [--min-pass-rate P]]` | the pytest gate; without `--behavioral` it ignores `test_behaviors.py`; with it, it runs only that file, each behaviour `--runs` times (sets `ADK_EVAL_RUNS`), gated per behaviour on `--min-pass-rate` (sets `ADK_EVAL_MIN_PASS_RATE`, default 1.0); failing runs show as xfail and `test_pass_rates` is the gate | pytest's code, 2 for env |
 | `scripts/gen_test_eval.py [path] [--out F] [--agent-name N] [--behavioral] [--dry-run]` | writes a pytest gate for an existing project; `--behavioral` writes `tests/eval/test_behaviors.py` instead (`run_turn`, `Turn`, three behaviours taken from the happy, edge and no-call cases) | 0, 1 refused, 2 usage |

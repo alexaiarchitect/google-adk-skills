@@ -7,8 +7,8 @@ on only for the case that is about it: a suite where a third of tool calls
 randomly fail teaches you nothing except that your evals are flaky.
 
 Environment simulation prints `[EXPERIMENTAL]` warnings through ADK 2.13.0
-(`@experimental(FeatureName.ENVIRONMENT_SIMULATION)`); main after 2.13.0
-graduated user simulation and environment simulation (the semantic argument
+(`@experimental(FeatureName.ENVIRONMENT_SIMULATION)`); 2.14.0 graduated user
+simulation and environment simulation (`95d4a5660`; the semantic argument
 matcher there stays experimental). `ADK_SUPPRESS_EXPERIMENTAL_FEATURE_WARNINGS=1`
 silences them.
 

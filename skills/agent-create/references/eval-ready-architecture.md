@@ -24,6 +24,33 @@ The constraints also do real work at runtime. `Literal` means the model cannot
 invent a cost centre. `pattern` means a malformed id fails at the boundary rather
 than three calls later, when the failure is much harder to trace.
 
+**An `Enum` annotation changes type in 2.14.0 (breaking).** From 2.14.0 a
+parameter annotated `Category` (a plain `Enum`), `Optional[Category]` or
+`list[Category]` receives enum **members**, whatever `FUNCTION_TOOL_ARG_VALIDATION`
+says (`82fe029`, `58332a2`); through 2.13.0 it receives the string unless that
+flag is on. Code written for strings breaks quietly:
+
+```python
+class Category(Enum):
+    TRAVEL = "travel"
+
+def route_claim(category: Category) -> dict[str, Any]:
+    if category == "travel": ...       # always False from 2.14.0
+    json.dumps({"c": category})        # TypeError: ... not JSON serializable
+    LIMITS[category]                   # KeyError when LIMITS is keyed by strings
+    if category == Category.TRAVEL: ... # works on every version once a member arrives
+    category.value                      # "travel"
+```
+
+`match` on string cases never matches and string methods raise `AttributeError`.
+A `(str, Enum)` still compares equal to its value and serialises, but `str()` and
+f-strings render `Category.TRAVEL`; `enum.StrEnum` renders the value, so it is the
+easiest fix. A value the model gets wrong (`"trvl"`) is passed through as the raw
+string with a log line, so handle that too. A callable `require_confirmation`
+still receives raw values (`504d5d164`), and a member a tool returns reaches the
+model as its value. `lint_agent.py` flags string-style uses (`AGT086`: an error
+on 2.14.0, info through 2.13.0).
+
 ## 2. Tools return errors; they do not raise
 
 ```python
@@ -109,7 +136,9 @@ passing test and assume it will hold.
 
 ---
 
-Sources: `adk-python: tools/function_tool.py`, `agents/llm_agent.py`,
+Sources: `adk-python: tools/function_tool.py` (`_preprocess_args`, Enum members
+measured on 2.9.2, 2.13.0 and 2.14.0; `_enum_members_to_values` for
+`require_confirmation`), `agents/llm_agent.py`,
 `apps/app.py`, `flows/llm_flows/functions.py`;
 `adk-docs: docs/tools-custom/function-tools.md`, `docs/agents/llm-agents.md`,
 `docs/apps/index.md`. The eval-ready framing follows the LinkedIn Learning course

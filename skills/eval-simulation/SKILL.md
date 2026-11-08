@@ -28,7 +28,7 @@ Two different things, both called simulation:
 - **Environment simulation** replaces the *tools* with mocks that can return
   errors and add latency. It is how you test failure paths without breaking
   anything real. Through 2.13.0 it is an experimental ADK feature (it warns);
-  main after 2.13.0 marks it stable.
+  2.14.0 marks it, and user simulation, stable.
 
 The constraint that shapes all of user simulation: **no fixed conversation means
 no reference**, so this plugin keeps reference-based metrics off simulated
@@ -124,10 +124,10 @@ apply to half the cases.
   keep live suites out of the PR tier unless the budget allows. Only the live
   path exercises streaming and non-blocking tools; in text they do not stream
   (`AGT081`). Grade acknowledgement-before-result, not update counts.
-- **Semantic argument matching is main-only.** `InjectionConfig.args_matcher`
-  (a `semantic` matcher that asks a model whether two values mean the same)
-  arrives after 2.13.0; on 2.13.0 the key is ignored, so keep `match_args`
-  exact until a release has it.
+- **Argument matchers need 2.14.0.** `InjectionConfig.args_matcher` (exact,
+  casefold, numeric, contains, ignore, or a `semantic` matcher that asks a model)
+  arrives in 2.14.0; on 2.13.0 the key is ignored, so keep `match_args` exact
+  there. A semantic miss costs a model call: keep it off gating cases.
 - **Scenario generation spends on the Vertex evaluation service** and needs
   `GOOGLE_API_KEY` or a project and location; the wrapper checks before paying.
 

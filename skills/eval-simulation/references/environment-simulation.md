@@ -11,7 +11,7 @@ what the tools return rather than how results are scored.
 
 Through 2.13.0 the whole feature is gated
 `@experimental(FeatureName.ENVIRONMENT_SIMULATION)` and prints `[EXPERIMENTAL]
-feature ENVIRONMENT_SIMULATION is enabled.`; main after 2.13.0 makes it stable
+feature ENVIRONMENT_SIMULATION is enabled.`; 2.14.0 makes it stable
 (`799fc9459`, below). The shapes below were read on 2.9.2 and re-read on 2.10.0, 2.11.0 and 2.12.0 — identical, field for
 field. Re-check them on an upgrade all the same.
 
@@ -177,9 +177,9 @@ failure injection tests your patience.
 
 Start at 1 and move up only when you need something it cannot do.
 
-## Coming after 2.13.0 (unreleased main)
+## New in 2.14.0: argument matchers
 
-Main (`08c289bb4`, post-tag at `dfd534a88`) adds **semantic argument matching**
+2.14.0 (`ed76f94`, `08c289bb4`) adds **pluggable argument matching**, including semantic matching,
 to injections, so an injection for cost centre `"Marketing EMEA"` also fires
 on `"EMEA marketing"` without listing every spelling:
 
@@ -202,11 +202,28 @@ InjectionConfig(
   (`model` defaults to `simulation_model`; optional `criteria`,
   `timeout_seconds` 60); results are cached and the engine bounds concurrent
   comparisons. Each miss costs a model call, so keep it off cases that gate.
-- `ENVIRONMENT_SIMULATION` is STABLE on main and its classes lose the warning;
-  the matcher itself stays experimental (`TOOL_ARGS_MATCHER`).
+- `ENVIRONMENT_SIMULATION` is STABLE in 2.14.0 and its classes lose the warning;
+  the matcher itself stays experimental (`TOOL_ARGS_MATCHER`, on by default).
+- In 2.14.0 nothing else uses the matcher: `tool_trajectory_avg_score` still
+  compares arguments exactly. Main after 2.14.0 also drives a metric with it,
+  `tool_parameter_match` (`04ba41209`, `CFG079`; `/adk:eval-criteria`
+  `metric-catalog.md`).
 
 On 2.13.0 `InjectionConfig` has no `args_matcher` field and silently ignores
-the key, and `google.adk.tools.tool_args_matcher` does not import.
+the key (so the injection matches on exact `match_args` only), and
+`google.adk.tools.tool_args_matcher` does not import.
+
+## Coming after 2.14.0 (unreleased main, checked at `efc7717bf`): `ctx` on environments
+
+Not simulation, but it reaches the same projects: on main (`1bd22e34d`)
+`BaseEnvironment` (`google.adk.environment`, the workspace behind
+`EnvironmentToolset` and skills) passes the calling `Context` to `initialize`,
+`execute`, `read_file`, `read_file_stream` and `write_file` as a keyword-only
+`*, ctx=None`. A subclass whose overrides lack it keeps working on main, but
+defining the class raises a `DeprecationWarning` ("... without a `ctx` keyword
+argument. Add `*, ctx=None` to the signature; ..."), and `EnvironmentToolset.get_tools`
+no longer initialises the environment. 2.14.0 is unaffected; add the keyword now,
+it is harmless there.
 
 ## What it does not replace
 
@@ -225,6 +242,9 @@ Sources: `adk-python: tools/environment_simulation/environment_simulation_config
 `adk-docs: docs/evaluate/environment_simulation.md`; every field above compared
 between the installed 2.9.2, 2.10.0, 2.11.0 and 2.12.0 wheels; the 2.13.0
 warning measured; `tool_args_matcher/_semantic_arg_matcher.py` and
-`features/_feature_registry.py` read on main `dfd534a88`. The `gemini-2.5-flash`
+`features/_feature_registry.py` read in the 2.14.0 wheel (`ENVIRONMENT_SIMULATION`
+STABLE, `TOOL_ARGS_MATCHER` EXPERIMENTAL default on; no module under `evaluation/`
+imports the matcher). The `gemini-2.5-flash`
 policy is this plugin's, sourced from `adk-recipes: AGENTS.md`, not from ADK —
-ADK still defaults `simulation_model` to it.
+ADK still defaults `simulation_model` to it. `environment/_base_environment.py`
+and `tools/environment/_environment_toolset.py` read at main `efc7717bf` (`1bd22e34d`).

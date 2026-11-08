@@ -30,9 +30,12 @@ recorded run is in [`LAST-RUN.md`](LAST-RUN.md).
 - `--trust-plugin` answers the first-run trust question, which a `--json` run
   cannot stop to ask; without it the run exits 1 before loading anything.
 - `--max-cost-usd` is a hard ceiling checked before each run starts; hitting it
-  exits 2 with partial results. `--max-cost-usd 0` loads and validates every case
-  and stops before the first run, at no cost: the quickest check that a case
-  file is well formed.
+  exits 2 with partial results. On Claude Code 2.1.319 `--max-cost-usd 0` stops
+  before the first run (`"partial": true, "partialReason": "cost_ceiling"`) and
+  its JSON lists no cases, so it shows only that the suite loads. To check one
+  case file at no cost, add `--case <name>`: the named case must be found and
+  parse before the ceiling stops the run. For a cheap real check of one case,
+  use `--case <name> --runs 1` with a small ceiling such as `--max-cost-usd 1`.
 
 Results land in `evals/results/<timestamp>/`, which is gitignored; keep the JSON
 and HTML report somewhere else if you want to compare runs.
@@ -73,7 +76,7 @@ Code 2.1.318 treats the whole `scaffold_script` value as one path, resolves it
 against the case directory, refuses one that leaves it (`..` or an absolute
 path: "escapes the case directory"), and runs it as `bash <path>` with no
 arguments, in the run's empty working directory with only `PATH`, `HOME` and
-`TMPDIR` set. The loader does not check the path, so a `--max-cost-usd 0` load
+`TMPDIR` set. The loader does not check the path, so a `--max-cost-usd 0` run
 passes either way; the mistake shows only when the first run starts. The
 wrapper lives inside the case directory and passes the arguments itself.
 

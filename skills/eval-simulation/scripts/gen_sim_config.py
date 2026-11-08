@@ -10,7 +10,7 @@ reference-based metrics are out.
 responses, injected errors, injected latency. It is how you test failure paths
 without breaking anything real, and it is configured on the agent side rather
 than in the eval config. The generated document validates as
-`EnvironmentSimulationConfig`. Both features print `[EXPERIMENTAL]` warnings through 2.13.0; main after 2.13.0 graduated user
+`EnvironmentSimulationConfig`. Both features print `[EXPERIMENTAL]` warnings through 2.13.0; 2.14.0 graduated user
 simulation and environment simulation; `ADK_SUPPRESS_EXPERIMENTAL_FEATURE_WARNINGS=1`
 silences them.
 
@@ -204,7 +204,7 @@ def main(argv: list[str] | None = None) -> int:
             "explicitly - raise one to 1.0 in the case that is about that failure. "
             "mock_strategy_type is an integer (0 unspecified, 1 tool spec, 2 tracing - "
             "deprecated); the member names do not validate. It prints [EXPERIMENTAL] "
-            "warnings through 2.13.0; main after 2.13.0 graduated user simulation and "
+            "warnings through 2.13.0; 2.14.0 graduated user simulation and "
             "environment simulation; ADK_SUPPRESS_EXPERIMENTAL_FEATURE_WARNINGS=1 silences "
             "them."
         )

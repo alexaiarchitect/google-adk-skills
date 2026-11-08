@@ -22,9 +22,9 @@ An `eval_set_id` or `app_name` that starts with a drive letter (`c:...`) is
 EVS076: an error on 2.13+ (ADK raises when it saves the results), a warning
 below or when the version is unknown. A multi-turn case whose invocations carry
 different rubric lists (case-level plus the invocation's own, kept by `type` the
-way the judge keeps them) is EVS121: a warning through 2.13.0 or when the
+way the judge keeps them) is EVS121: a warning through 2.14.0 or when the
 version is unknown, since the judge then drops an earlier turn's verdicts; info
-on a newer runner. With a config, only the rubric types its rubric-based metrics
+on a newer runner (`--adk-version main`: main's version.py also reads 2.14.0). With a config, only the rubric types its rubric-based metrics
 read count. Invocation rubrics get the same shape checks as case-level ones
 (EVS080-085), and a `rubric_id` repeated across the case/invocation merge is
 EVS122.

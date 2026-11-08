@@ -73,20 +73,22 @@ and code 3, which a single process exit does not, and it is the only one of the
 two that gates on `--min-pass-rate`, regressions (`compare_runs.py
 --max-regressions`) or budgets.
 
-### Coming after 2.13.0 (unreleased main)
+### Repeated runs in one call (2.14.0)
 
-`adk-python` main after the `v2.13.0` tag adds `adk eval --num_runs N` and
-`EvalConfig.multi_run_config` (`7f3517e`): `num_runs`, `cross_run_scoring`
-(`mean_over_invocations` default, `mean_of_runs`, `min_over_runs`, or a
-`{"method": "pass_rate", "threshold": 0.9}` rule), `cross_run_scoring_by_metric`
-(keys must be in `criteria`), `cross_run_criteria`, `max_crashed_runs` (default
-0) and `custom_methods`; each result gets a `repetition_index`, and pinned
-session ids are dropped with a warning when `num_runs > 1`. Main also has a tool
-argument matcher (`google.adk.tools.tool_args_matcher`, not wired into any
-evaluator yet), per-session compaction from a plugin's `before_run_callback`, and
-prompt-cache creation tokens on `LlmResponse`. Released versions drop
-`multi_run_config` silently, so `pass_at_k.py` and `--runs` remain the way to
-batch today; `validate_config.py` says so (`CFG072`).
+2.14.0 adds `adk eval --num_runs N`, `--parallelism N` and
+`EvalConfig.multi_run_config` (`7f3517e`, `e9e8f6156`): every case runs N times
+in one call, each result gets a `repetition_index`, the cross-run verdict comes
+from `cross_run_scoring` and `cross_run_criteria` (`pass_rate` with a
+`threshold`), and pinned session ids are dropped with a warning when
+`num_runs > 1`. `run_evals.py --num-runs N` and `--parallelism N` pass the flags
+through on a 2.14+ runner and refuse them on an older one (exit 2, with the
+`--runs` alternative). `--runs N` is still the portable batch: it repeats the
+whole call on every version and keeps one result file per run, which is what
+`pass_at_k.py` and `compare_runs.py` read. Through 2.13.0 `multi_run_config` and
+`parallelism` are dropped silently (`CFG072`, `CFG077`). Main after 2.14.0
+(`5c7a8297e`) adds `pass_at_k` / `pass_hat_k` cross-run criteria, informational
+without a threshold (`run_evals.py --print-detailed-results` shows them); 2.14.0
+refuses them (`CFG078`).
 
 ## Cost, before you spend it
 
@@ -97,7 +99,7 @@ cases x turns per case x judge metrics x num_samples x runs
 ```
 
 Twenty cases, two turns, two rubric metrics, three samples is 240 calls per run.
-With `--runs 5` for pass@k, 1200. Say the number out loud before running it; it
+With `--runs 5` (or `--num-runs 5` on 2.14.0) for pass@k, 1200. Say the number out loud before running it; it
 is usually the whole argument for the tiering.
 
 ## Deferred capacity for a bulk run
@@ -119,7 +121,7 @@ case. What it takes, measured on 2.13.0:
 
 **No eval entry point passes it on.** `adk eval`, `AgentEvaluator`,
 `LocalEvalService`, `InferenceConfig` and `EvalConfig` take no `RunConfig` or
-service tier on 2.13.0 or on main (`70e1cbde7`); non-live inference calls
+service tier on 2.13.0 or 2.14.0 (read at `70e1cbde7`, an ancestor of the tag); non-live inference calls
 `runner.run_async` without one. A deferred bulk eval is therefore your own loop:
 drive a `Runner` with the deferred `RunConfig` over each case's user turns, keep
 the sessions, then score them — `EvaluationGenerator.convert_events_to_eval_invocations`
@@ -157,8 +159,8 @@ nightly suite; the trajectory diverged at call 2" is a bug report.
 Sources: this plugin's `run_registry.py` and `run_evals.py`;
 `adk-python: cli/cli_tools_click.py` (the exit-code fix is commit `c2ff634`, in
 `v2.13.0`; bare `adk eval` measured at exit 0 on 2.12.0 and exit 1 on 2.13.0 with
-a failing case), `cli/cli_eval.py`, `evaluation/eval_config.py` (multi-run,
-`7f3517e`, post-tag at `12c7bed76`),
+a failing case), `cli/cli_eval.py`, `evaluation/eval_config.py` (multi-run
+`7f3517e` and `parallelism` `e9e8f6156`, in 2.14.0; pass-k `5c7a8297e` on main `efc7717bf`),
 `evaluation/agent_evaluator.py`; "Evaluating AI agents: moving past the vibe
 check", Google Developers Blog,
 https://developers.googleblog.com/evaluating-ai-agents-moving-past-the-vibe-check/

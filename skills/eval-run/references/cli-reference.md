@@ -6,27 +6,30 @@
 adk eval AGENT_MODULE_FILE_PATH [EVAL_SET_FILE_PATH_OR_ID ...]
          [--config_file_path PATH]
          [--print_detailed_results]
-         [--eval_storage_uri gs://BUCKET/PREFIX]
+         [--eval_storage_uri gs://BUCKET/PREFIX | file:///ABS/PATH]
+         [--num_runs N] [--parallelism N]                  # 2.14.0+
          [--enable_features NAME,NAME] [--disable_features NAME,NAME]
          [--log_level debug|info|warning|error|critical]
 ```
 
-That is the whole list, and the **options are identical on 2.9.2 through 2.13.0** (`--help` for `eval`, `run`, `web`, `conformance`, `eval_set`). 2.12.0 changed docstrings only (`d56a994`): `AGENT_MODULE_FILE_PATH` is the agent *folder*, and `adk conformance record` names `spec.yaml`.
+The options are **identical on 2.9.2 through 2.13.0** (`--help` for `eval`, `run`, `web`, `conformance`, `eval_set`; 2.12.0 changed docstrings only, `d56a994`: `AGENT_MODULE_FILE_PATH` is the agent *folder*). **2.14.0 adds `--num_runs` and `--parallelism`** and lets `--eval_storage_uri` take `file://` (below); `--print_detailed_results` and `--eval_storage_uri` itself exist since 2.9.2.
 
 | Argument | Notes |
 |---|---|
 | `AGENT_MODULE_FILE_PATH` | the agent **directory**, not a file |
 | eval set paths | one or more; append `:id1,id2` to run selected cases |
 | `--config_file_path` | required unless `test_config.json` sits beside a single evalset |
-| `--print_detailed_results` | per-case detail, including actual versus expected |
-| `--eval_storage_uri` | store eval sets and results in GCS instead of `.adk/eval_history/`; `gs://` only through 2.13.0 (main after 2.13.0 also takes `file://`, below) |
-| `--enable_features` / `--disable_features` | comma-separated experimental feature names, an alternative to the environment variables |
+| `--print_detailed_results` | per-case detail, including actual versus expected; on main also the value of an informational pass-k criterion |
+| `--eval_storage_uri` | store eval sets and results in GCS instead of `.adk/eval_history/`; `gs://` only through 2.13.0, `file://` and the `ADK_EVAL_STORAGE_URI` fallback from 2.14.0 |
+| `--num_runs N` (2.14.0+) | run every case N times in one call (≥ 1); overrides `multi_run_config.num_runs`; unset → once |
+| `--parallelism N` (2.14.0+) | cases at once during inference and scoring (≥ 1); overrides the config's `parallelism`; unset → 4 |
+| `--enable_features` / `--disable_features` | comma-separated experimental feature names, an alternative to the environment variables; from 2.14.0 the 16 promoted features ignore them silently |
 
 ### What it does not have
 
-- **No gate before 2.13.0, and only a coarse one after.** Through 2.12.0 it prints the summary and returns 0 whether cases passed or failed (measured on 2.12.0). From 2.13.0 it exits 1 when a case fails or no case ran, and `NOT_EVALUATED` counts as failed (measured on 2.13.0). Either way it cannot gate on a pass rate, on regressions against a baseline, or on a budget; see "In 2.13.0" below. The printed summary puts everything not `PASSED`, including `NOT_EVALUATED`, in the failed column; only the result files tell them apart.
-- **No `--num_runs` on any release.** Repetition is either `AgentEvaluator(num_runs=...)`, which averages, or running the command again, which is what `run_evals.py --runs N` does. Main after 2.13.0 adds the flag (see the last section).
-- **No way to change case parallelism from the CLI on any release.** Cases run 4 at a time (`InferenceConfig.parallelism` / `EvaluateConfig.parallelism`, default 4 on 2.9.2 through 2.13.0), and only the programmatic path changes it: `adk eval --parallelism` stops with `Error: No such option '--parallelism'.`, and a top-level `"parallelism"` key in the config is dropped silently, whatever its value (measured on 2.9.2 and 2.13.0; `CFG077` warns). On 2.10+ a value below 1 raises ``ValueError: `parallelism` must be at least 1, got N.`` where 2.9.2 built a semaphore of 0 and hung forever. Main after 2.13.0 adds the key, a flag and an argument (see the last section).
+- **No gate before 2.13.0, and only a coarse one after.** Through 2.12.0 it prints the summary and returns 0 whether cases passed or failed (measured on 2.12.0). From 2.13.0 it exits 1 when a case fails or no case ran, and `NOT_EVALUATED` counts as failed (measured on 2.13.0). It still cannot gate on a pass rate, on regressions against a baseline, or on a budget. The printed summary puts everything not `PASSED`, including `NOT_EVALUATED`, in the failed column; only the result files tell them apart.
+- **No `--num_runs` through 2.13.0.** Repetition there is either `AgentEvaluator(num_runs=...)`, which averages, or running the command again, which is what `run_evals.py --runs N` does on every version.
+- **No case parallelism through 2.13.0.** Cases run 4 at a time (`InferenceConfig.parallelism` / `EvaluateConfig.parallelism`), only the programmatic path changes it: `adk eval --parallelism` stops with `Error: No such option '--parallelism'.`, and a top-level `"parallelism"` key is dropped silently whatever its value (measured on 2.9.2 and 2.13.0; `CFG077` warns). On 2.10+ a value below 1 raises ``ValueError: `parallelism` must be at least 1, got N.`` where 2.9.2 built a semaphore of 0 and hung forever.
 
 ## Config discovery
 
@@ -74,60 +77,28 @@ On 2.12.0 `--print_detailed_results` prints readable text (`69c58ea`), judge req
 
 See `/adk:eval-analyze` `result-schema.md` for the result-file shapes. **`run_evals.py` stays the recommended command on every version**: it reads the result files, separates failed from never-scored, and gates on `--min-pass-rate`; with `compare_runs.py --max-regressions` and the budget flags it gates on things a single process exit cannot express. Bare `adk eval` on a 2.13+ pin is a `CI001` warning in `lint_workflows.py`, an error on an older or unknown pin.
 
-### Coming after 2.13.0 (unreleased main)
+### In 2.14.0
 
-Not in any release yet (checked against `adk-python` `dfd534a88`):
+- **Repeated runs** (`7f3517e`): `adk eval --num_runs N` and `EvalConfig.multi_run_config` (`num_runs`, `cross_run_scoring`, `cross_run_scoring_by_metric`, `cross_run_criteria`, `max_crashed_runs`, `custom_methods`; `/adk:eval-criteria` `criterion-schemas.md`). Results gain `repetition_index`, and pinned session ids are dropped with a warning when `num_runs > 1`. `AgentEvaluator` keeps its own `num_runs` default of 2 and, like `adk web`, ignores `multi_run_config`. `run_evals.py --num-runs N` passes the flag through; `--runs N` repeats the whole call and keeps one result file per run, which `pass_at_k.py` reads.
+- **Case parallelism** (`e9e8f6156`): a top-level `"parallelism": N`, `adk eval --parallelism N` and `AgentEvaluator.evaluate(..., parallelism=N)` (also `evaluate_eval_set`); flag or argument > key > default 4. Values below 1 are refused: in the config with `Input should be greater than or equal to 1`, on the command line with `Invalid value for '--parallelism': 0 is not in the range x>=1.` (exit 2). Unrelated to the judge option `parallelism_limit`. `run_evals.py --parallelism N` passes it through.
+- **`AgentEvaluator` with a runtime agent** (`ce92e9247`): `agent_module` may be a `BaseNode` or an `App` built in the test instead of a module path (`pytest-agent-evaluator.md`).
+- **Eval files outside `agents_dir`** (`ff66b1f17`): `--eval_storage_uri` (on `adk eval`, the `eval_set` sub-commands, `adk web` and `api_server`) accepts `file:///abs/path`; when omitted, `ADK_EVAL_STORAGE_URI` is used, then `agents_dir`. The path must be absolute and local; sets land in `<dir>/<app>/<set>.evalset.json`, results in `<dir>/<app>/.adk/eval_history/`; existing files are not migrated; `adk optimize` honours the variable too. The use case is a read-only agents directory (a container image). On 2.13.0 a `file://` URI stops with `ValueError: Unsupported evals storage URI` before inference, and the variable is silently ignored.
+- **`google.adk.tools.tool_args_matcher`** (`ed76f94`, `08c289bb4`): exact, casefold, numeric, contains, ignore and semantic matchers; used by `EnvironmentSimulation` only, so trajectory matching is still exact. Also per-session compaction from a plugin's `before_run_callback` (`9331638`) and prompt-cache creation tokens on `LlmResponse` (`b89dda4`).
+- **`adk run --reload_agents`** (`4f8e4aeef`): watches the agent folder for `.py`, `.yaml` and `.yml` changes and reloads the agent, in interactive mode only (needs `watchdog`). 2.13.0 answers `No such option '--reload_agents'`.
+- **`adk generate_agent_card [--protocol http] [--host 127.0.0.1] [--port 8000] [--create-file]`** (`875e2aef7`): needs `google-adk[a2a]` and treats the **current directory as the agents directory**, so run it from the parent of your app folders. It prints one card per loadable app in a JSON array, with the RPC URL `{protocol}://{host}:{port}/a2a/{app}`; `--create-file` also writes `<app>/agent.json`; an app that fails to load prints an error and the rest continue. 2.13.0 answers `No such command 'generate_agent_card'`.
+- **`adk create` checks the name** (`3655990f6`): `adk create my-agent` exits 2 with `Invalid agent name 'my-agent': must be a valid Python identifier (e.g. 'my_agent', not 'my-agent') and cannot be a Python keyword.` On 2.13.0 it succeeds and `adk run my-agent` then fails with `ValueError: Invalid agent name`. `discover.py` reports such a directory as `ENV015`.
+- **A silent turn is recorded** (`94eb6c4fc`): a user turn the agent answers with no event becomes an invocation with no final response, and every case is scored. A trajectory-only metric passes such a case; only a response metric or a rubric catches the silence. Through 2.13.0 the same turn aborts the run (below).
+- **Deploy** (`bd77f3f2c`, `e3d0ec926`): `--python_version` on all four `adk deploy` targets (default 3.11; for `agent_engine` the `python_version` in `.agent_engine_config.json` when set, which the flag overrides), and `--extra_packages` pip-installs wheels, sdists and `pyproject.toml` projects.
 
-- **`adk eval --num_runs N` and `EvalConfig.multi_run_config`** (`7f3517e`):
-  `num_runs`; `cross_run_scoring` (`mean_over_invocations` by default, or
-  `mean_of_runs`, `min_over_runs`, or a rule such as
-  `{"method": "pass_rate", "threshold": 0.9}`); `cross_run_scoring_by_metric`,
-  whose keys must appear in `criteria`; `cross_run_criteria`, a list of rules;
-  `max_crashed_runs` (default 0); `custom_methods` with a `code_config` and
-  `uses_scores`. Results gain `repetition_index`, and pinned session ids are
-  dropped with a warning when `num_runs > 1`. `AgentEvaluator` keeps its own
-  `num_runs` default of 2.
-- **`google.adk.tools.tool_args_matcher`** (`ed76f94`): `BaseArgMatcher` with
-  exact, casefold, numeric, contains and ignore matchers and
-  `ToolArgsMatcher(allow_extra_args=...)`. No evaluator uses it yet; trajectory
-  matching is still exact.
-- **Per-session compaction** (`9331638`): a plugin's `before_run_callback` can set
-  the compaction config for one session.
-- **Prompt-cache creation tokens** on `LlmResponse` (`b89dda4`).
-- **Eval files outside `agents_dir`** (`ff66b1f17`): `--eval_storage_uri` (on
-  `adk eval`, the `eval_set` sub-commands, `adk web` and `api_server`) accepts
-  `file:///abs/path` besides `gs://`; when it is omitted, `ADK_EVAL_STORAGE_URI`
-  is used, and only then `agents_dir`. The path must be absolute and local; the
-  directory is created; sets land in `<dir>/<app>/<set>.evalset.json`, results in
-  `<dir>/<app>/.adk/eval_history/`; existing files are not migrated; `adk
-  optimize` honours the variable too. The use case is a read-only agents
-  directory (a container image). On 2.13.0 a `file://` URI stops with
-  `ValueError: Unsupported evals storage URI` before inference, and the variable
-  is silently ignored.
-- **Deploy** (`bd77f3f2c`, `e3d0ec926`): `--python_version` on all four `adk
-  deploy` targets (default 3.11; `agent_engine` falls back to
-  `.agent_engine_config.json`), and `--extra_packages` pip-installs wheels,
-  sdists and `pyproject.toml` projects instead of only copying them to `/app`.
+### Coming after 2.14.0 (unreleased main, checked at `efc7717bf`)
 
-Since then (checked against `ee8720162`, 2026-11-02; every item below is absent from 2.13.0, measured on 2.9.2 and 2.13.0):
-
-- **Eval case parallelism** (`e9e8f6156`): a top-level `"parallelism": N` in the config, `adk eval --parallelism N` and `AgentEvaluator.evaluate(..., parallelism=N)` (also `evaluate_eval_set`) cap how many cases run at once. The flag or argument wins over the key, the key over the service default of 4. Values below 1 are refused: in the config with `Input should be greater than or equal to 1`, on the command line with `Invalid value for '--parallelism': 0 is not in the range x>=1.` (exit 2), as an argument with the `ValueError` above. It is unrelated to the judge option `parallelism_limit` (concurrent judge calls inside one metric).
-- **`adk run --reload_agents`** (`4f8e4aeef`): watches the agent folder for `.py`, `.yaml` and `.yml` changes and reloads the agent, in interactive mode only (it needs `watchdog`). 2.13.0 answers `No such option '--reload_agents'`.
-- **`adk generate_agent_card [--protocol http] [--host 127.0.0.1] [--port 8000] [--create-file]`** (`875e2aef7`): needs `google-adk[a2a]` (without it, it stops with an install hint) and treats the **current directory as the agents directory**, so run it from the parent of your app folders. For every app it can load it prints one card in a JSON array, with the RPC URL `{protocol}://{host}:{port}/a2a/{app}`; `--create-file` also writes `<app>/agent.json`. An app that fails to load prints an error to stderr and the rest continue. 2.13.0 answers `No such command 'generate_agent_card'`.
-- **`adk create` checks the name** (`3655990f6`): a name that is not a Python identifier or is a keyword is refused before anything is written. On 2.13.0 `adk create my-agent` succeeds and `adk run my-agent` then fails with `ValueError: Invalid agent name: 'my-agent'` (the loader accepts only letters, digits and underscores; keywords and digit-leading names still load). `discover.py` reports such a directory as `ENV015`.
-
-Released versions drop `multi_run_config` silently (the config model ignores
-unknown keys; measured on 2.9.2, 2.12.0 and 2.13.0), so `pass_at_k.py` and
-`run_evals.py --runs` remain the way to batch today. `validate_config.py` reports
-the key as `CFG072` (info) and checks its shape (`CFG073`).
-
-Since then (checked against `70e1cbde7`, 2026-11-04; absent from 2.13.0):
-
-- **A silent turn is recorded** (`94eb6c4fc`): a user turn the agent answers with no event at all becomes an invocation with no final response, and every case is scored. A trajectory-only metric passes such a case (no tool expected, none called); only a response metric or a rubric catches the silence. Through 2.13.0 the same turn aborts the run (below).
+- **pass@k and pass^k criteria** (`5c7a8297e`): `cross_run_criteria` entries with `method: pass_at_k | pass_hat_k` and `k`; without a `threshold` they are informational and printed only with `--print_detailed_results`; `k` above the effective run count (after `--num_runs`) makes `adk eval` stop with a usage error before inference. 2.14.0 refuses them at config load (`CFG078`).
+- **Judges ignore thoughts** (`dd7161f7a`) and **simulator and hallucination judges honour `parallelism_limit`** (`656696c4d`): `/adk:eval-criteria` `metric-catalog.md`.
+- **Dev-server eval endpoints** answer 500 naming a missing eval manager instead of failing obscurely (`bd4389766`).
 
 ### Troubleshooting: a traceback and no summary
 
-`adk eval` exits 1 with a traceback, prints no summary and writes no eval history, and the last line reads `ValueError: Inferences should match conversations in eval case. Found 1 inferences and 2 conversations in eval case.` (2.9.2 and 2.13.0, measured; `local_eval_service.py:348` on 2.13.0). One case has a user turn the agent answered with no event at all — an agent that returns without yielding, or a callback that swallows the turn. Inference drops that turn silently, the case then has fewer invocations than conversation turns, and the whole call raises, so the good cases are lost with it. `run_evals.py` recognises the message, prints a hint and exits 2 (the environment could not run the suite). Find the case (`adk run` it, or run the cases one at a time with `run_evals.py --cases`), then either give the agent a fallback reply for that turn or move the turn into its own case. A turn the agent may legitimately leave unanswered does not belong in a multi-turn case until you run on a release that has `94eb6c4fc`.
+`adk eval` exits 1 with a traceback, prints no summary and writes no eval history, and the last line reads `ValueError: Inferences should match conversations in eval case. Found 1 inferences and 2 conversations in eval case.` (2.9.2 and 2.13.0, measured; `local_eval_service.py:348` on 2.13.0). One case has a user turn the agent answered with no event at all — an agent that returns without yielding, or a callback that swallows the turn. Inference drops that turn silently, the case then has fewer invocations than conversation turns, and the whole call raises, so the good cases are lost with it. `run_evals.py` recognises the message, prints a hint and exits 2 (the environment could not run the suite). Find the case (`adk run` it, or run the cases one at a time with `run_evals.py --cases`), then either give the agent a fallback reply for that turn or move the turn into its own case. A turn the agent may legitimately leave unanswered does not belong in a multi-turn case below 2.14.0 (`94eb6c4fc`).
 
 ## Two other test commands
 
@@ -150,7 +121,7 @@ second. Case management in this plugin sorts on the parsed float.
 
 With `--eval_storage_uri gs://...` the same content goes to Cloud Storage, which
 is how CI and humans end up reading the same history (a local `file://` store
-is main-only, above).
+needs 2.14.0, above).
 
 ## Deploy, briefly
 
@@ -186,21 +157,19 @@ Sources: `adk-python: cli/cli_tools_click.py`, `cli/cli_eval.py`, `cli/cli.py`,
 `evaluation/eval_config.py`, `evaluation/local_eval_set_results_manager.py`,
 `evaluation/_eval_set_results_manager_utils.py` (`create_eval_set_result`),
 `cli/utils/evals.py`, `evaluation/local_eval_service.py`
-(`_parallelism_semaphore`, the 2.10 guard), `cli/utils/_eval_storage.py` (main);
+(`_parallelism_semaphore`, the 2.10 guard), `cli/utils/_eval_storage.py` (2.14.0);
 `adk-docs: docs/evaluate/index.md`.
 Every flag list above was diffed between the installed 2.9.2, 2.10.0, 2.11.0 and
 2.12.0 wheels' `--help` output; `--state_file` is `adk-python` commit `c390266`
 (in `v2.12.0`); the bare `adk eval` exit code was measured as 0 on 2.12.0 with a
 failing case and as 1 on 2.13.0 (`c2ff634`, in `v2.13.0`); `initial_state.json` is
-`3c8c63e`, in `v2.13.0` (`cli/dev_server.py`); the multi-run, matcher, compaction
-and cache-token items were classified post-tag against `v2.13.0` at `12c7bed76`,
-the storage and deploy items at `dfd534a88` (`file://` measured on 2.13.0), the
-parallelism, reload, agent-card and `adk create` items at `ee8720162`
-(`cli/_cli_generate_agent_card.py`, `cli/cli_create.py`, `cli/utils/agent_loader.py`);
-the silent-turn item at `70e1cbde7` (`evaluation/evaluation_generator.py`; the
-`ValueError` measured on 2.9.2 and 2.13.0 with an agent that yields nothing on
-turn 2);
-`adk-docs: docs/deploy/cloud-run.md` (`cc53b6c14`). Neighbours: "Powering the
+`3c8c63e`, in `v2.13.0` (`cli/dev_server.py`); every "In 2.14.0" item is an ancestor of tag `v2.14.0`
+(`93814c347`), and `adk eval --help`, `adk generate_agent_card --help` and
+`adk create my-agent` were run on the 2.14.0 wheel (`file://` and `--parallelism`
+refusals measured on 2.13.0; `cli/_cli_generate_agent_card.py`, `cli/cli_create.py`,
+`cli/utils/agent_loader.py`, `evaluation/evaluation_generator.py`; the silent-turn
+`ValueError` measured on 2.9.2 and 2.13.0); the main-only items at `efc7717bf`;
+`adk-docs: docs/deploy/cloud-run.md` (`cc53b6c14`), `docs/api-reference/cli/` (`2af9bb10d`). Neighbours: "Powering the
 Agent Development Lifecycle with any framework, from ADK to LangChain and beyond"
 (https://developers.googleblog.com/powering-the-agent-development-lifecycle-with-any-framework-from-adk-to-langchain-and-beyond/),
 "One Agent Development Kit, five languages"

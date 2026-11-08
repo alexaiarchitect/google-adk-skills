@@ -29,7 +29,9 @@ Behaviour is driven by environment variables:
 
 Without FAKE_ADK_RETURNCODE, `eval` exits the way the reported version does:
 0 whatever the result through 2.12.0, 1 when a case did not pass from 2.13.0
-(NOT_EVALUATED counts as not passed).
+(NOT_EVALUATED counts as not passed). `eval --num_runs` / `--parallelism` are
+refused below 2.14 as the real CLI does ("No such option", exit 2), and every
+`eval` argument is written to `FAKE_ADK_ARGS_FILE` when that is set.
 
 `-m pytest ...` echoes its arguments and the ADK_EVAL_* variables as one JSON
 line, so the pytest wrapper's command line is observable. `run --state_file F`
@@ -47,7 +49,7 @@ from pathlib import Path
 
 #: The release the plugin targets. `FAKE_ADK_VERSION=2.9.2` makes this stand-in
 #: an older runner, which is how the 2.9-vs-2.10+ behaviour is tested.
-VERSION = os.environ.get("FAKE_ADK_VERSION", "2.13.0")
+VERSION = os.environ.get("FAKE_ADK_VERSION", "2.14.0")
 
 
 def _probe(code: str, args: list[str]) -> int:
@@ -161,6 +163,14 @@ def _check_paths(args: list[str]) -> int:
 
 
 def _eval(args: list[str]) -> int:
+    if os.environ.get("FAKE_ADK_ARGS_FILE"):
+        Path(os.environ["FAKE_ADK_ARGS_FILE"]).write_text(json.dumps(args))
+    if tuple(int(p) for p in VERSION.split(".")[:2]) < (2, 14):
+        for arg in args:
+            option = arg.split("=", 1)[0]
+            if option in ("--num_runs", "--parallelism"):
+                print(f"Error: No such option: {option}", file=sys.stderr)
+                return 2
     if os.environ.get("FAKE_ADK_CHECK_PATHS"):
         refused = _check_paths(args)
         if refused:

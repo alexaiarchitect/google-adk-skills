@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from . import DEPRECATED_MODELS
-from .env import classify_model_id, is_live_model_id, version_at_least
+from .env import classify_model_id, is_live_model_id, runner_at_least, version_at_least
 from .report import Finding
 from .skills import (
     MAX_INSTRUCTION_LINES, MAX_INSTRUCTION_TOKENS, MIN_DESCRIPTION_CHARS, UNREADABLE,
@@ -2731,7 +2731,7 @@ def _sub_agent_scope_findings(facts: ModuleFacts) -> list[Finding]:
     return found
 
 
-DUPLICATE_NAME_FIX = ("ADK never raises, but ADK 2.13 warns for every clash; `find_agent()` "
+DUPLICATE_NAME_FIX = ("ADK never raises, but from 2.13 it warns for every clash; `find_agent()` "
                       "returns the first match in a depth-first walk, so transfers and "
                       "lookups by name reach whichever agent comes first; give every agent "
                       "in the tree a unique name")
@@ -3155,7 +3155,8 @@ def _case_requests_more_than_once(case: dict[str, Any]) -> bool:
 MEMORY_TOOL_LABELS = ("load_memory", "preload_memory", "LoadMemoryTool", "PreloadMemoryTool")
 _SRC_AGENT_TOOL_MEMORY = ("adk-python v2.13.0: tools/agent_tool.py "
                           "(`memory_service=InMemoryMemoryService()`, line 275; 2.9.2 line 269); "
-                          "main 4e0ac64e3 shares the parent's memory service")
+                          "v2.14.0 4e0ac64e3: tools/agent_tool.py lines 334-344 share the "
+                          "parent's memory service")
 
 
 def agent_tool_memory_findings(facts: ModuleFacts, *,
@@ -3165,9 +3166,9 @@ def agent_tool_memory_findings(facts: ModuleFacts, *,
     Through 2.13.0 `AgentTool.run_async` builds its runner with a fresh
     `InMemoryMemoryService()` whatever the parent's runner holds, so
     `load_memory` / `preload_memory` in the wrapped agent (or anywhere in its
-    sub-agent tree) search an empty store. Main after 2.13.0 (4e0ac64e3) passes
-    the parent's memory service down. Warn on a runner through 2.13.0 or an
-    unknown one (the 2.13 target), info on a newer one.
+    sub-agent tree) search an empty store. 2.14.0 (4e0ac64e3) passes the
+    parent's memory service down. Warn on a runner through 2.13.0; info from
+    2.14.0, on an unparsable version, or unprobed (the 2.14 target).
     """
     by_var = {a.var: a for a in facts.agents if a.var}
     by_name: dict[str, AgentSpec] = {}
@@ -3185,10 +3186,9 @@ def agent_tool_memory_findings(facts: ModuleFacts, *,
                 found.extend(memory_tools(child, seen | {id(agent)}))
         return found
 
-    version = str(adk_version).strip() if adk_version is not None else None
-    parsable = bool(version and re.match(r"^\d+\.\d+(?:\.\d+)?$", version))
-    newer = (version is not None and parsable and version_at_least(version, "2.13.1")) or (
-        version is not None and not parsable)
+    newer = runner_at_least(adk_version, "2.14", unprobed=True)
+    runner = (f"runner {adk_version}" if adk_version is not None
+              else "runner not probed, so written for the 2.14 target")
 
     findings: list[Finding] = []
     reported: set[tuple[int, int]] = set()
@@ -3214,13 +3214,11 @@ def agent_tool_memory_findings(facts: ModuleFacts, *,
                     id="AGT082", severity="info", area="agent",
                     message=f"{subject}: through ADK 2.13.0 an AgentTool runs its agent with a "
                             "fresh, empty InMemoryMemoryService, so the memory tools find "
-                            f"nothing; runner {adk_version} is newer than any release this "
-                            "plugin has measured, so check that it includes `4e0ac64e3`, "
-                            "which shares the parent's memory service",
+                            "nothing; 2.14.0 (`4e0ac64e3`) shares the parent's memory "
+                            f"service; {runner}",
                     path=child.file, locator=f"line {child.lineno}",
-                    fix="nothing to change on a runner that shares the parent's memory "
-                        "service; pin it, since on 2.13.0 and earlier the lookup comes back "
-                        "empty",
+                    fix="nothing to change on 2.14.0 or later; pin `google-adk>=2.14`, since "
+                        "on 2.13.0 and earlier the lookup comes back empty",
                     source=_SRC_AGENT_TOOL_MEMORY,
                 ))
                 continue
@@ -3229,25 +3227,25 @@ def agent_tool_memory_findings(facts: ModuleFacts, *,
                 message=f"{subject}: through ADK 2.13.0 an AgentTool runs its agent with a "
                         "fresh, empty InMemoryMemoryService (`tools/agent_tool.py`), whatever "
                         "memory service the parent's runner has, so these tools search an "
-                        "empty store and find nothing; main after 2.13.0 (`4e0ac64e3`) shares "
-                        "the parent's memory service",
+                        f"empty store and find nothing ({runner}); 2.14.0 (`4e0ac64e3`) "
+                        "shares the parent's memory service",
                 path=child.file, locator=f"line {child.lineno}",
-                fix="call the memory tool from the parent and pass what it found in the "
-                    "request, or reach the agent by transfer (`sub_agents=`) instead of "
-                    "wrapping it; after a release that includes `4e0ac64e3`, the memory "
-                    "service given to the Runner reaches the AgentTool",
+                fix="upgrade to 2.14.0, where the memory service given to the Runner reaches "
+                    "the AgentTool; on this runner call the memory tool from the parent and "
+                    "pass what it found in the request, or reach the agent by transfer "
+                    "(`sub_agents=`) instead of wrapping it",
                 source=_SRC_AGENT_TOOL_MEMORY,
             ))
     return findings
 
 
 _SRC_PARALLEL_WORKERS = (
-    "adk-python v2.13.0: agents/llm_agent.py (LlmAgent, extra=\"forbid\": no "
+    "adk-python v2.14.0: agents/llm_agent.py (LlmAgent, extra=\"forbid\": no "
     "max_parallel_workers field); main `5e4f0e18c`: agents/llm_agent.py "
     "(max_parallel_workers = Field(default=None, ge=1), _validate_parallel_worker_config), "
     "docs/guides/workflow/parallel_worker"
 )
-#: The release-after-2.13.0 commit that adds `LlmAgent.max_parallel_workers`.
+#: The main-after-2.14.0 commit that adds `LlmAgent.max_parallel_workers`.
 PARALLEL_WORKERS_COMMIT = "5e4f0e18c"
 
 
@@ -3255,16 +3253,15 @@ def parallel_worker_findings(facts: ModuleFacts, *,
                              adk_version: str | None = None) -> list[Finding]:
     """AGT085: `max_parallel_workers=` on an `LlmAgent` / `Agent`.
 
-    Every released ADK through 2.13.0 has no such field and `LlmAgent` forbids
+    Every released ADK through 2.14.0 has no such field and `LlmAgent` forbids
     extra inputs, so construction raises whatever the value (even None). Main
-    after 2.13.0 (`5e4f0e18c`) adds it with `ge=1`, and only together with
+    after 2.14.0 (`5e4f0e18c`) adds it with `ge=1`, and only together with
     `parallel_worker=True`. `@node(...)` / `Node(...)` accept the kwarg since
-    2.4.0 and are not agents here, so they are never flagged.
+    2.4.0 (`199d95481`) and are not agents here, so they are never flagged.
+    Main's version.py also reads 2.14.0, so a git-main runner is treated as the
+    release: pass `--adk-version main` for one.
     """
-    version = str(adk_version).strip() if adk_version is not None else None
-    parsable = bool(version and re.match(r"^\d+\.\d+(?:\.\d+)?$", version))
-    newer = (version is not None and parsable and version_at_least(version, "2.13.1")) or (
-        version is not None and not parsable)
+    newer = runner_at_least(adk_version, "2.14.1", unprobed=False)
 
     findings: list[Finding] = []
     for agent in facts.agents:
@@ -3276,13 +3273,13 @@ def parallel_worker_findings(facts: ModuleFacts, *,
             findings.append(Finding(
                 id="AGT085", severity="error", area="agent",
                 message=f"{who}: `max_parallel_workers` is not an LlmAgent field on any "
-                        "released ADK: 2.13.0 raises `ValidationError: Extra inputs are not "
-                        "permitted` at construction; main after 2.13.0 "
+                        "released ADK: 2.14.0 (like 2.13.0 and 2.9.2) raises `ValidationError: "
+                        "Extra inputs are not permitted` at construction; main after 2.14.0 "
                         f"(`{PARALLEL_WORKERS_COMMIT}`) adds it (>= 1, only with "
                         "`parallel_worker=True`)",
                 path=agent.file, locator=locator,
                 fix=f"remove the kwarg until a release includes `{PARALLEL_WORKERS_COMMIT}`: "
-                    "through 2.13.0 an `LlmAgent` parallel worker cannot be throttled "
+                    "through 2.14.0 an `LlmAgent` parallel worker cannot be throttled "
                     "(`parallel_worker=True` alone is fine); `@node(parallel_worker=True, "
                     "max_parallel_workers=N)` on a function node has accepted the cap since "
                     "2.4.0",
@@ -3305,7 +3302,7 @@ def parallel_worker_findings(facts: ModuleFacts, *,
         findings.append(Finding(
             id="AGT085", severity="error", area="agent",
             message=f"{who}: {'; '.join(problems)} (ValidationError at construction on ADK "
-                    f"main after 2.13.0, `{PARALLEL_WORKERS_COMMIT}`; runner {adk_version})",
+                    f"main after 2.14.0, `{PARALLEL_WORKERS_COMMIT}`; runner {adk_version})",
             path=agent.file, locator=locator,
             fix="set `parallel_worker=True` and a whole number of at least 1, or pass "
                 "`max_parallel_workers=None` (unbounded) / drop it",
@@ -3551,3 +3548,480 @@ def tool_param_constraints(tool: ToolSpec, models: dict[str, ModelSpec]) -> dict
                 name=param.name, annotation=param.annotation, required=not param.has_default
             )
     return flat
+
+
+# ---------------------------------------------------------------------------
+# round 11 (ADK 2.14.0): Enum tool arguments, thoughts under judges, stale
+# task markers
+# ---------------------------------------------------------------------------
+
+#: Enum bases whose members are not strings: `member == "red"` is False.
+PLAIN_ENUM_BASES = frozenset({"Enum", "IntEnum", "Flag", "IntFlag"})
+#: Bases that make members render as their value (`str()`, f-strings): fine.
+STR_ENUM_BASES = frozenset({"StrEnum"})
+#: `str` methods an Enum member does not have (`name` and `value` it does).
+_STR_METHODS = frozenset(n for n in dir(str) if not n.startswith("_")) - {"name", "value"}
+ENUM_ARGS_COMMIT = "82fe029"
+_SRC_ENUM_ARGS = ("adk-python v2.14.0: tools/function_tool.py (_preprocess_args converts "
+                  "Enum-annotated arguments to members whatever FUNCTION_TOOL_ARG_VALIDATION "
+                  "says; 82fe029, 58332a2)")
+
+
+def _enum_classes(trees: dict[str, ast.Module]) -> dict[str, str]:
+    """Enum classes defined anywhere in the project, by name: "plain" (Enum,
+    Flag), "int" (IntEnum / IntFlag), "str" (`(str, Enum)`) or
+    "strenum" (enum.StrEnum, renders its value). Subclasses of a project enum
+    inherit its kind."""
+    bases: dict[str, list[str]] = {}
+    for tree in trees.values():
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ClassDef):
+                bases[node.name] = [b for b in (_name_of(base) for base in node.bases) if b]
+    kinds: dict[str, str] = {}
+    for _ in range(4):                      # a short chain of project enums
+        for name, names in bases.items():
+            if name in kinds:
+                continue
+            inherited = next((kinds[b] for b in names if b in kinds), None)
+            if any(b in STR_ENUM_BASES for b in names) or inherited == "strenum":
+                kinds[name] = "strenum"
+            elif "str" in names and (inherited or any(b in PLAIN_ENUM_BASES for b in names)):
+                kinds[name] = "str"
+            elif any(b in ("IntEnum", "IntFlag") for b in names):
+                kinds[name] = "int"
+            elif any(b in PLAIN_ENUM_BASES for b in names):
+                kinds[name] = "plain"
+            elif inherited:
+                kinds[name] = inherited
+    return kinds
+
+
+def _annotation_class(node: ast.expr | None) -> str | None:
+    """`Color`, `enums.Color`, `Optional[Color]`, `Color | None` -> "Color".
+    Containers (`list[Color]`) are left out: their elements are members too,
+    but string uses of the list are not this check's to read."""
+    if node is None:
+        return None
+    if isinstance(node, (ast.Name, ast.Attribute)):
+        return _name_of(node)
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        try:
+            return _annotation_class(ast.parse(node.value, mode="eval").body)
+        except SyntaxError:
+            return None
+    if isinstance(node, ast.Subscript) and _name_of(node.value) == "Optional":
+        return _annotation_class(node.slice)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+        sides = [s for s in (node.left, node.right)
+                 if not (isinstance(s, ast.Constant) and s.value is None)]
+        return _annotation_class(sides[0]) if len(sides) == 1 else None
+    return None
+
+
+def _is_param(node: ast.AST | None, name: str) -> bool:
+    return isinstance(node, ast.Name) and node.id == name
+
+
+def _str_const(node: ast.AST | None) -> bool:
+    return isinstance(node, ast.Constant) and isinstance(node.value, str)
+
+
+def _string_collection(node: ast.AST | None, facts: ModuleFacts) -> bool:
+    """A list/tuple/set of string literals or a dict with string keys, inline
+    or as a module constant."""
+    if isinstance(node, ast.Name) and node.id in facts.expr_constants:
+        node = facts.expr_constants[node.id]
+    if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
+        return bool(node.elts) and all(_str_const(e) for e in node.elts)
+    if isinstance(node, ast.Dict):
+        return bool(node.keys) and all(_str_const(k) for k in node.keys)
+    return False
+
+
+def _enum_param_uses(func: ast.AST, param: str, facts: ModuleFacts) -> tuple[list[tuple[int, str]],
+                                                                             list[tuple[int, str]]]:
+    """(string uses that break on a member, renderings) of `param` in `func`."""
+    breaking: list[tuple[int, str]] = []
+    rendering: list[tuple[int, str]] = []
+    for node in ast.walk(func):
+        if isinstance(node, ast.Compare):
+            sides = [node.left, *node.comparators]
+            for op, left, right in zip(node.ops, sides, sides[1:]):
+                pair = (left, right) if _is_param(left, param) else (
+                    (right, left) if _is_param(right, param) else None)
+                if pair is None:
+                    continue
+                other = pair[1]
+                if isinstance(op, (ast.Eq, ast.NotEq, ast.Is, ast.IsNot)) and _str_const(other):
+                    breaking.append((node.lineno, f"`{param} {'==' if isinstance(op, (ast.Eq, ast.Is)) else '!='} "
+                                                  f"{other.value!r}` is always "
+                                                  f"{'False' if isinstance(op, (ast.Eq, ast.Is)) else 'True'}"))
+                elif (isinstance(op, (ast.In, ast.NotIn)) and pair[0] is left
+                      and _string_collection(right, facts)):
+                    breaking.append((node.lineno, f"`{param} in` a collection of strings is "
+                                                  "never true"))
+        elif isinstance(node, ast.Call):
+            func_name = _dotted(node.func)
+            if func_name in ("json.dumps", "dumps") and node.args and _is_param(node.args[0], param):
+                breaking.append((node.lineno, f"`json.dumps({param})` raises `TypeError: Object "
+                                              "of type ... is not JSON serializable`"))
+            elif (isinstance(node.func, ast.Attribute) and _is_param(node.func.value, param)
+                  and node.func.attr in _STR_METHODS):
+                breaking.append((node.lineno, f"`{param}.{node.func.attr}()` raises "
+                                              f"`AttributeError: ... has no attribute "
+                                              f"'{node.func.attr}'`"))
+            elif (isinstance(node.func, ast.Attribute) and node.func.attr == "get" and node.args
+                  and _is_param(node.args[0], param)
+                  and _string_collection(node.func.value, facts)):
+                breaking.append((node.lineno, f"`.get({param})` on a dict keyed by strings "
+                                              "returns the default"))
+            elif (_name_of(node.func) == "str" and isinstance(node.func, ast.Name)
+                  and node.args and _is_param(node.args[0], param)):
+                rendering.append((node.lineno, f"`str({param})`"))
+        elif isinstance(node, ast.Subscript) and _is_param(node.slice, param) and isinstance(
+                node.ctx, ast.Load) and _string_collection(node.value, facts):
+            breaking.append((node.lineno, f"`[{param}]` on a dict keyed by strings raises "
+                                          "`KeyError`"))
+        elif isinstance(node, ast.Match) and _is_param(node.subject, param):
+            for case in node.cases:
+                values = [p for p in ast.walk(case.pattern) if isinstance(p, ast.MatchValue)]
+                if any(_str_const(v.value) for v in values):
+                    breaking.append((case.pattern.lineno, f"`case {_unparse(case.pattern)}:` "
+                                                          "never matches"))
+                    break
+        elif isinstance(node, ast.FormattedValue) and _is_param(node.value, param) and (
+                node.conversion in (-1, ord("s"))):
+            rendering.append((node.lineno, f"f-string `{{{param}}}`"))
+    return breaking, rendering
+
+
+def _reassigned(func: ast.AST, param: str) -> bool:
+    for node in ast.walk(func):
+        targets: list[ast.AST] = []
+        if isinstance(node, ast.Assign):
+            targets = list(node.targets)
+        elif isinstance(node, (ast.AnnAssign, ast.AugAssign)):
+            targets = [node.target]
+        if any(_is_param(t, param) for t in targets):
+            return True
+    return False
+
+
+def _parse_files(files: Iterable[str]) -> dict[str, ast.Module]:
+    trees: dict[str, ast.Module] = {}
+    for file in files:
+        try:
+            trees[file] = ast.parse(Path(file).read_text(encoding="utf-8"), filename=file)
+        except (OSError, UnicodeDecodeError, SyntaxError, ValueError):
+            continue
+    return trees
+
+
+def enum_tool_arg_findings(facts: ModuleFacts, *, adk_version: str | None = None,
+                           arg_validation: bool | None = None) -> list[Finding]:
+    """AGT086: an Enum-annotated tool parameter used as if it were a string.
+
+    2.14.0 (`82fe029`, `58332a2`) hands a `FunctionTool` the enum member for an
+    Enum-annotated parameter whatever FUNCTION_TOOL_ARG_VALIDATION says; 2.13.0
+    and 2.9.2 pass the raw string unless that flag is set. On a plain `Enum`
+    (or `Flag`) a comparison with a string literal, a string-keyed
+    lookup, a `match` on strings, `json.dumps` or a str method then stops
+    working: error from 2.14.0, on an unparsable version or unprobed (the 2.14
+    target), and when `.env` sets ADK_ENABLE_FUNCTION_TOOL_ARG_VALIDATION;
+    info on 2.13.0 and earlier. `str()` / an f-string of the parameter renders
+    `Cls.MEMBER` instead of the value on any Enum but `StrEnum`: info.
+    """
+    bound = facts.bound_tool_names
+    tools = [t for name, t in sorted(facts.tools.items())
+             if t.file and (name in bound or facts.tools_unresolved)]
+    if not tools:
+        return []
+    trees = _parse_files(facts.files)
+    kinds = _enum_classes(trees)
+    if not kinds:
+        return []
+    members_now = runner_at_least(adk_version, "2.14", unprobed=True) or bool(arg_validation)
+    runner = (f"runner {adk_version}" if adk_version is not None
+              else "runner not probed, so written for the 2.14 target")
+    findings: list[Finding] = []
+    for tool in tools:
+        tree = trees.get(tool.file or "")
+        func = next((n for n in (tree.body if tree else [])
+                     if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+                     and n.name == tool.name and n.lineno == tool.lineno), None)
+        if func is None:
+            continue
+        for arg in [*func.args.args, *func.args.kwonlyargs]:
+            cls = _annotation_class(arg.annotation)
+            kind = kinds.get(cls or "")
+            # StrEnum renders and compares as its value; IntEnum members are
+            # ints whose str() is the number (3.11+), as the raw int was.
+            if kind in (None, "strenum", "int") or _reassigned(func, arg.arg):
+                continue
+            breaking, rendering = _enum_param_uses(func, arg.arg, facts)
+            if kind == "str":
+                # `(str, Enum)` members are strings: comparisons, lookups, str
+                # methods and json.dumps hold; only the rendering changes.
+                breaking = []
+            subject = (f"tool `{tool.name}` parameter `{arg.arg}: {cls}` "
+                       f"({'a (str, Enum)' if kind == 'str' else 'a plain Enum'})")
+            if breaking:
+                uses = "; ".join(f"line {line}: {text}" for line, text in breaking)
+                if members_now:
+                    why = runner
+                    if arg_validation and not runner_at_least(adk_version, "2.14", unprobed=True):
+                        why = f"{runner}, with ADK_ENABLE_FUNCTION_TOOL_ARG_VALIDATION set in .env"
+                    message = (f"{subject}: ADK 2.14.0 passes enum members, not strings "
+                               f"(`{ENUM_ARGS_COMMIT}`), so {uses} ({why})")
+                    severity = "error"
+                else:
+                    message = (f"{subject}: {uses} once the argument is an enum member: "
+                               "members already arrive when FUNCTION_TOOL_ARG_VALIDATION is set; "
+                               f"2.14.0 makes it unconditional (`{ENUM_ARGS_COMMIT}`); {runner} "
+                               "still passes the string")
+                    severity = "info"
+                findings.append(Finding(
+                    id="AGT086", severity=severity, area="tools", message=message,
+                    path=tool.file, locator=f"line {breaking[0][0]}",
+                    fix=f"compare with the member (`{arg.arg} == {cls}.MEMBER`) or use "
+                        f"`{arg.arg}.value`, or make {cls} an `enum.StrEnum`; a value the "
+                        "model gets wrong still arrives as the raw string on 2.14.0 (logged "
+                        "\"is not a value of enum ...; passing it through unchanged.\"), so "
+                        "handle that case too",
+                    source=_SRC_ENUM_ARGS,
+                ))
+            elif rendering:
+                uses = ", ".join(f"{text} (line {line})" for line, text in rendering)
+                findings.append(Finding(
+                    id="AGT086", severity="info", area="tools",
+                    message=f"{subject}: {uses} renders `{cls}.MEMBER`, not the value, once the "
+                            "argument is an enum member (from 2.14.0, `"
+                            f"{ENUM_ARGS_COMMIT}`; on 2.13.0 only with "
+                            f"FUNCTION_TOOL_ARG_VALIDATION); {runner}",
+                    path=tool.file, locator=f"line {rendering[0][0]}",
+                    fix=f"render `{arg.arg}.value`, or make {cls} an `enum.StrEnum`, which "
+                        "renders its value",
+                    source=_SRC_ENUM_ARGS,
+                ))
+    return findings
+
+
+#: Judge metrics that read the response through `get_text_from_content`,
+#: thought parts included, through 2.14.0 (`dd7161f7a` on main skips them).
+THOUGHT_GRADED_METRICS = (
+    "final_response_match_v2", "rubric_based_final_response_quality_v1",
+    "rubric_based_tool_use_quality_v1", "rubric_based_multi_turn_trajectory_quality_v1",
+    "hallucinations_v1", "per_turn_user_simulator_quality_v1", "response_evaluation_score",
+    "safety_v1",
+)
+THOUGHTS_COMMIT = "dd7161f7a"
+_SRC_THOUGHTS = ("adk-python v2.14.0: evaluation/llm_as_judge_utils.py (get_text_from_content "
+                 "joins every text part, thought=True included); main dd7161f7a skips "
+                 "thought parts; response_match_score skips them since 571670d9f (2.14.0)")
+
+
+def _thought_sources(trees: dict[str, ast.Module]) -> list[tuple[str, str, int]]:
+    """(what, file, line) for `include_thoughts=True`, `PlanReActPlanner(...)`
+    and `RemoteA2aAgent(...)` anywhere in the project."""
+    found: list[tuple[str, str, int]] = []
+    for file, tree in trees.items():
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            name = _name_of(node.func)
+            if name == "PlanReActPlanner":
+                found.append(("`PlanReActPlanner` (its reasoning is marked as thoughts)",
+                              file, node.lineno))
+            elif name == "RemoteA2aAgent":
+                found.append(("a `RemoteA2aAgent` (in-progress remote messages are marked as "
+                              "thoughts)", file, node.lineno))
+            for kw in node.keywords:
+                if kw.arg == "include_thoughts" and isinstance(kw.value, ast.Constant) and \
+                        kw.value.value is True:
+                    found.append(("`include_thoughts=True`", file, node.lineno))
+    return sorted(set(found), key=lambda f: (f[1], f[2]))
+
+
+def thought_grading_findings(facts: ModuleFacts, configs: Iterable[Any] | None, *,
+                             adk_version: str | None = None) -> list[Finding]:
+    """AGT087: thoughts in the response, graded by an LLM judge.
+
+    `include_thoughts=True`, a `PlanReActPlanner` or a `RemoteA2aAgent` child
+    puts `thought=True` parts in the agent's response. Through 2.14.0 the judge
+    metrics in THOUGHT_GRADED_METRICS read them as part of the answer; main
+    after 2.14.0 (`dd7161f7a`) skips them. `configs` are the project's eval
+    configs (LoadedConfig objects or config dicts); None means they were not
+    looked for, an empty list that there are none. Warn through 2.14.0 and
+    unprobed, info on a newer or unparsable runner; info naming the metrics
+    when the project has no eval config.
+    """
+    trees = _parse_files(facts.files)
+    sources = _thought_sources(trees)
+    if not sources:
+        return []
+    what = "; ".join(sorted({s[0] for s in sources}))
+    first = sources[0]
+    where = f"{Path(first[1]).name}:{first[2]}"
+    if configs is None:
+        return []
+    graded: list[tuple[str, list[str]]] = []
+    any_config = False
+    for config in configs:
+        doc = getattr(config, "doc", config)
+        if getattr(config, "ok", True) is False or not isinstance(doc, dict):
+            continue
+        criteria = doc.get("criteria")
+        if not isinstance(criteria, dict):
+            continue
+        any_config = True
+        metrics = [m for m in THOUGHT_GRADED_METRICS if m in criteria]
+        if metrics:
+            graded.append((str(getattr(config, "path", "") or "eval config"), metrics))
+    fixed = runner_at_least(adk_version, "2.14.1", unprobed=False)
+    runner = (f"runner {adk_version}" if adk_version is not None
+              else "runner not probed, so written for the 2.14 target")
+    unaffected = ("`response_match_score` (skips thoughts from 2.14.0) and the Vertex "
+                  "`multi_turn_task_success_v1` / `multi_turn_trajectory_quality_v1` / "
+                  "`multi_turn_tool_use_quality_v1` are unaffected")
+    fix = ("set `include_thoughts=False` for eval runs (a PlanReActPlanner or a remote A2A "
+           "agent cannot opt out: grade those with response_match_score or the Vertex "
+           f"multi_turn_* metrics), or pin a build with `{THOUGHTS_COMMIT}`")
+    if not graded:
+        if any_config:
+            return []
+        return [Finding(
+            id="AGT087", severity="info", area="agent",
+            message=f"{what} ({where}) and no eval config yet: through ADK 2.14.0 the judge "
+                    f"metrics ({', '.join(THOUGHT_GRADED_METRICS)}) read the model's thoughts "
+                    "as part of the answer, so its reasoning is graded with the reply (fixed "
+                    f"on main after 2.14.0, `{THOUGHTS_COMMIT}`); {unaffected}",
+            path=first[1], locator=f"line {first[2]}",
+            fix="when you add a config with one of those metrics, " + fix,
+            source=_SRC_THOUGHTS,
+        )]
+    findings: list[Finding] = []
+    for path, metrics in graded:
+        names = ", ".join(metrics)
+        if fixed:
+            findings.append(Finding(
+                id="AGT087", severity="info", area="agent",
+                message=f"{what} ({where}) and {Path(path).name} grades with {names}: through "
+                        "ADK 2.14.0 these judges read the model's thoughts as part of the "
+                        f"answer; main after 2.14.0 (`{THOUGHTS_COMMIT}`) skips thought parts; "
+                        f"{runner} is newer than any release this plugin has measured, so "
+                        "check it carries that fix",
+                path=first[1], locator=f"line {first[2]}",
+                fix="nothing to change on a runner with the fix; on 2.14.0 or earlier, "
+                    + fix,
+                source=_SRC_THOUGHTS,
+            ))
+            continue
+        findings.append(Finding(
+            id="AGT087", severity="warn", area="agent",
+            message=f"{what} ({where}) and {Path(path).name} grades with {names}: through ADK "
+                    "2.14.0 the judge reads the model's thoughts as part of the answer, so its "
+                    "reasoning is graded with the reply and can pass or fail the case (fixed "
+                    f"on main after 2.14.0, `{THOUGHTS_COMMIT}`; {runner}); {unaffected}",
+            path=first[1], locator=f"line {first[2]}",
+            fix=fix,
+            source=_SRC_THOUGHTS,
+        ))
+    return findings
+
+
+#: `TODO(`/`FIXME(`/`XXX(` with a bug-like reference later on the line.
+_TASK_MARKER = re.compile(r"\b(?:TODO|FIXME|XXX)\(")
+_BUG_REFERENCE = re.compile(
+    r"(?<![\w/.])b/\d+|(?<![\w&])#\d+\b|\b[A-Z][A-Z0-9]+-\d+\b"
+    r"|https?://\S*(?:/issues?/|/bugs?/|issuetracker\.|crbug\.com|/browse/|show_bug)\S*",
+)
+#: A bare `TODO:` / `FIXME:` line (bullets and comment marks allowed in front).
+_BARE_MARKER = re.compile(r"^[\s>*#/\-]*(?:TODO|FIXME)\s*:", re.M)
+_SRC_DISTRACTION = ("Google Developers Blog, \"Agent Distraction\" (2026-11-06, "
+                    "https://developers.googleblog.com/agent-distraction/)")
+STALE_MARKER_FIX = ("resolve or delete; stale task markers in text the agent reads send it on "
+                    "detours")
+
+
+def stale_marker_lines(text: str | None, *, bare: bool) -> list[tuple[int, str]]:
+    """(1-based line, stripped line) holding a stale task marker: a `TODO(` /
+    `FIXME(` / `XXX(` followed by a bug reference, or (with `bare`) a line that
+    starts with `TODO:` / `FIXME:`."""
+    hits: list[tuple[int, str]] = []
+    for number, line in enumerate((text or "").splitlines(), 1):
+        marker = _TASK_MARKER.search(line)
+        if marker and _BUG_REFERENCE.search(line, marker.start()):
+            hits.append((number, line.strip()))
+        elif bare and _BARE_MARKER.match(line):
+            hits.append((number, line.strip()))
+    return hits
+
+
+def _locate_line(text: str, files: Iterable[str]) -> tuple[str, int] | None:
+    for file in files:
+        try:
+            lines = Path(file).read_text(encoding="utf-8").splitlines()
+        except (OSError, UnicodeDecodeError):
+            continue
+        for number, line in enumerate(lines, 1):
+            if text and text in line:
+                return file, number
+    return None
+
+
+def stale_marker_findings(facts: ModuleFacts) -> list[Finding]:
+    """AGT088: stale task markers in text the agent reads.
+
+    Instruction text (instruction / static_instruction): a `TODO(` / `FIXME(` /
+    `XXX(` with a bug reference (`b/123`, `#123`, `PROJ-123`, an issue-tracker
+    URL) or a bare `TODO:` / `FIXME:` line. The SKILL.md and `references/*.md`
+    of the skills the agent loads: the bug-reference form only (a plain
+    placeholder such as "TODO: replace with your team" is left alone). Info:
+    the Agent Distraction write-up found such markers pull agents into detours.
+    """
+    findings: list[Finding] = []
+    seen: set[tuple[str | None, int, str]] = set()
+
+    def add(path: str | None, line: int, snippet: str, what: str) -> None:
+        key = (path, line, snippet)
+        if key in seen:
+            return
+        seen.add(key)
+        findings.append(Finding(
+            id="AGT088", severity="info", area="context",
+            message=f"{what} holds a stale task marker: `{snippet[:120]}`; an agent that reads "
+                    "it can go looking for the ticket or the code it names instead of doing "
+                    "the task (Agent Distraction)",
+            path=path, locator=f"line {line}",
+            fix=STALE_MARKER_FIX,
+            source=_SRC_DISTRACTION,
+        ))
+
+    for agent in facts.agents:
+        for text in (agent.static_instruction_text, agent.instruction_text):
+            for _, snippet in stale_marker_lines(text, bare=True):
+                spot = _locate_line(snippet, [f for f in [agent.file, *facts.files] if f])
+                path, line = spot if spot else (agent.file, agent.lineno)
+                add(path, line, snippet, f"the instruction of {agent.name or agent.var or 'an agent'!r}")
+    for skill in facts.skills:
+        label = f"skill {skill.name or '?'!r}"
+        if skill.source == "dir" and skill.path:
+            directory = Path(skill.path)
+            files = [p for p in (directory / "SKILL.md", directory / "skill.md") if p.is_file()][:1]
+            references = directory / "references"
+            if references.is_dir():
+                files.extend(sorted(p for p in references.rglob("*.md") if p.is_file()))
+            for file in files:
+                try:
+                    text = file.read_text(encoding="utf-8")
+                except (OSError, UnicodeDecodeError):
+                    continue
+                for line, snippet in stale_marker_lines(text, bare=False):
+                    add(str(file), line, snippet,
+                        f"{label} ({file.relative_to(directory)})")
+        elif skill.instructions:
+            for _, snippet in stale_marker_lines(skill.instructions, bare=False):
+                spot = _locate_line(snippet, [f for f in [skill.file, *facts.files] if f])
+                path, line = spot if spot else (skill.file, skill.lineno)
+                add(path, line, snippet, f"{label} (inline instructions)")
+    return findings

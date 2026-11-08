@@ -8,13 +8,28 @@ default, a Vertex-only metric with no project configured, rubrics that ask a
 judge for a 1-5 rating, and user simulation combined with a metric that needs a
 fixed reference. Cross-checks against the agent: a rubric about actions where
 no metric grades the trajectory (CFG075), and the multi-turn trajectory judge
-on an agent with a built-in tool, which crashes through ADK 2.13.0 (CFG076).
-A top-level `parallelism` key (CFG077) is read only by ADK main after 2.13.0:
-a warning through 2.13.0 (cases still run 4 at a time), an info on a newer
-runner, and an error on every version when main would reject the value (< 1 or
-not a whole number).
+on an agent with a built-in tool, which crashes through ADK 2.13.0 (CFG076:
+warn through 2.13.0, info from 2.14.0). A top-level `parallelism` key (CFG077)
+is read from ADK 2.14.0: a warning through 2.13.0 (cases still run 4 at a
+time), an info from 2.14.0, and an error on every version when 2.14.0 would
+reject the value (< 1 or not a whole number). `multi_run_config` (CFG072 info,
+CFG073 errors) is read by `adk eval` from 2.14.0 and ignored through 2.13.0.
+A `pass_at_k` / `pass_hat_k` entry in `cross_run_criteria` (CFG078) is
+ignored through 2.13.0 (warn), fails the whole config load on 2.14.0 (error),
+and on a newer runner (`--adk-version main`) needs `k` >= 1 and no more than
+the run count (`--num-runs`, else `num_runs`, else 1), and is informational
+without a `threshold` (info). `criteria.tool_parameter_match` (CFG079) is an
+error through 2.14.0 and unprobed (no release registers it: the metric reads
+NOT_EVALUATED); on a newer runner a `match_type`, matcher `type` or `tolerance`
+that `ToolParameterMatchCriterion` rejects is an error (an unknown `type` is an
+info when the agent project calls `register_arg_matcher`), and IN_ORDER, the
+default, is an info.
 
-    validate_config.py <config.json> [--agent-dir DIR] [--format json|md]
+Without a probed runner or `--adk-version`, version-aware findings (CFG071,
+CFG072, CFG076, CFG077, CFG078, CFG079) are written for the 2.14 target.
+
+    validate_config.py <config.json> [--agent-dir DIR] [--adk-version V]
+                       [--num-runs N] [--format json|md]
 
 Exit codes: 0 clean, 1 findings, 2 bad target.
 """
@@ -48,6 +63,9 @@ def main(argv: list[str] | None = None) -> int:
                              "notes are then written for the version this plugin targets")
     parser.add_argument("--adk-version",
                         help="the ADK version this config will run on, instead of probing")
+    parser.add_argument("--num-runs", type=int,
+                        help="the `adk eval --num_runs N` the run will use (run_evals.py "
+                             "--num-runs); it beats multi_run_config.num_runs for CFG078")
     parser.add_argument("--format", choices=("json", "md"), default="md")
     parser.add_argument("--json", action="store_const", const="json", dest="format")
     parser.add_argument("--strict", action="store_true", help="treat warnings as failures")
@@ -80,11 +98,13 @@ def main(argv: list[str] | None = None) -> int:
     agent_models = (agent_model_ids(facts, backend.model_name if backend else None)
                     if facts is not None else None)
 
-    # Which ADK will run this config decides three findings only: CFG071 (the
-    # four efficiency metrics exist from 2.10 on), CFG076 (the multi-turn
-    # trajectory judge crashes on built-in tools through 2.13.0) and CFG077 (the
-    # `parallelism` key is read only on main after 2.13.0). An unprobed runner is
-    # taken to be the 2.13 target. Every error is version-independent.
+    # Which ADK will run this config decides six findings only: CFG071 (the
+    # four efficiency metrics exist from 2.10 on), CFG072 (multi_run_config is
+    # read from 2.14.0), CFG076 (the multi-turn trajectory judge crashes on
+    # built-in tools through 2.13.0), CFG077 (the `parallelism` key is read from
+    # 2.14.0), CFG078 (pass-k criteria exist only on main after 2.14.0) and
+    # CFG079 (`tool_parameter_match`, main after 2.14.0 only). An unprobed runner
+    # is taken to be the 2.14 target.
     adk_version = args.adk_version
     if adk_version is None and not args.no_probe:
         runner = resolve_runner(agent_dir or layout.agent_dir, layout.project_root)
@@ -104,7 +124,8 @@ def main(argv: list[str] | None = None) -> int:
     }
     validate_config(loaded, report=report, backend=backend, agent_dir=agent_dir,
                     known_tools=known_tools, adk_version=adk_version,
-                    agent_models=agent_models, builtin_tools=builtin_tools)
+                    agent_models=agent_models, builtin_tools=builtin_tools,
+                    num_runs=args.num_runs)
 
     print(report.render(args.format))
     if report.has_errors():

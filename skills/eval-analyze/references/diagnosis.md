@@ -78,6 +78,27 @@ rationale before changing anything: it separates two different problems.
 A rubric that fails intermittently across otherwise identical runs is usually the
 second kind, and `num_samples: 1` makes it worse.
 
+**A judge that grades reasoning.** Through 2.14.0 the judge metrics read
+`thought=True` parts as part of the answer, so on an agent with
+`include_thoughts=True`, a `PlanReActPlanner` or a remote A2A sub-agent the
+rationale can quote the reasoning rather than the reply. That is a harness
+problem, not an agent one (`AGT087`; `/adk:agent-review` `model-policy.md`).
+
+## Repeated-run numbers
+
+With several runs per case (`--runs N`, or `--num_runs N` on 2.14.0), read
+pass@k as capability and pass^k as reliability (`reliability.md`): high pass@k
+with low pass^k is a flaky case, not a wrong one. An **informational** criterion
+— an efficiency metric, or on main a pass-k rule with no `threshold` — never
+fails a case, whatever its value; its number shows only in the summary's
+informational table or with `--print_detailed_results`.
+
+**Detours.** A trajectory with extra steps and tokens that no part of the prompt
+asked for — a lookup of an old ticket, an edit to code outside the task — often
+traces back to stale notes in what the agent read: task markers for closed
+tickets, obsolete specs. Clean the source (`AGT088`; `/adk:agent-create`
+`context-engineering.md`) before tightening the instruction.
+
 ## Hallucination labels
 
 `hallucinations_v1` labels each sentence:
@@ -96,7 +117,7 @@ was right by luck, next time the real value will be different.
 | Reading | Next |
 |---|---|
 | a deterministic failure with a clear divergence | `/adk:agent-debug` to pick the layer |
-| passes sometimes | `/adk:eval-run --runs 5`, then `pass_at_k.py` |
+| passes sometimes | `/adk:eval-run --runs 5`, then `pass_at_k.py`; compare pass@k with pass^k |
 | the metric is measuring the wrong thing | `/adk:eval-criteria` |
 | the case describes behaviour nobody wants | `/adk:eval-create`, deliberately |
 | fixed | add a regression case before moving on |
@@ -104,6 +125,12 @@ was right by luck, next time the real value will be different.
 ---
 
 Sources: this plugin's `lib/adk_skills/trajectory.py`;
-`adk-python: evaluation/trajectory_evaluator.py`, `evaluation/hallucinations_v1.py`.
+`adk-python: evaluation/trajectory_evaluator.py`, `evaluation/hallucinations_v1.py`,
+`evaluation/llm_as_judge_utils.py` (thought parts read through 2.14.0, skipped on
+main `dd7161f7a`), `docs/guides/evaluation/eval_config/index.md` at `efc7717bf`
+(pass@k and pass^k). Detours: Sam Saccone and Madhuri Garikapati, "Agent
+Distraction", Google Developers Blog, 2026-11-06,
+https://developers.googleblog.com/agent-distraction/ (paraphrased; no figures
+reproduced).
 The quadrant and divergence-point framing follows the LinkedIn Learning course
 *Evaluating AI Agents with Google ADK*, recommended as background reading.

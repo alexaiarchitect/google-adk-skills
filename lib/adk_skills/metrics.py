@@ -1,7 +1,9 @@
 """The ADK 2.x evaluation-criteria catalog.
 
-Seventeen metrics ship with ADK 2.10 (thirteen in 2.9, plus the four efficiency
-metrics). Choosing among them is the decision that shapes an eval suite's cost,
+Seventeen metrics ship with ADK 2.10 through 2.14.0 (thirteen in 2.9, plus the
+four efficiency metrics); an eighteenth, ``tool_parameter_match``, is catalogued
+with ``since="2.14.1"`` because only main after 2.14.0 (``04ba41209``) registers
+it. Choosing among them is the decision that shapes an eval suite's cost,
 speed and what it can actually prove, so the facts that drive that choice live
 here in one table:
 
@@ -75,7 +77,8 @@ class MetricSpec:
     #: Reports a value and never passes or fails a case (`EvalStatus`
     #: ``INFORMATIONAL`` = 4). Always on, and impossible to configure.
     informational: bool = False
-    #: First ADK release that registers the metric, when it is not 2.9.
+    #: First ADK release that registers the metric, when it is not 2.9. "2.14.1"
+    #: marks a metric only main after 2.14.0 registers (no release has it yet).
     since: str | None = None
     #: `MetricInfo.requires_threshold`: False for the efficiency metrics, which
     #: reject a threshold outright.
@@ -116,6 +119,23 @@ METRIC_CATALOG: dict[str, MetricSpec] = {
         extra_fields=("match_type", "ignore_args"),
         when="The default gate. Deterministic, no model calls, runs in seconds; "
              "the only metric that can catch a skipped validation or a reordered pipeline.",
+    ),
+    "tool_parameter_match": _spec(
+        name="tool_parameter_match",
+        summary="Scores the arguments of the expected tool calls, with partial credit per "
+                "argument: each paired call scores the mean of its expected arguments' scores.",
+        criterion_class="ToolParameterMatchCriterion",
+        value_range=(0.0, 1.0),
+        reference_based=True, reference_kind="trajectory", requires_rubrics=False, needs_judge=False, needs_vertex=False,
+        user_sim_compatible=False, default_threshold=0.8, ci_tier="pr",
+        extra_fields=("match_type", "args_matcher"),
+        since="2.14.1",
+        when="Main after 2.14.0 only (04ba41209): no release through 2.14.0 registers it, "
+             "so there it reads NOT_EVALUATED. Pairs expected calls with actual calls by "
+             "name (match_type EXACT, IN_ORDER - the default - or ANY_ORDER); an unpaired "
+             "expected call scores 0, extra actual calls are not penalised. Use it beside "
+             "tool_trajectory_avg_score when a near-miss argument should cost part of the "
+             "score rather than all of it.",
     ),
     "response_match_score": _spec(
         name="response_match_score",

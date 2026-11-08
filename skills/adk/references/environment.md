@@ -60,7 +60,7 @@ services, Workload Identity in CI, and per-project quota and billing.
 Evaluation lives behind an extra:
 
 ```bash
-pip install "google-adk[eval]==2.13.*"
+pip install "google-adk[eval]==2.14.*"     # the target; 2.9 stays compatible
 ```
 
 `google.adk.evaluation` swallows the `ImportError` when the extra is missing, so
@@ -68,17 +68,28 @@ the package imports fine and `AgentEvaluator` simply is not exported. The CLI
 reports it properly; a script that imports the module may not.
 
 2.13 adds an `[otel]` extra (OTLP exporter plus GenAI, gRPC and httpx
-instrumentation) for exporting traces. Two environment variables worth knowing
-on 2.13: `ADK_SUPPRESS_EXPERIMENTAL_FEATURE_WARNINGS=1` silences the
-`[EXPERIMENTAL]` warnings that still print through 2.13.0 (YAML agents,
-environment simulation, user simulation, rubric and judge metrics, resumability,
-compaction, context caching; main after 2.13.0 graduates all of them), and `ADK_TELEMETRY_SCHEMA_VERSION_OPT_IN=otel_semconv_1_36` restores
-the pre-2.13 span names (`/adk:agent-debug` `evidence.md`). `check_env.py`
-reports the first. A2A has its own switch: through 2.13.0 constructing
-`RemoteA2aAgent` or `A2aAgentExecutor` (not importing them) prints
-`[EXPERIMENTAL] RemoteA2aAgent: ADK Implementation for A2A support ...` unless
-`ADK_SUPPRESS_A2A_EXPERIMENTAL_FEATURE_WARNINGS=1`; main after 2.13.0
-(`95d4a5660`) graduates A2A, so the variable becomes unnecessary there.
+instrumentation) for exporting traces; 2.14 adds `[teams]` and `[fsspec]`.
+Environment variables worth knowing:
+
+- `ADK_SUPPRESS_EXPERIMENTAL_FEATURE_WARNINGS=1` silences the `[EXPERIMENTAL]`
+  warnings. Through 2.13.0 they cover YAML agents, environment and user
+  simulation, rubric and judge metrics, resumability, compaction and context
+  caching; 2.14.0 graduates all of those (the YAML loader's warning is gone too),
+  but 48 `@experimental` APIs still warn, so the knob still matters. It does not
+  silence `DeprecationWarning: LlmAgentConfig is deprecated`, which no
+  `ADK_SUPPRESS_*` does. `check_env.py` reports it.
+- `ADK_SUPPRESS_A2A_EXPERIMENTAL_FEATURE_WARNINGS=1` silenced the warning that
+  constructing `RemoteA2aAgent` or `A2aAgentExecutor` prints through 2.13.0; A2A
+  is stable from 2.14.0 (`95d4a5660`), where the variable is still read but a
+  no-op. `check_env.py` reports it when set, never suggests it.
+- **Feature toggles for promoted features are ignored from 2.14.0** (`799fc94`):
+  for the 16 features 2.14.0 made stable, `ADK_DISABLE_<FEATURE>`,
+  `override_feature_enabled` and `--disable_features` are silently ignored, so a
+  test that switched one off to reproduce old behaviour needs another way.
+- `ADK_TELEMETRY_SCHEMA_VERSION_OPT_IN=otel_semconv_1_36` restores the pre-2.13
+  span names (`/adk:agent-debug` `evidence.md`). On main after 2.14.0,
+  `ADK_DEBUG_ERRORS=1` brings back exception text in A2A and `/trigger/*`
+  responses (`d61f4281d`).
 
 ## Startup and the first request (2.12+)
 
@@ -103,7 +114,7 @@ Scripts that need ADK resolve a runner in this order:
 1. **`$ADK_PYTHON`** — an explicit interpreter path. Set this when you know best.
 2. **A virtualenv at or above the agent** — `.venv/bin/python`, `venv/bin/python`.
 3. **The interpreter that owns an `adk` on `PATH`**.
-4. **`uv run --with "google-adk[eval]==2.13.*" python`** — installs into a
+4. **`uv run --with "google-adk[eval]==2.14.*" python`** — installs into a
    throwaway environment. Needs `uv` (`brew install uv`).
 
 If none resolve, do not guess: report it and give the fix.
@@ -113,12 +124,14 @@ If none resolve, do not guess: report it and give the fix.
 python3 -c "import google.adk; print(google.adk.version.__version__)"
 
 # a project venv, when uv is unavailable
-python3 -m venv .venv && .venv/bin/pip install "google-adk[eval]==2.13.*"
+python3 -m venv .venv && .venv/bin/pip install "google-adk[eval]==2.14.*"
 ADK_PYTHON=.venv/bin/python python3 <script>
 ```
 
 A candidate found by path alone is reported as **unverified** until ADK has
-actually been imported with it. Treat unverified as unknown.
+actually been imported with it. Treat unverified as unknown. A git-main install
+reports `2.14.0` too (main's `version.py` was merged back from the release), so
+ask which build it is before reading a "fixed on main" note as present.
 
 ## Eval result storage
 
@@ -128,24 +141,29 @@ gs://bucket/prefix` moves eval sets and results to Cloud Storage instead — use
 when CI and humans need to read the same history, and it needs the same ADC as
 any other GCS access.
 
-**Coming after 2.13.0 (unreleased main).** `--eval_storage_uri file:///abs/path`
-and an `ADK_EVAL_STORAGE_URI` variable (flag wins, then the variable, then
-`agents_dir`) keep evals outside a read-only agents directory; on 2.13.0 the
+**From 2.14.0** `--eval_storage_uri file:///abs/path` and an
+`ADK_EVAL_STORAGE_URI` variable (flag wins, then the variable, then `agents_dir`)
+keep evals outside a read-only agents directory (`ff66b1f17`); on 2.13.0 the
 `file://` form raises `ValueError: Unsupported evals storage URI` and the
-variable is ignored, so `check_env.py` does not treat it as a knob yet. `adk
-deploy` gains `--python_version` (all four targets, default 3.11) and
-`--extra_packages` that pip-installs wheels, sdists and `pyproject.toml`
-projects (`bd77f3f2c`, `e3d0ec926`); `/adk:eval-run` `cli-reference.md` has
-the detail.
+variable is ignored, so `check_env.py` does not treat it as a knob. `adk deploy`
+gains `--python_version` (all four targets, default 3.11; on `agent_engine` the
+`.agent_engine_config.json` value when set) and `--extra_packages` that
+pip-installs wheels, sdists and `pyproject.toml` projects (`bd77f3f2c`,
+`e3d0ec926`); `/adk:eval-run` `cli-reference.md` has the detail.
+
+Import the BigQuery toolset from `google.adk.integrations.bigquery`:
+`google.adk.tools.bigquery` is a deprecated shim that warns on 2.9.2 and 2.14.0.
+There is no `google-adk[gke]` extra; the GKE code executor needs `[extensions]`.
 
 ## Naming the app directory
 
 `adk create <name>` names the directory, and the directory name is the app name
 every later command loads. Keep it to letters, digits and underscores
 (`claims_agent`, not `claims-agent`): `AgentLoader` refuses anything else with
-`ValueError: Invalid agent name` on 2.9.2 and 2.13.0, yet 2.13.0's `adk create`
-writes such a directory without complaint (measured). Main after 2.13.0
-(`3655990f6`) refuses it in `adk create`, along with Python keywords.
+`ValueError: Invalid agent name` on 2.9.2 through 2.14.0, yet 2.13.0's `adk create`
+writes such a directory without complaint (measured). 2.14.0 (`3655990f6`) refuses
+it in `adk create`, along with Python keywords: `Invalid agent name 'my-agent':
+must be a valid Python identifier` (exit 2).
 `discover.py` reports the directory as `ENV015` (`layouts.md`).
 
 **Credentials for an agents-cli project.** A recipe such as
@@ -163,17 +181,21 @@ Sources: `adk-python: cli/utils/envs.py`, `evaluation/vertex_ai_eval_facade.py`
 `cli/cli_create.py`, `cli/utils/evals.py`, `pyproject.toml` (`[eval]` extra; the
 `[otel]` extra read in the 2.13.0 wheel's `METADATA`), `utils/env_utils.py`,
 `telemetry/_schema_version.py` (2.13.0); `cli/utils/_eval_storage.py`,
-`cli/cli_deploy.py` on main `dfd534a88` (post-tag); `cli/utils/agent_loader.py`
-(name check measured on 2.9.2 and 2.13.0) and `cli/cli_create.py` on main
-`ee8720162` (`3655990f6`); `adk-recipes: core/python/adk-voice-agent/docs/evals.md`
+`cli/cli_deploy.py` (in 2.14.0); `cli/utils/agent_loader.py` (name check measured
+on 2.9.2, 2.13.0 and 2.14.0) and `cli/cli_create.py` (`3655990f6`, `adk create`
+measured on 2.13.0 and 2.14.0); `utils/feature_decorator.py`, `utils/env_utils.py`,
+`features/_feature_registry.py` (48 `@experimental` decorations counted on 2.14.0,
+121 on 2.13.0; `799fc94`); the 2.14.0 wheel's `METADATA` (extras); `adk-recipes: core/python/adk-voice-agent/docs/evals.md`
 (`584a7e634`);
 `adk-docs: docs/evaluate/criteria.md`, `docs/get-started/*`;
-A2A warning: `a2a/experimental.py` measured on 2.9.2 and 2.13.0 (on
-instantiation, silenced by the variable), main `175682204` (`95d4a5660`,
-post-tag). Startup: `1754b3eeb` (in `v2.12.0`), module loading measured on 2.9.2
+A2A and YAML warnings: `a2a/experimental.py` measured on 2.9.2, 2.13.0 and
+2.14.0 (on instantiation, silenced by the variable through 2.13.0, absent on 2.14.0;
+`95d4a5660`). Startup: `1754b3eeb` (in `v2.12.0`), module loading measured on 2.9.2
 and 2.13.0 after `from google.adk import Agent, Runner`; Weale, Yang and Biernat,
 "Optimizing a 200,000-line Python codebase overnight with Gemini 4 Argon", Google
 Developers Blog, 2026-10-13,
 https://developers.googleblog.com/optimizing-a-200000-line-python-codebase-overnight-with-gemini-4-argon/
 (paraphrased; no figures reproduced);
-`adk-recipes: AGENTS.md` (model deprecations), recipe `.env.example` files.
+`adk-recipes: AGENTS.md` (model deprecations), recipe `.env.example` files;
+`adk-docs: docs/api-reference/cli/` (`2af9bb10d`, the `agent_engine` default),
+`docs/integrations/bigquery.md` and `gke-code-executor.md` (`ba6f5f826`; the shim warning measured on 2.9.2 and 2.14.0).

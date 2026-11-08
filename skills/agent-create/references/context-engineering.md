@@ -30,8 +30,8 @@ sub-agent its whole ancestry when it needed one question.
 `App(events_compaction_config=EventsCompactionConfig(...))` replaces older
 invocations with an LLM-written summary once a trigger fires. Import it from
 `google.adk.apps.app` (it is not re-exported by `google.adk.apps`); through
-2.13.0 the class is marked experimental and warns (main after 2.13.0 graduates
-it, `c54b253eb`).
+2.13.0 the class is marked experimental and warns (2.14.0 graduates it,
+`c54b253eb`).
 
 ```python
 from google.adk.apps.app import App, EventsCompactionConfig
@@ -45,7 +45,7 @@ app = App(name="app", root_agent=root_agent,
 |---|---|---|
 | `compaction_interval` | `> 0` | compact after this many **new** user-initiated invocations |
 | `overlap_size` | `>= 0` | how many preceding invocations each summary re-covers, so consecutive summaries overlap |
-| `token_threshold` | `> 0` | also compact after an invocation whose prompt reached this many tokens |
+| `token_threshold` | `> 0` | also compact after an invocation whose prompt reached this many tokens; from 2.14.0 the count includes tool outputs added since the last model call (`a72a8ed`), so a turn with large tool results compacts sooner than on 2.13.0 |
 | `event_retention_size` | `>= 0` | with the token trigger, keep this many recent raw events uncompacted |
 | `summarizer` | | a `BaseEventsSummarizer`; default `LlmEventSummarizer` on the root agent's model |
 
@@ -89,7 +89,7 @@ user's conversation needs `'default'`.
 | Who keeps control | the caller; the result comes back as a tool response | the sub-agent takes over the conversation |
 | What the sub-agent sees | a **fresh in-memory session** holding only the tool's `request` (or its input-schema JSON) and a copy of the caller's state (minus `_adk` keys); none of the caller's history | the shared session, filtered by its `include_contents` |
 | Artifacts | forwarded to the caller's artifact service | shared |
-| Memory | a **fresh, empty** in-memory store through 2.13.0 (`AGT082`); the caller's memory service on main after 2.13.0 | the app's |
+| Memory | a **fresh, empty** in-memory store through 2.13.0 (`AGT082`); the caller's memory service from 2.14.0 | the app's |
 | Plugins | the caller's, unless `include_plugins=False` | the app's |
 | Eval shape | one tool call in the caller's trajectory | a `transfer_to_agent` call, then the sub-agent's calls |
 
@@ -102,17 +102,18 @@ description so the caller passes a complete, self-contained question.
 `InMemoryMemoryService()` (`tools/agent_tool.py:275` on 2.13.0, `:269` on 2.9.2),
 whatever memory service the App or Runner was given, so a `load_memory` or
 `preload_memory` bound to the wrapped agent searches an empty store and finds
-nothing, with no error (measured). Call the memory tool from the caller and put
-what it found into `request`, or reach the specialist by transfer.
-**Coming after 2.13.0 (unreleased main, `4e0ac64e3`):** the sub-agent shares the
-caller's memory service under the same app and user, so the pattern works once a
-release includes it. `lint_agent.py` warns on an explicit `AgentTool(agent=...)`
-whose agent, or an agent below it, binds a memory tool (`AGT082`; info on a newer
-runner).
-Also main only (`73cfd62ed`): `AgentTool` closes the child runner in a `finally`
-block. Through 2.13.0 a sub-agent run that raised or was cancelled left that
-runner and its toolsets open (an MCP connection, for one), so a long eval batch
-with many failing delegations can pile up open connections.
+nothing, with no error (measured). From 2.14.0 (`4e0ac64e3`) the sub-agent shares
+the caller's memory service under the caller's app name (measured). On 2.13.0 or
+earlier, call the memory tool from the caller and put what it found into
+`request`, or reach the specialist by transfer; `lint_agent.py` warns there
+(`AGT082`; info from 2.14.0). 2.14.0 also passes the caller's `temp:` state to the
+child (`12c7bed76`), returns `input_schema` validation errors to the model instead
+of raising, and compacts the nested history at the caller's threshold.
+**Coming after 2.14.0 (unreleased main, checked at `efc7717bf`):** `AgentTool`
+closes the child runner in a `finally` block (`73cfd62ed`; through 2.14.0 a
+delegation that raised or was cancelled left that runner and its toolsets, an MCP
+connection for one, open, which piles up over a long eval batch), and aliased
+`input_schema` fields survive the re-validation (`90d352bdf`).
 
 **Heavy generation in its own sub-agent.** Google's A2UI and CopilotKit
 walkthrough (an ADK `LlmAgent` served to a web client through `ag_ui_adk`) makes
@@ -126,6 +127,32 @@ reaches the screen" and the conversation goes on. In ADK that is an `AgentTool`
 or workflow node with its own instruction and `output_schema`, a validating
 callback or node, and a retry cap; the fallback message is something an eval case
 can assert.
+
+## Prune what the agent reads
+
+The view is not only the session. A coding or research agent also reads its
+instruction, its skills' `SKILL.md` and `references/`, and whatever files it
+opens while it plans, and it reads far more of them than a person would. Stale
+material in that text — a task marker for a ticket closed long ago, an obsolete
+spec, a doc that describes last year's flow — is skimmed past by a person, but
+an agent can take it as work: it looks the old ticket up, or edits code nobody
+asked about. Google's "Agent Distraction" study measured such detours on real
+agent traces (task markers that name closed tickets were the proxy) and found
+them costing steps, tokens and wait time, and sometimes leading the agent to act
+on wrong information.
+
+- **Clean the text an agent reads as you would a hot path.** Resolve or delete
+  task markers that point at closed tickets, retire superseded specs, and keep
+  the docs a skill links to current. Cleanup once deferred as low value is worth
+  doing now.
+- **Check before deleting.** A closed ticket does not prove a note is dead:
+  confirm with the ticket history and the file history that the intent is gone,
+  then delete. A presubmit check or a periodic cleanup pass (a person or an
+  agent) can flag references to closed tickets and propose the deletion.
+- **In an ADK agent**, the instruction and the skills are what it reads every
+  time: `lint_agent.py` reports a task marker with a ticket reference there
+  (`AGT088`, info). An eval detour shows up as extra tool calls and tokens with
+  nothing in the prompt that asked for them (`/adk:eval-analyze` `diagnosis.md`).
 
 ## Large payloads belong in artifacts
 
@@ -161,7 +188,8 @@ measure the hit ratio: [context-caching.md](context-caching.md).
 | `AGT077` | info | no `App` sets `events_compaction_config` while some eval case has 6+ invocations or a `conversation_scenario` (discovery and lint); long sessions resend the whole history; consider compaction, and keep the long case as its test |
 | `AGT078` | info | a sub-agent of an `LlmAgent` parent (a transfer target) keeps `include_contents='default'`. Children of `SequentialAgent` / `ParallelAgent` / `LoopAgent` are skipped; an `AgentTool` runs in a fresh session and is out of scope; each of its requests carries the whole conversation; set `'none'` if it only needs the handed-over turn, or call it as an `AgentTool` |
 | `AGT079` | warn | a bound tool returns a string over 2,000 characters (a literal, `"..." * N`, a dict value, or a module constant); it lands in the history and is resent on every later call; save it as an artifact and return a reference |
-| `AGT082` | warn | an `AgentTool(agent=x)` whose `x` (or an agent below it) binds a memory tool; through 2.13.0 it searches a fresh, empty store; info on a runner newer than 2.13.0 |
+| `AGT082` | warn | an `AgentTool(agent=x)` whose `x` (or an agent below it) binds a memory tool; through 2.13.0 it searches a fresh, empty store; info from 2.14.0 and unprobed |
+| `AGT088` | info | an instruction, `SKILL.md` or skill reference holding a task marker with a ticket reference (or, in an instruction, a bare marker line); resolve or delete it after checking the ticket and the file history |
 
 ## Proving it
 
@@ -181,9 +209,14 @@ Google A2UI team with Atai Barkai (CopilotKit), "Build Generative UI Apps with
 A2UI & CopilotKit Agents", Google Developers Blog, 2026-10-29,
 https://developers.googleblog.com/build-generative-ui-apps-with-a2ui-copilotkit-agents/
 (the UI sub-agent, client-side validation, retry then fallback; paraphrased, one
-phrase quoted). AgentTool memory: `tools/agent_tool.py` on 2.9.2, 2.13.0 and main
-`ee8720162` (`4e0ac64e3`, post-tag), the 2.13.0 sub-runner captured at runtime;
-the child-runner close at main `175682204` (`73cfd62ed`, post-tag).
+phrase quoted). Sam Saccone and Madhuri Garikapati, "Agent Distraction", Google
+Developers Blog, 2026-11-06, https://developers.googleblog.com/agent-distraction/
+(stale material as a source of detours, the closed-ticket proxy, presubmit checks
+and verified cleanup; paraphrased, no figures reproduced). AgentTool memory:
+`tools/agent_tool.py` on 2.9.2, 2.13.0 and 2.14.0 (`4e0ac64e3`, `12c7bed76`), the
+sub-runner's memory measured end to end on 2.13.0 and 2.14.0; the child-runner close
+(`73cfd62ed`) and aliases (`90d352bdf`) main-only at `efc7717bf`; compaction counting
+tool outputs `a72a8ed` (2.14.0 CHANGELOG).
 `adk-python: apps/_configs.py` (`EventsCompactionConfig`, its bounds and
 pairing validator), `apps/compaction.py` (`_ensure_compaction_summarizer`),
 `agents/llm_agent.py` (`include_contents`), `flows/llm_flows/context/_contents.py`

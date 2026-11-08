@@ -14,15 +14,25 @@ tree it came from.
     Licensed under the Apache License, Version 2.0
     https://github.com/google/adk-python
 
-Snapshot: `175682204` (2026-11-05) on `main`, 31 commits after the previous
-snapshot `70e1cbde7` (2026-11-04), none of them in a release (2.13.0, uploaded
-2026-10-23, is still the latest on PyPI and `v2.13.0` the newest tag); before
+Snapshot: release **2.14.0** (PyPI upload 2026-11-07; tag `v2.14.0` = `93814c347`,
+on a release branch forked from `main` at `1f49e2894` with ten release-only
+commits, five of them cherry-picks) and `main` at `efc7717bf` (2026-11-10), 21
+commits after the previous snapshot `1cb926d5b` (2026-11-07), with no new
+release (PyPI's latest is still 2.14.0); `tool_parameter_match` (`04ba41209`) is
+the one new metric among them. `1cb926d5b` was 29 commits after `175682204`
+(2026-11-05), the release merge `5c4fa9285` among them (so `main`'s `version.py`
+also reads 2.14.0). Every sha the references cite was classified with
+`git merge-base --is-ancestor <sha> v2.14.0`: those in the tag are described as
+2.14.0 behaviour, the rest under "Coming after 2.14.0 (unreleased main, checked
+at `efc7717bf`)". Behaviour was measured against the installed
+`google-adk[eval]` 2.9.2, 2.13.0 and 2.14.0 wheels and a main checkout. Before that,
+`175682204` was 31 commits after `70e1cbde7` (2026-11-04), none of them in a
+release at the time; before
 that `70e1cbde7` was 32 commits after `ee8720162` (2026-11-02), none in a release
 either; before that `ee8720162` was 63 commits after `dfd534a88` (2026-10-29; local checkout
 `3b74a99bd`), none in a release either; before that `dfd534a88` was 87
-commits after `12c7bed76` (2026-10-24), none in a release either; the reference
-pages describe them under "Coming after 2.13.0 (unreleased main)" and keep
-2.13.0 behaviour as the target. The `v2.13.0` release tag is
+commits after `12c7bed76` (2026-10-24), none in a release either (all of them are in 2.14.0 except the ten
+main-only commits the pages name). The `v2.13.0` release tag is
 `d68ca857` (2026-10-23), which sits on a release branch: it is the merge-base
 `a221ccd8` plus twelve release-only commits (ten of them cherry-picks of later
 `main` commits), and `main` carries 49 commits after that merge-base. Behaviour
@@ -41,9 +51,18 @@ references. No source files are redistributed.
     Licensed under the Apache License, Version 2.0
     https://github.com/google/adk-docs
 
-Snapshot: `222adf7ee` (2026-11-05; previously `dd6f16c0f`, before that
+Snapshot: `ba6f5f826` (2026-11-09; previously `1b75e2de3`, before that `222adf7ee`, before that `dd6f16c0f`, before that
 `5f1b1b5b3`, before that `49c928f1e`, before that `cc53b6c14`, before that
-`923938a4`). The two commits since `dd6f16c0f` add `docs/graphs/retry.md`
+`923938a4`). The ten commits since `1b75e2de3` regenerate the CLI, REST and API
+references for 2.14.0 (one precision taken: the agent_engine `--python_version`
+default is the `.agent_engine_config.json` value, else 3.11), correct the tools
+and graph pages (nothing contradicts this plugin), and move the BigQuery toolset
+to `google.adk.integrations.bigquery` and the GKE install to `[extensions]`
+(`environment.md`). Of the eight commits since `222adf7ee`, one matters here:
+`f6a10d70c` marks Skills experimental only in TypeScript and Kotlin, so Python
+skills are no longer labelled experimental (`skills-and-progressive-disclosure.md`);
+the rest are Go, Java and Kotlin pages, link fixes, and the docs repo's own
+`integration-review` skill. The two commits between `dd6f16c0f` and `222adf7ee` add `docs/graphs/retry.md`
 (retry and timeout defaults for graph nodes, covered in `workflow-graphs.md`) and
 `docs/integrations/google-api-toolsets.md` (the Google Apps toolsets, covered in
 `tool-crosscheck.md`). The four commits between `5f1b1b5b3` and `dd6f16c0f`: the Java 1.14.0 API reference and its Javadoc rendering,
@@ -69,9 +88,12 @@ Used as a source for the condensed reference pages, including
     Licensed under the Apache License, Version 2.0
     https://github.com/google/adk-recipes
 
-Snapshot: `5eee5c911` (2026-11-05; previously `dc11493fa`, before that
+Snapshot: `a93b9cc9c` (2026-11-09; previously `64f61c6ac`, before that `5eee5c911`, before that `dc11493fa`, before that
 `584a7e634`, before that `665f7b2a1`, before that `a6d62a409`, before that
-`05811bba`). Since `dc11493fa`, three commits: genmedia-for-commerce (a newer
+`05811bba`). Since `64f61c6ac`, one commit: a genmedia-for-commerce token
+header, nothing about ADK. Between `5eee5c911` and `64f61c6ac`, three commits: a README video thumbnail and the
+genmedia-for-commerce try-on classifier, prompts and goldens, with no agent,
+evalset or eval config changed. Between `dc11493fa` and `5eee5c911`, three commits: genmedia-for-commerce (a newer
 video model, variation rules) and a staged-ui-widgets deployable with a Windows
 path test, nothing about ADK eval structure; unchanged but newly cited, the
 `long-horizon-harness` journey evalset whose per-turn rubrics `EVS121` flags
@@ -99,12 +121,12 @@ file is redistributed or derived from.
 
 ## Background reading
 
-Thirty-one Google-authored articles (one co-written with CopilotKit) informed the context-caching,
+Thirty-two Google-authored articles (one co-written with CopilotKit) informed the context-caching,
 eval-engineering, shadow-rollout, merge-gates, behavioural-tests, skills,
 context-engineering, layouts, improvement-loop, user-simulation, case-taxonomy,
 state-and-memory, workflows, maturity, rubric-authoring, live-agents,
 workflow-graphs, app-and-plugins, model-policy, review-rule, calibration and CLI
-guidance, plus the environment, reliability and tool-crosscheck notes. Nothing is reproduced from them: the references
+guidance, plus the environment, reliability, diagnosis and tool-crosscheck notes. Nothing is reproduced from them: the references
 paraphrase their ideas in this plugin's own words, cite them by title and URL in
 their `Sources:` footers, and quote no more than a short phrase.
 
@@ -254,6 +276,14 @@ their `Sources:` footers, and quote no more than a short phrase.
   `merge-gates.md`; paired candidate and baseline runs, a holdout outside the
   search, the answer leak, search operations; one phrase quoted, no figures
   reproduced).
+- Sam Saccone and Madhuri Garikapati, "Agent Distraction", Google Developers
+  Blog, 2026-11-06 — https://developers.googleblog.com/agent-distraction/
+  (`context-engineering.md`, `skills-and-progressive-disclosure.md`,
+  `review-checklist.md`, `validation-rules.md`, `diagnosis.md`; stale material
+  in what an agent reads as a source of unprompted detours, closed-ticket task
+  markers as the measurable proxy, presubmit checks and cleanup that verifies
+  ticket and file history before deleting; the `AGT088` check; paraphrased, no
+  phrase quoted, no figures reproduced).
 
 ## Not included
 
@@ -265,4 +295,4 @@ evalset, checklist or prose from that repository is included in this plugin;
 every reference page, template and fixture here is original work. The course is
 credited as background reading only. (Snapshot consulted for the background
 reading credit only: `17924c4`, unchanged at the 2026-10-17, 2026-10-24,
-2026-10-29, 2026-11-02, 2026-11-04 and 2026-11-05 syncs.)
+2026-10-29, 2026-11-02, 2026-11-04, 2026-11-05, 2026-11-08 and 2026-11-10 syncs.)

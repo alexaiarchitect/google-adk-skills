@@ -134,7 +134,8 @@ def main(argv: list[str] | None = None) -> int:
                     + ": this step passes even when cases fail",
                     path=str(workflow),
                     fix="route it through run_evals.py or run_registry.py, or use pytest with "
-                        "AgentEvaluator, which raises; pinning google-adk>=2.13 gives a failing "
+                        "AgentEvaluator, which raises; pinning google-adk>=2.14 (the plugin's "
+                        "target; the exit code changed in 2.13.0) gives a failing "
                         "exit code but still no pass-rate or regression gate",
                     source="adk-python: cli/cli_tools_click.py (no exit code through 2.12.0; "
                            "exit 1 on a failure from 2.13.0)",

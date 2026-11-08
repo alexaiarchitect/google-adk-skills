@@ -8,7 +8,7 @@ result has to block something.
 
 ```python
 await AgentEvaluator.evaluate(
-    agent_module="app.agent",            # an importable module, not a path (through 2.13.0)
+    agent_module="app.agent",            # a module path; from 2.14.0 also a BaseNode or App
     eval_dataset_file_path_or_dir="tests/eval/data",
     num_runs=2,
     agent_name=None,                     # evaluate a named sub-agent
@@ -65,40 +65,34 @@ it falls back to `>=`. And
 `BaseLlm` instance as well as a model-id string (`c12392e`, `cb48b91`), which is
 how a test points the judge at a wrapped or fake model.
 
-### Coming after 2.13.0 (unreleased main)
+### In 2.14.0
 
-Main after the `v2.13.0` tag adds `EvalConfig.multi_run_config` and
-`adk eval --num_runs` (`7f3517e`): per-run results tagged with
-`repetition_index`, combined by `cross_run_scoring` (`mean_over_invocations` by
-default, `mean_of_runs`, `min_over_runs`, or a `{"method": "pass_rate",
-"threshold": ...}` rule), with `max_crashed_runs` and `custom_methods`.
-`AgentEvaluator` keeps its own `num_runs` argument and its default of 2. Main also
-has a tool argument matcher (`google.adk.tools.tool_args_matcher`, not yet used
-by any evaluator), per-session compaction set by a plugin's
-`before_run_callback`, and prompt-cache creation tokens on `LlmResponse`.
-Released versions drop `multi_run_config` silently, so `pass_at_k.py` and
-`--runs` remain the way to batch today.
+**`multi_run_config` is not for this path.** 2.14.0 adds `EvalConfig.multi_run_config`
+and `adk eval --num_runs` (`7f3517e`), but `AgentEvaluator` ignores the block
+(the docs: "ignore these keys for now") and keeps its own `num_runs` argument
+with its default of 2, which averages each metric across runs. For pass@k from
+pytest, loop over single runs yourself, or batch with `run_evals.py --runs` and
+`pass_at_k.py`. The tool argument matcher (`google.adk.tools.tool_args_matcher`)
+is used by `EnvironmentSimulation` only, not by any evaluator.
 
-**An agent built at runtime** (`ce92e9247`): on main, `evaluate` and
-`evaluate_eval_set` accept an agent object (any `BaseNode`, a `Workflow`) or an
-`App` through the same `agent_module` parameter — there is no `agent=` keyword.
-An `App` contributes its `root_agent` plus its plugins, cache and resumability
-config; selecting a sub-agent by `agent_name` needs a `BaseAgent` root (else a
-`TypeError`). Through 2.13.0 the parameter takes only a module path: an object
-fails with `ModuleNotFoundError` (its repr is imported as a module name), and
-`agent=` with `TypeError: ... unexpected keyword argument 'agent'` (measured).
+**An agent built at runtime** (`ce92e9247`): `evaluate` and `evaluate_eval_set`
+accept an agent object (any `BaseNode`, a `Workflow`) or an `App` through the same
+`agent_module` parameter — there is no `agent=` keyword. An `App` contributes its
+`root_agent` plus its plugins, cache and resumability config; selecting a
+sub-agent by `agent_name` needs a `BaseAgent` root (else a `TypeError`). Through
+2.13.0 the parameter takes only a module path: an object fails with
+`ModuleNotFoundError` (its repr is imported as a module name), and `agent=` with
+`TypeError: ... unexpected keyword argument 'agent'` (measured).
 
-**`parallelism=`** (`e9e8f6156`, checked at `ee8720162`): on main, `evaluate`
-and `evaluate_eval_set` take `parallelism=N`, which caps how many eval cases run at
-once and overrides a top-level `"parallelism"` key in the test config (itself new
-on main); with neither, the service default of 4 applies. A value below 1 raises
-``ValueError: `parallelism` must be at least 1, got 0.`` before anything runs.
-Through 2.13.0 the argument does not exist and the config key is dropped silently
-(measured on 2.9.2 and 2.13.0), so cases run 4 at a time; `validate_config.py`
-warns about the key as `CFG077`.
+**`parallelism=`** (`e9e8f6156`): `evaluate` and `evaluate_eval_set` take
+`parallelism=N`, which caps how many eval cases run at once and overrides a
+top-level `"parallelism"` key in the test config; with neither, the service
+default of 4 applies. A value below 1 raises ``ValueError: `parallelism` must be
+at least 1, got 0.`` before anything runs. Through 2.13.0 the argument does not
+exist and the config key is dropped silently (measured on 2.9.2 and 2.13.0), so
+cases run 4 at a time; `validate_config.py` warns about the key as `CFG077`.
 
-**A silent turn no longer sinks the test** (`94eb6c4fc`, checked at
-`70e1cbde7`): on main a user turn the agent answers with no event becomes an
+**A silent turn no longer sinks the test** (`94eb6c4fc`): from 2.14.0 a user turn the agent answers with no event becomes an
 invocation with no final response and every case is scored; a trajectory-only
 metric passes it, so keep a response metric in the config. Through 2.13.0 the
 turn is dropped at inference and `evaluate` / `evaluate_eval_set` raise
@@ -132,9 +126,9 @@ generates this.
 
 ## Requirements
 
-- `pip install "google-adk[eval]==2.13.*" pytest pytest-asyncio` — the extra
-  pins `google-cloud-aiplatform[evaluation]>=2.2,<3` on 2.12.0 and 2.13.0 (the
-  `[eval]` extra is byte-identical between them; `>=1.148,<2` on
+- `pip install "google-adk[eval]==2.14.*" pytest pytest-asyncio` — the extra
+  pins `google-cloud-aiplatform[evaluation]>=2.2,<3` on 2.12.0 through 2.14.0 (the
+  `[eval]` extra is unchanged between them; `>=1.148,<2` on
   2.11.0, no upper bound on 2.9.2); there is no separate `agentplatform`
   package to add. See `/adk:eval-criteria`'s `vertex-requirements.md`
 - `asyncio_mode = "auto"` in the pytest config, or `@pytest.mark.asyncio` on each
@@ -181,8 +175,10 @@ and absent from 2.9.2),
 Compared across installed 2.9.2, 2.10.0, 2.11.0 and 2.12.0 wheels; the `[eval]`
 pins read from each wheel's `METADATA` (2.13.0's compared with 2.12.0's). The
 2.13.0 changes are commits `5bf7f12`, `c12392e` and `cb48b91`, in `v2.13.0`;
-multi-run (`7f3517e`) and the matcher (`ed76f94`) are post-tag at `12c7bed76`,
-the runtime-agent signature (`ce92e9247`) at `dfd534a88`, `parallelism=`
-(`e9e8f6156`, `agent_evaluator.py:187-188` on main) at `ee8720162`. The
-silent-turn behaviour is `evaluation/local_eval_service.py:348` (2.13.0) and
-`evaluation_generator.py:700-707` on main `70e1cbde7`.
+multi-run (`7f3517e`), the matcher (`ed76f94`), the runtime-agent signature
+(`ce92e9247`), `parallelism=` (`e9e8f6156`) and the silent turn (`94eb6c4fc`) are
+in 2.14.0 (tag `93814c347`; the `AgentEvaluator.evaluate` signature read on the
+2.14.0 wheel: `agent_module: Union[str, BaseNode, App]`, `parallelism: int | None`,
+`num_runs: int = 2`); "ignore these keys for now" is
+`adk-python: docs/guides/evaluation/eval_config/index.md` at `efc7717bf`. The
+silent-turn failure is `evaluation/local_eval_service.py:348` (2.13.0).

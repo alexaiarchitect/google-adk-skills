@@ -1,0 +1,13 @@
+{
+  "criteria": {
+    "tool_trajectory_avg_score": {"threshold": 1.0, "match_type": "IN_ORDER"},
+    "response_match_score": 0.6
+  },
+  "multi_run_config": {
+    "num_runs": 5,
+    "cross_run_criteria": [
+      {"method": "pass_at_k", "k": 3, "threshold": 0.8},
+      {"method": "pass_hat_k", "k": 3}
+    ]
+  }
+}

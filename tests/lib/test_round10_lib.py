@@ -67,7 +67,7 @@ def test_trajectory_rubrics_are_not_per_invocation():
     assert PER_INVOCATION_RUBRIC_TYPES == ("FINAL_RESPONSE_QUALITY", "TOOL_USE_QUALITY")
 
 
-@pytest.mark.parametrize("version", [None, "2.13.0", "2.9.2"])
+@pytest.mark.parametrize("version", [None, "2.13.0", "2.9.2", "2.14.0"])
 def test_fixture_warns_through_213_and_unprobed(version):
     findings = validate_evalset(load_evalset(PER_INVOCATION), adk_version=version).findings
     [finding] = _ids(findings, "EVS121")
@@ -79,7 +79,7 @@ def test_fixture_warns_through_213_and_unprobed(version):
     assert not [f for f in findings if f.severity in ("error", "warn") and f.id != "EVS121"]
 
 
-@pytest.mark.parametrize("version", ["2.13.1", "2.14.0", "main"])
+@pytest.mark.parametrize("version", ["2.14.1", "2.15.0", "main"])
 def test_fixture_is_info_on_a_newer_runner(version):
     [finding] = _ids(validate_evalset(load_evalset(PER_INVOCATION), adk_version=version).findings,
                      "EVS121")
@@ -270,7 +270,7 @@ from google.adk.workflow import node
 """
 
 
-@pytest.mark.parametrize("version", [None, "2.13.0", "2.9.2"])
+@pytest.mark.parametrize("version", [None, "2.13.0", "2.9.2", "2.14.0"])
 @pytest.mark.parametrize("kwargs", ["parallel_worker=True, max_parallel_workers=2",
                                     "parallel_worker=True, max_parallel_workers=None",
                                     "max_parallel_workers=WORKERS"])
@@ -295,7 +295,7 @@ root_agent = Agent(name="review_claim", instruction="Review it.", {kwargs})
     ("parallel_worker=False, max_parallel_workers=2",
      "max_parallel_workers can only be set when parallel_worker is True"),
 ])
-@pytest.mark.parametrize("version", ["2.14.0", "main"])
+@pytest.mark.parametrize("version", ["2.14.1", "main"])
 def test_newer_runner_errors(tmp_path, kwargs, expected, version):
     facts = _agent(tmp_path, HEADER + f"""
 ZERO = 0
@@ -313,7 +313,7 @@ def test_newer_runner_valid_is_silent(tmp_path, kwargs):
     facts = _agent(tmp_path, HEADER + f"""
 root_agent = Agent(name="review_claim", instruction="Review it.", {kwargs})
 """)
-    assert parallel_worker_findings(facts, adk_version="2.14.0") == []
+    assert parallel_worker_findings(facts, adk_version="2.14.1") == []
 
 
 @pytest.mark.parametrize("version", [None, "2.13.0", "2.14.0"])
@@ -332,8 +332,10 @@ def test_fixture_and_upstream_sample():
     facts = extract_module(FIXTURES / "agents" / "parallel_workers_broken")
     [finding] = parallel_worker_findings(facts)
     assert "review_claim" in finding.message and finding.locator.startswith("line ")
-    [newer] = parallel_worker_findings(facts, adk_version="2.14.0")
+    [newer] = parallel_worker_findings(facts, adk_version="main")
     assert "greater than or equal to 1" in newer.message
+    [released] = parallel_worker_findings(facts, adk_version="2.14.0")
+    assert "Extra inputs are not permitted" in released.message
 
 
 SAMPLE = PLUGIN_ROOT.parent / "tmp" / "adk-python" / "contributing" / "samples" / "workflows" / "parallel_worker"
@@ -343,7 +345,7 @@ SAMPLE = PLUGIN_ROOT.parent / "tmp" / "adk-python" / "contributing" / "samples" 
 def test_upstream_parallel_worker_sample_is_silent():
     facts = extract_module(SAMPLE)
     assert parallel_worker_findings(facts) == []
-    assert parallel_worker_findings(facts, adk_version="2.14.0") == []
+    assert parallel_worker_findings(facts, adk_version="main") == []
 
 
 @pytest.mark.parametrize("name", sorted(p.name for p in (FIXTURES / "agents").iterdir()

@@ -1,0 +1,30 @@
+{
+  "eval_set_id": "limits",
+  "name": "Expense claims - category limits",
+  "description": "One claim over its meals limit: the reply must say so and quote the limit.",
+  "eval_cases": [
+    {
+      "eval_id": "meals_over_limit",
+      "conversation": [
+        {
+          "invocation_id": "inv_1",
+          "user_content": {
+            "parts": [{"text": "Can I claim 85 dollars for a team lunch under meals?"}],
+            "role": "user"
+          },
+          "final_response": {
+            "parts": [{"text": "That is over the meals limit of 60 dollars, so it cannot be approved as it stands."}],
+            "role": "model"
+          },
+          "intermediate_data": {
+            "intermediate_responses": [],
+            "tool_uses": [
+              {"name": "check_claim_limit", "args": {"category": "meals", "amount_usd": 85.0}}
+            ]
+          }
+        }
+      ],
+      "session_input": {"app_name": "app", "user_id": "evaluator", "state": {}}
+    }
+  ]
+}

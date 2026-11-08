@@ -1,7 +1,7 @@
 # `adk` — Claude Code skills for Google ADK agents and evaluations
 
 Eleven skills for building, reviewing and evaluating Google Agent Development Kit
-(Python) agents. Checked against **ADK 2.13**; 2.9 compatible. Python is where
+(Python) agents. Checked against **ADK 2.14**; 2.9 compatible. Python is where
 ADK's evaluation tooling lives, so these skills apply even when the production
 service is written in Go, Java, TypeScript or Kotlin: the evals stay in Python.
 
@@ -76,7 +76,7 @@ Generated configs here always name the model and the sample count.
 fixed expected answer, so trajectory and response matching are unavailable. Keep
 a separate config for simulated suites.
 
-**ADK 2.10 added four metrics you cannot configure** (unchanged through 2.13). `tool_call_count_v1`,
+**ADK 2.10 added four metrics you cannot configure** (unchanged through 2.14). `tool_call_count_v1`,
 `inference_call_count_v1`, `token_usage_v1` and `invocation_duration_v1` are
 appended to every eval and reported as informational values — lower is better, no
 threshold, no pass or fail. Naming one in `criteria` raises at run time, so this
@@ -97,13 +97,42 @@ itself is audited: its stability on repeated scoring, chance-corrected agreement
 with human labels, one property per rubric, and two runs that differ only in
 `judge_model` compared for divergence (`eval-analyze` `calibration.md`).
 
-**Three things released ADK gets wrong quietly.** A top-level `parallelism` key
-in an eval config is read only by main after 2.13.0 and dropped by every release
-(`CFG077`); an app directory named like `my-agent` is written by 2.13.0's `adk
-create` and then refused by the loader (`ENV015`); and memory tools inside an
-`AgentTool` search a fresh, empty store through 2.13.0 (`AGT082`).
+**What 2.14.0 fixed, and what the checks now say.** A top-level `parallelism`
+key and `multi_run_config` are read from 2.14.0 (`adk eval --num_runs` and
+`--parallelism` are new) and dropped silently by 2.13.0 (`CFG077`, `CFG072`); an
+app directory named like `my-agent` is refused by 2.14.0's `adk create` and by
+the loader on every version (`ENV015`); memory tools inside an `AgentTool`
+search a fresh, empty store through 2.13.0 and the parent's memory from 2.14.0
+(`AGT082`). Those warn only when the runner is 2.13.0 or older.
 
-**Two quiet costs the review now names.** Two skills on one agent described in
+**Still broken on 2.14.0.** A multi-turn case whose turns carry different rubric
+lists is scored against the last turn's list, so an earlier turn's failing
+rubric vanishes and the case can pass (`EVS121`, with `EVS122` for a `rubric_id`
+repeated between case and turn); `LlmAgent(max_parallel_workers=...)` is refused
+at construction (`AGT085`). Both are fixed only on main after 2.14.0, whose
+`version.py` also reads 2.14.0, so pass `--adk-version main` for such a build.
+
+**Four checks added for 2.14.** `AGT086` (error): an `Enum`-typed tool parameter
+compared with a string or `json.dumps`-ed; 2.14.0 passes the enum member, so the
+comparison is always false. `AGT087` (warn): `include_thoughts=True`, a
+`PlanReActPlanner` or a remote A2A agent in a project graded by a judge metric,
+which reads the reasoning as part of the answer through 2.14.0. `CFG078`:
+`pass_at_k` / `pass_hat_k` cross-run criteria, which only main after 2.14.0
+reads and which make 2.14.0 refuse the whole config. `AGT088` (info): a task
+marker with a ticket reference in an instruction or a skill's text, which can
+send the agent on a detour.
+
+**Main through 2026-11-10 (`efc7717bf`), no new release.** Main adds a
+`tool_parameter_match` metric that gives tool arguments partial credit, with
+per-argument matchers such as a numeric tolerance. 2.14.0 does not register it,
+so it reads NOT_EVALUATED there; `CFG079` flags it as an error on a release and
+checks its `match_type` and argument matchers on main. The pages also note the
+other main-only changes that touch evals (every case keeps its session details,
+sync metric functions run in worker threads, environments receive the calling
+context), and the scaffold's `.env.example` now says the YAML loader's
+experimental warning is gone in 2.14.0.
+
+**Two quiet costs the review names.** Two skills on one agent described in
 mostly the same words (`AGT083`): the model picks a skill from its name and
 description alone, so the broader one takes the other's requests. And a
 `max_output_tokens` under 1024 on a thinking Gemini model (`AGT084`): the cap is
@@ -111,13 +140,6 @@ a ceiling on thoughts and answer together, so hard turns come back truncated.
 Both are info findings. Separately, through 2.13.0 a user turn the agent answers
 with no event aborts a whole `adk eval` run with no case scored; `run_evals.py`
 recognises it and says what to change.
-
-**Two more things released ADK gets wrong quietly.** Through 2.13.0 a multi-turn
-case whose turns carry different rubric lists is scored against the last turn's
-list, so an earlier turn's failing rubric vanishes and the case can pass
-(`EVS121`, with `EVS122` for a `rubric_id` repeated between case and turn); and
-`LlmAgent(max_parallel_workers=...)` exists only on main after 2.13.0, so every
-release refuses the agent at construction (`AGT085`).
 
 ## Requirements
 
@@ -130,13 +152,13 @@ Anything that actually runs ADK resolves an interpreter in this order:
 1. `$ADK_PYTHON`
 2. a virtualenv at or above the agent
 3. the interpreter owning an `adk` on `PATH`
-4. `uv run --with "google-adk[eval]==2.13.*"`
+4. `uv run --with "google-adk[eval]==2.14.*"`
 
 ```bash
 # either
 brew install uv
 # or
-python3 -m venv .venv && .venv/bin/pip install "google-adk[eval]==2.13.*"
+python3 -m venv .venv && .venv/bin/pip install "google-adk[eval]==2.14.*"
 export ADK_PYTHON=.venv/bin/python
 ```
 
@@ -167,8 +189,8 @@ python3 skills/adk/scripts/check_env.py <agent-dir> --config <config>
 Pages that fold a Google article into the plugin's own commands (the first five
 added in the 2.13 sync, the next five in the sync with main after 2.13.0, the
 next three in the sync with main through 2026-11-02, the next four in the sync
-with main through 2026-11-04, the last two in the sync with main through
-2026-11-05):
+with main through 2026-11-04, the next two in the sync with main through
+2026-11-05, the last one in the 2.14 sync):
 
 | Page | Covers |
 |---|---|
@@ -195,6 +217,7 @@ with main through 2026-11-04, the last two in the sync with main through
 | `skills/agent-create/references/skills-and-progressive-disclosure.md` | a discovery skill that loads specialised skills on demand, guardrail skills that validate CLI syntax before a state-changing call |
 | `skills/adk/references/environment.md` | what ADK 2.12 loads lazily and why a server needs a warm-up request; `eval-analyze` `reliability.md`: timing a speed change with an instant model, a hidden benchmark, identical requests and medians, then reviewing what an agent proposed; ADK's own `.agents/skills` as the L1/L2/L3 example |
 | `skills/eval-analyze/references/improvement-loop.md` | automated prompt or skill search: paired candidate and baseline runs, a holdout the search never sees, the answer leak, plateaus and slow model windows; held-out cases in `merge-gates.md` |
+| `skills/agent-create/references/context-engineering.md` | pruning what the agent reads: task markers for closed tickets, obsolete specs and stale docs in instructions and skill references cause unprompted detours; check the ticket and file history before deleting (`AGT088`; also `skills-and-progressive-disclosure.md`, `diagnosis.md`) |
 
 The `adk-recipes` three-layer layout and its plugin-skill `EVAL.yaml` format are
 in `skills/adk/references/layouts.md` and `skills/eval-create/references/managing-evalsets.md`.
@@ -255,8 +278,8 @@ hill-climbing with Agents CLI evaluation, four eval-engineering lessons,
 shipping Agent Skills like products, voice agents that never go silent,
 cross-language A2A teams, governed self-evolving agents, evaluating agent
 skills, cost per task with classifier routing, Physical-Engineering's Last Exam,
-the Google Cloud Developer plugin, optimising ADK's own codebase overnight, and
-an agent skill optimizer),
+the Google Cloud Developer plugin, optimising ADK's own codebase overnight,
+an agent skill optimizer, and agent distraction by stale code comments),
 paraphrased and cited by title and URL; the list is in `THIRD_PARTY_NOTICES.md`.
 
 The evaluation practices described here — trajectory over final answer, the case

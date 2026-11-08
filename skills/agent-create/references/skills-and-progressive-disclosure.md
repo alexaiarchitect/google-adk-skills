@@ -22,10 +22,11 @@ claim-policy/
 | `allowed_tools` | optional string; `allowed-tools` is accepted as the alias |
 | `metadata` | optional dict; extra keys allowed. ADK reads `adk_additional_tools` (a list of tool names the skill contributes once loaded) and `adk_inject_state` (`true` substitutes `{var}` from session state into the instructions) |
 
-Unknown top-level keys are allowed (`extra="allow"`). A bad name or an over-long description raises a `ValidationError` at import, so the agent never loads; a name that differs from its folder raises `ValueError: Skill name 'x' does not match directory name 'y'`.
+Unknown top-level keys are allowed (`extra="allow"`). A bad name or an over-long description raises a `ValidationError` at import, so the agent never loads; a name that differs from its folder raises `ValueError: Skill name 'x' does not match directory name 'y'`. From 2.14.0 the `---` delimiters must be whole lines (`25105b4`) and an unreadable `SKILL.md` is reported to `on_error`. The adk-docs Skills page (`f6a10d70c`) no longer labels Python skills experimental, only TypeScript and Kotlin; the lifecycle flag below is separate.
 
-The body is the instructions. Keep it under about 500 lines and push detail into
-`references/`, which the agent reads only when a step says to.
+The body is the instructions. Keep it under about 500 lines and push detail into `references/`, which the agent reads only when a step says to.
+
+**Keep what the skill points to current.** Every file a skill links is text the agent reads and may act on. A note about a long-fixed bug, a task marker for a closed ticket or a superseded spec in `references/` can send it on a detour nobody asked for (Google's "Agent Distraction"). Treat a skill's references like code under review: resolve or delete such notes once the ticket history and the file history confirm they are dead. `lint_agent.py` reports a task marker with a ticket reference in a loaded skill's `SKILL.md` or `references/` (`AGT088`, info; `context-engineering.md`, "Prune what the agent reads").
 
 ## Three levels of disclosure
 
@@ -58,6 +59,8 @@ root_agent = Agent(name="claims_agent", model=MODEL, instruction=..., tools=[too
 | `run_skill_script` | `skill_name`, `file_path`, optional `args`, `short_options`, `positional_args` | always; needs a `code_executor` or an `environment` to actually run |
 | `search_skills` | `query` | only with a `registry` |
 | `unload_skill` | `skill_name` | only with `ADK_ENABLE_SKILL_LIFECYCLE=1` |
+
+**`run_skill_script` with an `environment` changed in 2.14.0 (breaking, `ff61524`).** It takes `args`, `short_options` and `positional_args` like the `code_executor` path; through 2.13.0 it took a `command` string, and from 2.14.0 a call passing `command` returns `INVALID_ARGUMENTS`. Scripts run from the skill's directory, and only `.py`, `.sh` and `.bash` run (`UNSUPPORTED_SCRIPT_TYPE` otherwise). Update evalsets and instructions that expect the `command` shape.
 
 An eval case that expects a skill to activate expects the call
 `load_skill` with `{"skill_name": "claim-policy"}`. The argument is
@@ -137,6 +140,7 @@ literal path, read each `SKILL.md`, and report:
 | `AGT073` | info | a skill description shorter than 40 characters; the description is all the model sees before loading, so it drives activation; say what the skill does and when |
 | `AGT074` | info | `lifecycle_config` uses `BOUNDED` / `EPHEMERAL` or `skill_overrides` while the agent's `.env` lacks `ADK_ENABLE_SKILL_LIFECYCLE`; a known runner below 2.10 adds that `SkillLifecycleConfig` exists only from 2.10; the modes and the cap work without the flag; it adds `unload_skill` and pruning of released skills' instructions (experimental) |
 | `AGT075` | **error** | `SkillLifecycleConfig(max_active_skills < 1)`, literal or through a constant; ADK raises `ValueError` at construction |
+| `AGT088` | info | a task marker with a ticket reference in a loaded skill's `SKILL.md` or `references/*.md` (a plain placeholder stays silent); resolve or delete it |
 | `AGT083` | info | two skills on one agent whose descriptions share most of their words (the shorter has 4+ tokens; Jaccard ≥ 0.5 or containment ≥ 0.8); the model routes on name and description alone, so the broader one can take the other's requests; reword each in words the other does not use, and add a negative sibling activation case |
 
 `load_skill`, `list_skills` and `load_skill_resource` count as known tools when
@@ -221,8 +225,12 @@ https://cloud.google.com/blog/topics/developers-practitioners/how-to-build-an-ag
 figures reproduced); Weale, Yang and Biernat, "Optimizing a 200,000-line Python
 codebase overnight with Gemini 4 Argon", Google Developers Blog, 2026-10-13,
 https://developers.googleblog.com/optimizing-a-200000-line-python-codebase-overnight-with-gemini-4-argon/
-(the `.agents/skills` layout as used; paraphrased). `adk-python: .agents/skills/`
-counted at `175682204`. `list_skills` output
+(the `.agents/skills` layout as used; paraphrased); Sam Saccone and Madhuri
+Garikapati, "Agent Distraction", Google Developers Blog, 2026-11-06,
+https://developers.googleblog.com/agent-distraction/ (stale references as detours;
+paraphrased, no figures reproduced). `adk-python: .agents/skills/` counted at
+`175682204`; `RunSkillScriptTool` (`ff61524`), frontmatter delimiters (`25105b4`)
+from the 2.14.0 CHANGELOG and wheel; `adk-docs: docs/skills/index.md` at `1b75e2de3`. `list_skills` output
 (`skills/prompt.py`) measured on 2.9.2 and 2.13.0. `adk-python: tools/skill_toolset.py`
 (tools, `SkillDiscoveryMode`, `SkillLifecycleMode`, `SkillLifecycleConfig`, the
 artifact caps; `save_output_artifacts` is commit `beaef0d`, in `v2.12.0`),

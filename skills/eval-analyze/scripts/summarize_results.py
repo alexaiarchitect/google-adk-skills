@@ -11,7 +11,7 @@ For each failing case it reports:
   belongs.
 * **rubric verdicts**, by id, so a judge failure names the property that failed.
 * **NOT_EVALUATED** separately from failure, because "the judge was unreachable"
-  and "the agent regressed" need different fixes. On main after 2.13.0
+  and "the agent regressed" need different fixes. From ADK 2.14.0
   (`d1f2add4f`) a rubric sample whose judge response skips a rubric, names an
   unknown one, or gives a verdict that contains neither yes nor no is unscored
   (score None) instead of averaged away; through 2.13.0 the remaining rubrics
@@ -23,8 +23,8 @@ For each failing case it reports:
   ratio (`cached_tokens / prompt_tokens`) show whether context caching served
   part of the prompt; both read "n/a" when the run did not report them (ADK 2.9
   has no efficiency metrics). To compare two runs, use `compare_runs.py`.
-* **repeated runs** of one case inside one result file (ADK main after 2.13.0,
-  `multi_run_config.num_runs` above 1, unreleased) are labelled "run k/N", by
+* **repeated runs** of one case inside one result file (ADK 2.14.0 and later,
+  `multi_run_config.num_runs` or `adk eval --num_runs` above 1) are labelled "run k/N", by
   `repetition_index` when the file carries it.
 
     summarize_results.py <agent-dir | result.json | --dir eval_history>
@@ -69,7 +69,7 @@ NOT_EVALUATED_CAUSES = (
     "metric without a project)",
     "no reference response, for a metric that compares against one",
     "an empty rubric list: criterion-level rubrics plus type-matching per-case rubrics",
-    "on ADK main after 2.13.0 (`d1f2add4f`): every judge sample left a rubric without a "
+    "from ADK 2.14.0 (`d1f2add4f`): every judge sample left a rubric without a "
     "yes/no verdict (skipped it, named an unknown rubric, or answered neither yes nor no); "
     "through 2.13.0 the remaining rubrics are averaged instead",
 )
@@ -172,7 +172,7 @@ def efficiency_table(metrics: list[dict]) -> list[str]:
         "",
         "**Efficiency (informational, lower is better).** Reported by ADK 2.10+ on every "
         "run, per invocation, averaged over the case (`token_usage_v1`: 2.13.0 averages "
-        "over every invocation; main after 2.13.0 leaves no-usage turns out). No "
+        "over every invocation; 2.14.0 leaves no-usage turns out). No "
         "thresholds, no pass or fail: "
         "compare against your own earlier runs (`compare_runs.py`).",
         "",

@@ -33,9 +33,9 @@ def test_parallelism_fixture(run_script, fixtures, script, version, severity):
     assert result.returncode == 0
 
 
-def test_unprobed_sim_validator_warns(run_script, fixtures):
+def test_unprobed_sim_validator_is_the_2_14_target(run_script, fixtures):
     result = run_script(VALIDATE_SIM, fixtures / "eval_configs/parallelism.json", "--json")
-    assert [f["severity"] for f in _by_id(result, "CFG077")] == ["warn"]
+    assert [f["severity"] for f in _by_id(result, "CFG077")] == ["info"]
 
 
 @pytest.mark.parametrize("script", [VALIDATE, VALIDATE_SIM])
@@ -124,14 +124,18 @@ def test_no_other_fixture_trips_env015(run_script, fixtures):
 # -- AGT082 --------------------------------------------------------------------
 
 def test_lint_warns_on_memory_inside_an_agent_tool(run_script, agent_dir):
-    result = run_script(LINT, agent_dir("agent_tool_memory"), "--no-backend", "--json")
+    result = run_script(LINT, agent_dir("agent_tool_memory"), "--no-backend", "--json",
+                        "--adk-version", "2.13.0")
     [finding] = _by_id(result, "AGT082")
     assert finding["severity"] == "warn"
     assert "'policy_lookup'" in finding["message"] and "4e0ac64e3" in finding["message"]
     assert finding["path"].endswith("agent.py")
     assert result.returncode == 0
-    strict = run_script(LINT, agent_dir("agent_tool_memory"), "--no-backend", "--strict")
+    strict = run_script(LINT, agent_dir("agent_tool_memory"), "--no-backend", "--strict",
+                        "--adk-version", "2.13.0")
     assert strict.returncode == 1
+    unprobed = run_script(LINT, agent_dir("agent_tool_memory"), "--no-backend", "--json")
+    assert [f["severity"] for f in _by_id(unprobed, "AGT082")] == ["info"]
 
 
 @pytest.mark.parametrize("version, severity", [("2.9.2", "warn"), ("2.13.0", "warn"),
@@ -144,7 +148,7 @@ def test_lint_agt082_follows_adk_version(run_script, agent_dir, version, severit
 
 def test_discover_reports_agt082(run_script, agent_dir):
     result = run_script(DISCOVER, agent_dir("agent_tool_memory"), "--json", "--no-probe")
-    assert [f["severity"] for f in _by_id(result, "AGT082")] == ["warn"]
+    assert [f["severity"] for f in _by_id(result, "AGT082")] == ["info"]
 
 
 def test_existing_agent_tool_fixture_stays_clean(run_script, agent_dir):
@@ -180,9 +184,10 @@ def test_dry_run_notes_parallelism(run_script, agent_dir):
                         "--dry-run")
     text = " ".join(result.stderr.split())
     assert result.returncode == 0
-    assert ("`adk eval --parallelism N` and a top-level `parallelism` key exist on main after "
-            "2.13.0 (`e9e8f6156`: flag or argument > config key > default 4); through 2.13.0 "
-            "cases run 4 at a time and the key is ignored") in text
+    assert ("`adk eval --parallelism N` (--parallelism N here) and a top-level "
+            "`parallelism` key are read from 2.14.0 (`e9e8f6156`: flag or argument > config "
+            "key > default 4); through 2.13.0 cases run 4 at a time and the key is "
+            "ignored") in text
 
 
 def test_help_texts_carry_the_unreleased_rules(run_script):

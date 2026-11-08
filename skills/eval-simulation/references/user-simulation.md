@@ -120,7 +120,7 @@ nightly tier.
 
 ## Live and voice
 
-A voice agent runs on a Live API model and hears audio, so its suite has to speak. `type: llm_audio` keeps the LLM simulator for deciding *what* the user says and adds a text-to-speech step for *how* it sounds; `live_model_config` sends the run down ADK's live inference path. Both shapes are identical on 2.12.0 and 2.13.0; through 2.13.0 the audio simulator class is marked experimental (main after 2.13.0 graduates it, `1112606c2`).
+A voice agent runs on a Live API model and hears audio, so its suite has to speak. `type: llm_audio` keeps the LLM simulator for deciding *what* the user says and adds a text-to-speech step for *how* it sounds; `live_model_config` sends the run down ADK's live inference path. Both shapes are identical on 2.12.0 and 2.13.0; through 2.13.0 the audio simulator class is marked experimental (2.14.0 graduates it, `1112606c2`).
 
 The same two case kinds apply:
 
@@ -191,15 +191,17 @@ passes the first and fails the second with the expected explanation, so a grader
 that can no longer fail is caught. Take the pattern, not the code: in ADK a spoken
 check is a custom metric (`custom_metrics` with a `code_config`) over the
 invocation text, and the can-fail test is a plain pytest over saved traces.
-**Coming after 2.13.0 (unreleased main, `8cd3b12c8`):** live evals keep Gemini
-Live's standalone usage reports, so `token_usage_v1` under `live_model_config`
-stops reading zero or low; through 2.13.0 do not budget live runs on it.
+**From 2.14.0 (`8cd3b12c8`)** live evals keep Gemini Live's standalone usage
+reports, so `token_usage_v1` under `live_model_config` stops reading zero or low;
+through 2.13.0 do not budget live runs on it.
 
 **Where it runs.** Google's post recommends live evals in CI before release; in this plugin's tiers, nightly or release (every turn spends on TTS, the Live API and the judge). A few fixed conversations can gate a PR when budget allows.
 
 ## When a simulated suite goes red
 
 Check the harness before the agent. `per_turn_user_simulator_quality_v1` scores whether the simulated user behaved as instructed; if it did not, the agent's failure may be a reasonable response to an unreasonable user.
+
+**Versions.** The user-simulation and evaluation classes are stable from 2.14.0 (`1112606c2`; 2.13.0 prints `[EXPERIMENTAL]`). Through 2.14.0 `per_turn_user_simulator_quality_v1` makes one judge call at a time whatever `parallelism_limit` says, and reads an agent's thought parts as part of its reply (`AGT087`); main after 2.14.0 honours the limit (`656696c4d`, default 1 stays serial) and skips thoughts (`dd7161f7a`). For case-level concurrency use the top-level `parallelism` (2.14.0+).
 
 ---
 
@@ -226,4 +228,5 @@ Build a Voice Agent That Never Goes Silent using ADK", Google Developers Blog,
 https://developers.googleblog.com/step-by-step-guide-build-a-voice-agent-that-never-goes-silent-using-adk/.
 Deterministic spoken checks: `adk-recipes: core/python/adk-voice-agent/{docs/evals.md,AGENTS.md,tests/eval/,tests/unit/}`
 at `584a7e634` (Apache-2.0; layout described, graders not copied); live usage:
-`evaluation/evaluation_generator.py` on main `ee8720162` (`8cd3b12c8`, post-tag).
+`evaluation/evaluation_generator.py` (`8cd3b12c8`, in 2.14.0); `656696c4d`, `dd7161f7a`
+read on main `efc7717bf`.

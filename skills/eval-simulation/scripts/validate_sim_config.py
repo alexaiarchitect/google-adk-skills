@@ -18,8 +18,8 @@ Live and voice runs add three more, all accepted by ADK without a word:
 and an unknown key inside `user_simulator_config` (SIM034: the `llm_backed` and
 `llm_audio` configs use `extra=allow`, so `audio_modle` is kept and never read).
 The shared config checks run too, among them CFG077: a top-level `parallelism`
-key is read only by ADK main after 2.13.0 (`--adk-version` newer than 2.13.0
-turns the warning into an info).
+key is read from ADK 2.14.0 (a warning with `--adk-version` 2.13.0 or earlier,
+an info from 2.14.0 or unprobed), and CFG078 for pass-k cross-run criteria.
 
     validate_sim_config.py <agent-dir | config.json> [--agent-dir D] [--adk-version V] [--json]
 
@@ -52,7 +52,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--config", help="the eval config to check")
     parser.add_argument("--adk-version",
                         help="the ADK version these evals will run on; without it the "
-                             "version-specific checks assume the 2.13 target")
+                             "version-specific checks assume the 2.14 target")
     parser.add_argument("--format", choices=("json", "md"), default="md")
     parser.add_argument("--json", action="store_const", const="json", dest="format")
     args = parser.parse_args(argv)

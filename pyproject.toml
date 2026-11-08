@@ -12,3 +12,5 @@ test = ["pytest>=8"]
 testpaths = ["tests"]
 addopts = "-q"
 filterwarnings = ["error::DeprecationWarning"]
+# pytest-asyncio (present in the 2.14 verification venv) warns at load without this.
+asyncio_default_fixture_loop_scope = "function"

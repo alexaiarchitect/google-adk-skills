@@ -68,7 +68,7 @@ A judge decides whether the response means the same as the reference. Use it ins
 
 ### The three rubric metrics
 
-Each takes a list of yes/no rubrics, scores each one per invocation with a majority vote over `num_samples`, and averages. `num_samples` doubles as a stability probe: when raising it changes a verdict, the samples disagreed and the rubric is ambiguous (`/adk:eval-analyze` `calibration.md`, "Audit the judge"). Through 2.13.0 the verdict is read by substring: a verdict containing "yes" is 1, else one containing "no" is 0 (so "unknown" and "not sure" count as no), else the rubric gets no score and is **left out of the average**, as is a rubric the judge skipped or answered under an unknown id; two yeses and one missing rubric pass a 0.7 threshold. Result files keep only the voted rubric scores, never the samples.
+Each takes a list of yes/no rubrics, scores each one per invocation with a majority vote over `num_samples`, and averages. `num_samples` doubles as a stability probe: when raising it changes a verdict, the samples disagreed and the rubric is ambiguous (`/adk:eval-analyze` `calibration.md`, "Audit the judge"). The verdict is read by substring on every release through 2.14.0: a verdict containing "yes" is 1, else one containing "no" is 0 (so "unknown" and "not sure" count as no), else the rubric gets no score. Through 2.13.0 such a rubric is **left out of the average**, as is one the judge skipped or answered under an unknown id, so two yeses and one missing rubric pass a 0.7 threshold; from 2.14.0 the whole sample is unscored instead (below). Result files keep only the voted rubric scores, never the samples.
 
 | Metric | Judges | Per-case rubric `type` |
 |---|---|---|
@@ -123,7 +123,7 @@ below 1 can never fail.
 
 A judge metric costs one model call per invocation per sample. A suite of 20
 cases with 2 invocations each, two rubric metrics, `num_samples: 3`, is 240 judge
-calls per run — before pass@k multiplies it. That is the whole argument for the
+calls per run — before `num_runs` or pass@k multiplies it. That is the whole argument for the
 tiering: deterministic metrics on every change, judge metrics nightly.
 
 ## Efficiency (informational, 2.10+)
@@ -141,8 +141,8 @@ there is no way to ask for them.
 
 Each is computed per invocation and **averaged** over the eval case. Through
 2.13.0 `token_usage_v1` averages each count over **every** invocation, so a turn
-that reported no usage drags the mean down; only main after 2.13.0 leaves
-no-usage turns out (`5e52b21a8`). All four write
+that reported no usage drags the mean down; 2.14.0 leaves no-usage turns out
+(`5e52b21a8`). All four write
 `eval_status: 4` (`INFORMATIONAL`), overall and per invocation, so they never
 land in a pass or fail column — `/adk:eval-analyze` shows them in their own
 table.
@@ -199,24 +199,23 @@ ADK's own wording, verbatim from `MetricInfo.description`:
 
 Read them as a trend across runs, not as a gate: a duration that doubles is a question, not a failure, and the two call counts tell you whether a turn got expensive through more attempts or a bigger context.
 
-## Coming after 2.13.0 (unreleased main)
+## New in 2.14.0
 
-Not released (post-tag at `adk-python` `dfd534a88`; `token_usage_v1` is above); validators keep 2.13.0 behaviour:
+- **Judge and rubric metrics are stable** (`1112606c2`): `final_response_match_v2`, the rubric metrics, `hallucinations_v1`, the registry and `LocalEvalService` no longer print `[EXPERIMENTAL]` (2.13.0 does).
+- **`response_match_score` skips thought parts** (`571670d9f`); through 2.13.0 thoughts are scored as response text. The judge metrics still read them through 2.14.0 (below; `AGT087`).
+- **`final_response_match_v2` labels** (`4c66a0091`): `almost`/`partially…` → INVALID, unknown → NOT_FOUND; 2.13.0 counts both as VALID.
+- **Built-in tools and the multi-turn trajectory judge** (`047815043`): through 2.13.0 `rubric_based_multi_turn_trajectory_quality_v1` crashes with `TypeError: 'NoneType' object is not iterable` when the agent has a built-in tool such as `google_search` (no function declarations); 2.14.0 lists it as `- google_search (built-in)`. `validate_config.py --agent-dir` warns through 2.13.0 (`CFG076`; info from 2.14.0).
+- **An unanswered rubric no longer passes silently** (`d1f2add4f`): when the judge leaves any criterion rubric without a yes/no verdict (skipped, unknown id, a verdict such as "almost"), that sample is **unscored** instead of averaged over the rest; with `num_samples > 1` the other samples still vote, and if every sample is unscored the metric is `NOT_EVALUATED`. In 2.14.0 the check covers criterion rubrics; case- and invocation-level ones join it on main (`e4f6c3a9c`, below).
+- **Live usage is counted** (`8cd3b12c8`): under `live_model_config`, Gemini Live's standalone usage reports are merged into the model events, so `token_usage_v1` and `inference_call_count_v1` stop under-counting.
+- **Repeated runs and case parallelism** (`7f3517e43`, `e9e8f6156`): top-level `multi_run_config` and `parallelism` keys and `adk eval --num_runs`/`--parallelism`, not metric options. Each metric is scored per run and combined by `cross_run_scoring` (default `mean_over_invocations`); `criterion-schemas.md`.
 
-- **Judge and rubric metrics stop warning** (`1112606c2`): through 2.13.0 `final_response_match_v2`, the rubric metrics, `hallucinations_v1`, the registry and `LocalEvalService` print `[EXPERIMENTAL]`; main graduates them.
-- **`response_match_score` skips thought parts** (`571670d9f`); 2.13.0 scores thoughts as response text.
-- **`final_response_match_v2` labels** (`4c66a0091`): `almost`/`partially…` → INVALID and unknown → NOT_FOUND on main; 2.13.0 counts both as VALID.
-- **Built-in tools and the multi-turn trajectory judge** (`047815043`): on 2.13.0 `rubric_based_multi_turn_trajectory_quality_v1` crashes with `TypeError: 'NoneType' object is not iterable` when the agent has a built-in tool such as `google_search` (no function declarations; same code on 2.9.2); main lists it as `- google_search (built-in)`. `validate_config.py --agent-dir` warns (`CFG076`; info on a runner newer than 2.13.0).
+## Coming after 2.14.0 (unreleased main, checked at `efc7717bf`)
 
-Checked again at `ee8720162` (2026-11-02):
-
-- **An unanswered rubric no longer passes silently** (`d1f2add4f`): when the judge's response leaves any criterion rubric without a yes/no verdict (skipped, unknown id, a verdict such as "almost"), that sample is **unscored** (score None) instead of averaged over the rest. With `num_samples > 1` the other samples still vote; if every sample is unscored the metric is `NOT_EVALUATED`. At `ee8720162` that check covered criterion rubrics only; after `e4f6c3a9c` it walks each invocation's effective list, so case- and invocation-level rubrics without a verdict make the sample unscored too. The substring reading of verdicts is unchanged.
-- **Live usage is counted** (`8cd3b12c8`): under `live_model_config`, Gemini Live's standalone usage reports are merged into the model events, so `token_usage_v1` (and `inference_call_count_v1`) stop under-counting; through 2.13.0 those reports were dropped.
-- **Case parallelism** (`e9e8f6156`): a top-level `parallelism` key, not a metric option; `criterion-schemas.md`.
-
-Checked again at `175682204` (2026-11-05):
-
-- **Each invocation is scored against its own rubrics** (`e4f6c3a9c`). Through 2.13.0 the rubric judges build every invocation's prompt correctly but parse every reply against the *last* invocation's rubric list, so a verdict on a rubric only an earlier turn carries is dropped (`WARNING ... Rubric <text> not found in the rubrics provided to the metric.`), that turn is scored on what is left, and the case can pass with a failing rubric (measured: 1.0 PASSED on 2.13.0, 0.75 FAILED on main). Until a release carries the fix, keep the rubric list identical on every turn or put the rubrics at case level; `validate_evalset.py` flags differing lists (`EVS121`: warn through 2.13.0, info on a newer runner). Invocation rubrics without a `type` are ignored on every version.
+- **Each invocation is scored against its own rubrics** (`e4f6c3a9c`). Through 2.14.0 the rubric judges build every invocation's prompt correctly but parse every reply against the *last* invocation's rubric list, so a verdict on a rubric only an earlier turn carries is dropped (`WARNING ... Rubric <text> not found in the rubrics provided to the metric.`) and the case can pass with a failing rubric (measured with a stub judge: 1.0 PASSED on 2.13.0 and 2.14.0, 0.5 FAILED on main). Keep the rubric list identical on every turn or put the rubrics at case level; `EVS121` warns through 2.14.0 (info on a newer runner). Invocation rubrics without a `type` are ignored on every version.
+- **Judges stop scoring thoughts** (`dd7161f7a`). Through 2.14.0 `final_response_match_v2`, the three rubric metrics, `hallucinations_v1` (intermediate responses and context too), `per_turn_user_simulator_quality_v1`, `response_evaluation_score`, `safety_v1` and custom metrics that call `get_text_from_content` read `thought=True` parts as part of the answer — with `include_thoughts=True`, a `PlanReActPlanner` or a `RemoteA2aAgent` (its in-progress messages are thoughts) the reasoning is graded. The three Vertex `multi_turn_*` metrics are unaffected. After the fix a thought-only reply scores as empty. `lint_agent.py` warns through 2.14.0 (`AGT087`; `/adk:agent-review` `model-policy.md`).
+- **`parallelism_limit` honoured** by `per_turn_user_simulator_quality_v1` and `hallucinations_v1` (`656696c4d`); through 2.14.0 they make one judge call at a time whatever it says (default 1 stays serial).
+- **pass@k and pass^k as cross-run criteria** (`5c7a8297e`); `criterion-schemas.md`, `CFG078`.
+- **`tool_parameter_match`: partial credit for arguments** (`04ba41209`; `ToolParameterMatchCriterion`, free, trajectory reference). `threshold` is required (without it the config fails to load); `args_matcher` takes a `ToolArgsMatcher` (`default_matcher` and `per_arg_matchers`, each matcher an object with a `type`: `exact`, `casefold`, `numeric` with `tolerance` ≥ 0 (an absolute difference), `contains`, `ignore`, `semantic` or a `register_arg_matcher` name; without it arguments must be equal); `match_type` is `EXACT`, `IN_ORDER` (default) or `ANY_ORDER`; camelCase or snake_case keys. Expected calls are paired with actual calls by name; each pair scores the mean of its expected arguments' scores, an unpaired expected call scores 0.0, extra actual calls cost nothing, and an invocation with no expected calls is NOT_EVALUATED. `IN_ORDER` pairs by name alone, so a retried call is scored on its first attempt (stricter than on `tool_trajectory_avg_score`); use `ANY_ORDER` for retries. "`allowExtraArgs` does not affect this metric." It needs the `TOOL_ARGS_MATCHER` feature (on by default; logs `[EXPERIMENTAL] feature TOOL_ARGS_MATCHER is enabled.`). **On 2.14.0** the config loads but `adk eval` logs ``Metric evaluation failed for metric `tool_parameter_match` ... `tool_parameter_match not found in registry.` `` and the metric reads NOT_EVALUATED while the case is decided by its other metrics. **On main** a bad `match_type`, an unknown matcher `type` or a negative `tolerance` (or an unknown key in `args_matcher` or a matcher) raises ``ValueError: `tool_parameter_match` metric expects a criterion of type `ToolParameterMatchCriterion`.`` inside the per-metric handler, so it also reads NOT_EVALUATED silently. `validate_config.py` reports both as `CFG079`.
 
 ---
 
@@ -233,7 +232,9 @@ descriptions quoted above, and `requires_threshold`),
 measured on installed wheels 2.9.2 and 2.10.0; the 17-metric registry and
 `_reject_threshold` re-read on 2.11.0 and 2.12.0. The 2.13.0 `token_usage_v1`
 docstring ("every invocation") and the trajectory-judge `TypeError` were
-measured on the 2.13.0 wheel; the main-only changes were read at `dfd534a88`,
-the unscored sample and live usage at `ee8720162`, per-invocation rubric parsing at `175682204` (`e4f6c3a9c`, measured with a stub judge on 2.9.2, 2.13.0 and main); the substring verdict rule and
+measured on the 2.13.0 wheel; the 2.14.0 changes were read at `dfd534a88` and
+`ee8720162` and confirmed in the `v2.14.0` tag (`93814c347`); per-invocation rubric parsing (`e4f6c3a9c`) and thought parts in
+`get_text_from_content` (`dd7161f7a`) measured with stubs on 2.9.2, 2.13.0, 2.14.0 and
+main `efc7717bf`; `656696c4d` and `tool_parameter_match` (`evaluation/_tool_parameter_match_evaluator.py`, `04ba41209`) read there; the substring verdict rule and
 the dropped rubric were measured on 2.13.0 (`DefaultAutoRaterResponseParser`,
 `llm_as_judge_utils.get_average_rubric_score`).

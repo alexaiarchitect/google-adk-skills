@@ -28,7 +28,7 @@ stands.
 Each side is a result file, or a directory (an `eval_history`, an agent dir or a
 project) from which `--latest` takes the newest run of each eval set; `--evalset`
 keeps one eval set. Cases are matched by `eval_id`. A file that holds several
-runs of one case (ADK main after 2.13.0, `multi_run_config`, unreleased) counts
+runs of one case (ADK 2.14.0 and later, `multi_run_config` / `--num_runs`) counts
 that case once, with the per-case mean: its share of the pass rate is the
 fraction of its runs that passed, its efficiency figures are the means over its
 runs, and it counts as passed for the flip comparison only when every run

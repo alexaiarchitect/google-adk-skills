@@ -85,10 +85,10 @@ trajectory-aware metric is in the config.
 `rubric_based_multi_turn_trajectory_quality_v1` crashes with `TypeError:
 'NoneType' object is not iterable` when the agent carries a built-in tool
 (`google_search`, code execution), because the judge prompt iterates function
-declarations those tools do not have; main after 2.13.0 lists them as built-in.
-`validate_config.py --agent-dir` warns (`CFG076`; info on a runner newer than
-2.13.0) when the metric is configured and the agent binds a built-in tool; use `rubric_based_tool_use_quality_v1` there until a
-release carries the fix.
+declarations those tools do not have; 2.14.0 lists them as built-in (`047815043`).
+`validate_config.py --agent-dir` warns (`CFG076`; info from 2.14.0) when the metric
+is configured and the agent binds a built-in tool; on 2.13.0 or earlier use
+`rubric_based_tool_use_quality_v1` there, or upgrade.
 
 ## About the transcript, never the agent's mind
 
@@ -158,13 +158,14 @@ and needs rewriting (`/adk:eval-analyze` `calibration.md`, stability).
 The effective list must be non-empty or evaluation raises, so a criterion with no
 rubrics is only valid when every case supplies its own.
 
-**Per-turn rubrics through 2.13.0.** The judge prompt for each turn lists that
+**Per-turn rubrics through 2.14.0.** The judge prompt for each turn lists that
 turn's rubrics, but every reply is parsed against the last turn's list, so an
 earlier turn's verdicts on rubrics the last turn lacks are dropped with a "not
 found" warning and the case can pass with a failing rubric (adk-recipes'
 `long-horizon-harness` `daily_news_bot_journey` evalset is one). Give every turn the
 same list or move the rubrics to the case; `validate_evalset.py` warns
-(`EVS121`). **Coming after 2.13.0 (unreleased main, `e4f6c3a9c`):** each turn is
+(`EVS121`, still a warning on 2.14.0: measured, the case passes at 1.0). **Coming
+after 2.14.0 (unreleased main, checked at `efc7717bf`; `e4f6c3a9c`):** each turn is
 scored against its own list, and `EVS121` drops to info on a newer runner.
 
 ## `text_property`: required before 2.12, optional from 2.12
@@ -195,9 +196,9 @@ about the agent's mind, and tool names the agent does not have.
 Sources: `adk-docs: docs/evaluate/criteria.md`;
 `adk-python: evaluation/rubric_based_evaluator.py`, `evaluation/eval_rubrics.py`
 (`RubricContent`, validated on installed 2.9.2, 2.11.0 and 2.12.0; the `None`
-default is commit `7d8c950`, in `v2.12.0`), `evaluation/llm_as_judge.py` (per-turn rubric parsing measured on 2.9.2, 2.13.0 and main `175682204`; fix `e4f6c3a9c`; the recipe case is `adk-recipes: core/python/long-horizon-harness/tests/eval/evalsets/` at `5eee5c911`),
+default is commit `7d8c950`, in `v2.12.0`), `evaluation/llm_as_judge.py` (per-turn rubric parsing measured on 2.9.2, 2.13.0, 2.14.0 and main `175682204`; fix `e4f6c3a9c`, main-only at `efc7717bf`; the recipe case is `adk-recipes: core/python/long-horizon-harness/tests/eval/evalsets/` at `5eee5c911`),
 `evaluation/rubric_based_multi_turn_trajectory_evaluator.py` (the `TypeError`
-measured on 2.13.0; fix `047815043` on main `dfd534a88`). Atomic expectations:
+measured on 2.13.0; fix `047815043`, in 2.14.0). Atomic expectations:
 Samborski, "Behind the scenes, two months later: How we ship Google Agent Skills
 like products", Google Cloud Blog, 2026-10-29,
 https://cloud.google.com/blog/topics/developers-practitioners/behind-the-scenes-two-months-later-how-we-ship-google-agent-skills-like-products.

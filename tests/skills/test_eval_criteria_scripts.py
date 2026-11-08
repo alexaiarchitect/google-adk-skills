@@ -6,7 +6,8 @@ import json
 def test_metric_info_lists_the_whole_catalog(run_script):
     result = run_script("skills/eval-criteria/scripts/metric_info.py", "--json")
     payload = json.loads(result.stdout)
-    assert len(payload["metrics"]) == 17, "13 from 2.9 plus the four 2.10 efficiency metrics"
+    assert len(payload["metrics"]) == 18, ("13 from 2.9, the four 2.10 efficiency metrics "
+                                           "and main's tool_parameter_match")
     assert payload["defaults_when_no_config"]["response_match_score"] == 0.8
 
 
@@ -149,8 +150,8 @@ def test_the_efficiency_note_follows_the_runner_the_config_will_use(run_script, 
         else:
             os.environ["ADK_PYTHON"] = previous
 
-    assert "CFG071" in on_target.stdout, "the probed 2.13 runner reports them"
-    assert "2.13.0" in on_target.stdout
+    assert "CFG071" in on_target.stdout, "the probed 2.14 runner reports them"
+    assert "2.14.0" in on_target.stdout
     assert "CFG071" not in older.stdout, "a 2.9 runner reports nothing extra"
     assert "2.9.2" in older.stdout
 

@@ -55,11 +55,11 @@ APP_NAME_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_-]*$")
 
 #: What `AgentLoader` accepts as the name of the directory or module it loads
 #: (`cli/utils/agent_loader.py` `_VALID_AGENT_NAME_RE`, the same on 2.9.2,
-#: 2.13.0 and main). Hyphens, dots, spaces and non-ASCII letters fail it;
+#: 2.13.0, 2.14.0 and main). Hyphens, dots, spaces and non-ASCII letters fail it;
 #: keywords and names starting with a digit pass.
 LOADER_NAME_RE = re.compile(r"^[a-zA-Z0-9_]+$")
-_SRC_LOADER_NAME = ("adk-python v2.13.0: cli/utils/agent_loader.py (_validate_agent_name); "
-                    "main 3655990f6: cli/cli_create.py")
+_SRC_LOADER_NAME = ("adk-python v2.14.0: cli/utils/agent_loader.py (_validate_agent_name); "
+                    "v2.14.0 3655990f6: cli/cli_create.py")
 
 
 @dataclass
@@ -176,9 +176,10 @@ class LayoutInfo:
                     f"`adk` cannot load the app {kind} {name!r}: AgentLoader accepts only "
                     f"letters, digits and underscores and stops with \"ValueError: Invalid "
                     f"agent name: {name!r}. Agent names must be valid Python identifiers "
-                    f"(letters, digits, and underscores only).\" on 2.9.2 through 2.13.0 "
-                    f"(`adk create` on 2.13.0 still writes such a directory; main after "
-                    f"2.13.0 refuses the name)"),
+                    f"(letters, digits, and underscores only).\" on 2.9.2 through 2.14.0 "
+                    f"(`adk create` on 2.13.0 still writes such a directory; 2.14.0 refuses "
+                    f"the name: \"Invalid agent name {name!r}: must be a valid Python "
+                    f"identifier\")"),
                 "path": self.agent_dir or self.agent_module_file,
                 "fix": (f"rename the {kind} to a Python identifier such as {suggestion!r} "
                         "and every reference to the old name: `session_input.app_name` in "
@@ -196,8 +197,9 @@ class LayoutInfo:
             "id": "ENV015", "severity": "info", "area": "layout",
             "message": (
                 f"app {kind} {name!r} is {why}: it loads today (AgentLoader checks only "
-                "letters, digits and underscores), but `adk create` on main after 2.13.0 "
-                "(`3655990f6`) refuses such a name, and `adk create` on 2.13.0 checks nothing, "
+                "letters, digits and underscores), but `adk create` from 2.14.0 "
+                "(`3655990f6`) refuses such a name (\"must be a valid Python identifier ... "
+                "and cannot be a Python keyword\"), and `adk create` on 2.13.0 checks nothing, "
                 "which is how directories `adk run` cannot load get written"),
             "path": self.agent_dir or self.agent_module_file,
             "fix": (f"rename the {kind} to a plain identifier (for example {name + '_agent'!r}) "

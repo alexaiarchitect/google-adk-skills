@@ -10,12 +10,25 @@ Fourteen dimensions:
 1. loader and naming — will ADK find and accept this agent
 2. model policy — deprecated ids, preview ids, hardcoded ids; a
    `generate_content_config` `max_output_tokens` under 1,024 on a thinking model
-   (Gemini 2.5+, 3.x, the `-latest` aliases) that does not turn thinking off (AGT084)
+   (Gemini 2.5+, 3.x, the `-latest` aliases) that does not turn thinking off (AGT084);
+   thoughts in the response (`include_thoughts=True`, a `PlanReActPlanner`, a
+   `RemoteA2aAgent`) while an eval config grades it with an LLM judge
+   (`final_response_match_v2`, `rubric_based_*`, `hallucinations_v1`,
+   `per_turn_user_simulator_quality_v1`, `response_evaluation_score`,
+   `safety_v1`) (AGT087: warn through 2.14.0 or unprobed, where the judge reads
+   the thoughts as part of the answer; info with a newer `--adk-version`, and
+   info when the project has no eval config yet)
 3. agent configuration — the kwargs that raise at construction, including
-   `max_parallel_workers=` on an LlmAgent/Agent (AGT085: error through 2.13.0 or
+   `max_parallel_workers=` on an LlmAgent/Agent (AGT085: error through 2.14.0 or
    unprobed, where the field does not exist; with an `--adk-version` newer than
-   2.13.0, an error only for a value below 1 or a missing `parallel_worker=True`)
-4. tool contracts — docstrings, type hints, return shapes, raising versus returning
+   2.14.0 or `main`, an error only for a value below 1 or a missing
+   `parallel_worker=True`)
+4. tool contracts — docstrings, type hints, return shapes, raising versus
+   returning; an Enum-annotated parameter used as a string (AGT086: compared
+   with a string literal, looked up in a string-keyed dict, matched against
+   string cases, `json.dumps`-ed or given a str method on a plain `Enum`: error
+   from 2.14.0 or unprobed, where the tool receives the member; info on 2.13.0
+   and earlier; `str()` / an f-string of any non-StrEnum member: info)
 5. state — writes that never persist
 6. App wiring — plugins, caching, resumability reach a run through an App;
    a cached prefix that changes per request (AGT060), a large uncached
@@ -38,7 +51,11 @@ Fourteen dimensions:
     whole history (AGT078), a tool returning a large inline blob (AGT079),
     memory tools (`load_memory`, `preload_memory`) in an agent wrapped as an
     `AgentTool` (AGT082: through 2.13.0 the AgentTool gets a fresh, empty memory
-    service; warn, info with an `--adk-version` newer than 2.13.0)
+    service; warn with `--adk-version` 2.13.0 or earlier, info from 2.14.0 or
+    unprobed), stale task markers in text the agent reads (AGT088 info: a
+    `TODO(` / `FIXME(` / `XXX(` with a bug reference or a bare `TODO:` /
+    `FIXME:` line in an instruction, a bug-referencing marker in a loaded
+    skill's SKILL.md or references)
 13. state keys — an instruction placeholder `{key}` that no tool, callback,
     `output_key`, evalset `session_input.state` or `initial_state.json` ever
     writes (AGT080: ADK raises KeyError when it builds the instruction); agent
@@ -51,7 +68,10 @@ Fourteen dimensions:
 
 Report only. It never edits.
 
-    lint_agent.py <agent-dir> [--format json|md] [--strict]
+    lint_agent.py <agent-dir> [--format json|md] [--strict] [--adk-version V]
+
+Version-aware ids: AGT074, AGT082, AGT085, AGT086, AGT087. Without
+`--adk-version` the review is written for the 2.14 target.
 
 Exit codes: 0 clean, 1 findings, 2 no agent found.
 """
@@ -72,8 +92,9 @@ from adk_skills.layout import detect_layout  # noqa: E402
 from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport  # noqa: E402
 from adk_skills.tools_ast import (  # noqa: E402
     LLM_AGENT_CALLS, agent_tool_memory_findings, parallel_worker_findings, cache_suite_findings,
-    compaction_suite_findings, extract_module,
-    skill_lifecycle_findings, state_placeholder_findings, streaming_tool_findings,
+    compaction_suite_findings, enum_tool_arg_findings, extract_module,
+    skill_lifecycle_findings, stale_marker_findings, state_placeholder_findings,
+    streaming_tool_findings, thought_grading_findings,
 )
 
 
@@ -101,9 +122,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--strict", action="store_true", help="treat warnings as failures")
     parser.add_argument("--no-backend", action="store_true", help="skip the .env checks")
     parser.add_argument("--adk-version",
-                        help="the ADK release the agent runs on, when known (e.g. 2.9.2); "
-                             "AGT074 then says when SkillLifecycleConfig does not exist yet, "
-                             "and a version newer than 2.13.0 turns AGT082 into an info")
+                        help="the ADK release the agent runs on, when known (e.g. 2.9.2, "
+                             "2.13.0, 2.14.0, main); AGT074 then says when SkillLifecycleConfig "
+                             "does not exist yet, 2.13.0 or earlier turns AGT082 into a warning "
+                             "and AGT086 into an info, and a version newer than 2.14.0 (or "
+                             "main) relaxes AGT085 and turns AGT087 into an info")
     args = parser.parse_args(argv)
 
     target = Path(args.path)
@@ -126,13 +149,14 @@ def main(argv: list[str] | None = None) -> int:
     if layout.style == "yaml":
         report.add("AGT050", "warn", "agent",
                    "this is a YAML config agent: the feature flag is stable from 2.13; the "
-                   "YAML loader still prints an [EXPERIMENTAL] warning through 2.13.0 (main "
-                   "after 2.13.0 drops it) and the config classes are deprecated",
+                   "YAML loader prints an [EXPERIMENTAL] warning through 2.13.0 (2.14.0 drops "
+                   "it) and the config classes are deprecated (`LlmAgentConfig is deprecated` "
+                   "is a DeprecationWarning on 2.14.0 too)",
                    path=layout.agent_module_file,
                    fix="migrate to a Python agent; `adk create` still offers YAML, but the "
                        "config classes behind it are deprecated (AgentConfig, LlmAgentConfig). "
                        "ADK_SUPPRESS_EXPERIMENTAL_FEATURE_WARNINGS=1 silences the loader "
-                       "warning on releases that print it",
+                       "warning through 2.13.0; nothing silences the DeprecationWarning",
                    source="adk-python: agents/config_agent_utils.py")
         report.discovered = {"layout": layout.style, "agent_dir": layout.agent_dir}
         print(report.render(args.format))
@@ -188,8 +212,12 @@ def main(argv: list[str] | None = None) -> int:
                    path=agent.file,
                    fix="if the agent should ever refuse, say so in the instruction")
 
-    # 3. agent configuration: max_parallel_workers is not an LlmAgent field through 2.13.0
+    # 3. agent configuration: max_parallel_workers is not an LlmAgent field through 2.14.0
     report.extend(parallel_worker_findings(facts, adk_version=args.adk_version))
+    # 4. tool contracts: Enum-annotated parameters arrive as members from 2.14.0
+    report.extend(enum_tool_arg_findings(
+        facts, adk_version=args.adk_version,
+        arg_validation=dotenv_flag(layout.agent_dir, "ADK_ENABLE_FUNCTION_TOOL_ARG_VALIDATION")))
     # 6. caching against the suite: a cache only shows up from turn two
     docs = [load_evalset(path).doc for path in layout.evalsets]
     report.extend(cache_suite_findings(facts, docs))
@@ -197,6 +225,8 @@ def main(argv: list[str] | None = None) -> int:
     report.extend(compaction_suite_findings(facts, docs))
     # 12. context: memory tools inside an AgentTool search an empty store through 2.13.0
     report.extend(agent_tool_memory_findings(facts, adk_version=args.adk_version))
+    # 12. context: stale task markers in instructions and loaded skills
+    report.extend(stale_marker_findings(facts))
     # 13. state keys: a required placeholder nothing writes raises KeyError
     report.extend(state_placeholder_findings(facts, docs, layout.agent_dir))
     # 11. skills: lifecycle modes lean on an experimental flag for unload_skill
@@ -205,9 +235,13 @@ def main(argv: list[str] | None = None) -> int:
         adk_version=args.adk_version))
 
     # 14. streaming tools: an async generator streams only under run_live
-    configs = [load_config(path).doc for path in layout.configs]
+    loaded_configs = [load_config(path) for path in layout.configs]
+    configs = [loaded.doc for loaded in loaded_configs]
     report.extend(streaming_tool_findings(
         facts, configs, env_model=dotenv_value(layout.agent_dir, "MODEL_NAME")))
+    # 2. model policy: thoughts in the response, graded by an LLM judge through 2.14.0
+    report.extend(thought_grading_findings(facts, loaded_configs,
+                                           adk_version=args.adk_version))
 
     if not layout.evalsets:
         report.add_gap("GAP-EVALSET", "No evalset",

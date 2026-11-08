@@ -31,6 +31,10 @@ validator exists to catch:
   them on both 2.9 and 2.10 - a threshold coerces silently - and the run then
   raises when the evaluator is looked up. They are reported automatically on
   every 2.10 run, so there is nothing to configure.
+* ``tool_parameter_match`` is registered only by main after 2.14.0
+  (``04ba41209``). A release accepts the config and the metric then reads
+  NOT_EVALUATED, and on main a criterion ``ToolParameterMatchCriterion``
+  rejects is caught per metric, so it reads NOT_EVALUATED too (CFG079).
 """
 
 from __future__ import annotations
@@ -42,7 +46,10 @@ from pathlib import Path
 from typing import Any
 
 from . import DEPRECATED_MODELS
-from .env import BackendInfo, classify_model_id, is_live_model_id, version_at_least
+from .env import (
+    BackendInfo, classify_model_id, is_live_model_id, runner_at_least, version_at_least,
+    version_is_parsable,
+)
 from .evalset import key_style, normalize_keys
 from .metrics import (
     INFORMATIONAL_METRICS,
@@ -59,27 +66,69 @@ from .report import GapReport
 
 CONFIG_KEYS = frozenset({"criteria", "custom_metrics", "user_simulator_config", "live_model_config"})
 
-#: Read only by ADK main after 2.13.0 (7f3517e43, unreleased). `EvalConfig` on
-#: 2.9.2, 2.12.0 and 2.13.0 sets no `extra`, so the key is dropped silently.
+#: Read by `adk eval` from ADK 2.14.0 (7f3517e43). `EvalConfig` on 2.9.2, 2.12.0
+#: and 2.13.0 sets no `extra`, so the key is dropped silently there, whatever it
+#: holds; `AgentEvaluator` and `adk web` ignore it on 2.14.0 too.
 MULTI_RUN_KEY = "multi_run_config"
 MULTI_RUN_FIELDS = frozenset({"num_runs", "max_crashed_runs", "cross_run_scoring",
                               "cross_run_scoring_by_metric", "cross_run_criteria",
                               "custom_methods"})
-#: Built-in cross-run methods (`_multi_run_aggregation_methods.py` on main):
+#: Built-in cross-run methods (`_multi_run_aggregation_methods.py`, 2.14.0):
 #: True combines scores (a plain name, judged against the metric's threshold),
 #: False counts passing runs (an object with a threshold of its own).
 MULTI_RUN_METHODS = {"mean_over_invocations": True, "mean_of_runs": True,
                      "min_over_runs": True, "pass_rate": False}
-_SRC_MULTI_RUN = "adk-python main after 2.13.0: evaluation/eval_config.py (MultiRunConfig)"
+_SRC_MULTI_RUN = "adk-python v2.14.0: evaluation/eval_config.py (MultiRunConfig)"
+#: `cross_run_criteria` methods that only main after 2.14.0 knows
+#: (`PassKMultiRunCriterion`, 5c7a8297e + c44adfd68): `k` (>= 1) required,
+#: `threshold` optional (without it the value is only reported).
+PASS_K_METHODS = ("pass_at_k", "pass_hat_k")
+PASS_K_COMMIT = "5c7a8297e"
+#: The first version this plugin takes to have pass-k criteria. Main's
+#: `version.py` also reads 2.14.0, so a git-main runner reports 2.14.0 and is
+#: treated as the release (conservative).
+PASS_K_SINCE = "2.14.1"
+_SRC_PASS_K = ("adk-python v2.14.0: evaluation/eval_config.py (MultiRunCriterion, "
+               "extra=\"forbid\", threshold required); main 5c7a8297e, c44adfd68: "
+               "PassKMultiRunCriterion")
 
-#: Read only by ADK main after 2.13.0 (e9e8f6156, unreleased): caps how many
-#: eval cases `LocalEvalService` runs at once. `adk eval --parallelism N` or
-#: `AgentEvaluator.evaluate(parallelism=N)` beats the key, the key beats the
-#: service default of 4. Released `EvalConfig` (2.9.2, 2.13.0) drops it silently.
+#: A metric only main after 2.14.0 registers (04ba41209): argument-level partial
+#: credit for expected tool calls. Every release through 2.14.0 accepts the
+#: config and then logs `tool_parameter_match not found in registry.`, so the
+#: metric reads NOT_EVALUATED. Main's `version.py` also reads 2.14.0, so a
+#: git-main runner is treated as the release (conservative), as for pass-k.
+TOOL_PARAMETER_MATCH = "tool_parameter_match"
+TOOL_PARAMETER_MATCH_COMMIT = "04ba41209"
+TOOL_PARAMETER_MATCH_SINCE = "2.14.1"
+#: The matchers ADK ships (`_RESERVED_ARG_MATCHER_TYPES`) and the fields each
+#: takes. Matchers and `ToolArgsMatcher` set `extra="forbid"`.
+ARG_MATCHER_FIELDS: dict[str, frozenset[str]] = {
+    "exact": frozenset({"type"}),
+    "casefold": frozenset({"type"}),
+    "numeric": frozenset({"type", "tolerance"}),
+    "contains": frozenset({"type"}),
+    "ignore": frozenset({"type"}),
+    "semantic": frozenset({"type", "model", "criteria", "generate_content_config",
+                           "timeout_seconds"}),
+}
+ARGS_MATCHER_KEYS = frozenset({"default_matcher", "per_arg_matchers", "allow_extra_args"})
+_SRC_TOOL_PARAMETER_MATCH = (
+    "adk-python main efc7717bf (2026-11-10), 04ba41209: evaluation/eval_metrics.py "
+    "(ToolParameterMatchCriterion), evaluation/_tool_parameter_match_evaluator.py "
+    "(_get_criterion), tools/tool_args_matcher/_tool_args_matcher.py (ToolArgsMatcher)")
+_SRC_TOOL_PARAMETER_MATCH_RELEASE = (
+    "adk-python v2.14.0: evaluation/metric_evaluator_registry.py (NotFoundError "
+    "\"not found in registry.\"), evaluation/local_eval_service.py (\"Metric evaluation "
+    "failed\" -> NOT_EVALUATED); main 04ba41209 registers tool_parameter_match")
+
+#: Read from ADK 2.14.0 (e9e8f6156): caps how many eval cases `LocalEvalService`
+#: runs at once. `adk eval --parallelism N` or `AgentEvaluator.evaluate(
+#: parallelism=N)` beats the key, the key beats the service default of 4.
+#: `EvalConfig` through 2.13.0 (2.9.2, 2.13.0) drops it silently.
 PARALLELISM_KEY = "parallelism"
-#: Top-level keys that only main reads; CFG004 leaves them to CFG072 / CFG077.
+#: Top-level keys only 2.14.0 and later read; CFG004 leaves them to CFG072 / CFG077.
 MAIN_ONLY_KEYS = frozenset({MULTI_RUN_KEY, PARALLELISM_KEY})
-_SRC_PARALLELISM = ("adk-python main after 2.13.0 (e9e8f6156): evaluation/eval_config.py "
+_SRC_PARALLELISM = ("adk-python v2.14.0 (e9e8f6156): evaluation/eval_config.py "
                     "(`parallelism: int | None = Field(default=None, ge=1)`)")
 
 #: `LlmBackedUserSimulatorConfig` / `LlmAudioUserSimulatorConfig` fields
@@ -100,6 +149,7 @@ _SRC_SIM_AUDIO = "adk-python: evaluation/simulation/_llm_audio_user_simulator.py
 BASE_CRITERION_FIELDS = frozenset({"threshold", "include_intermediate_responses_in_final"})
 CRITERION_FIELDS: dict[str, frozenset[str]] = {
     "ToolTrajectoryCriterion": BASE_CRITERION_FIELDS | {"match_type", "ignore_args"},
+    "ToolParameterMatchCriterion": BASE_CRITERION_FIELDS | {"match_type", "args_matcher"},
     "LlmAsAJudgeCriterion": BASE_CRITERION_FIELDS | {"judge_model_options"},
     "RubricsBasedCriterion": BASE_CRITERION_FIELDS | {"judge_model_options", "rubrics"},
     "HallucinationsCriterion": BASE_CRITERION_FIELDS
@@ -234,14 +284,22 @@ def validate_config(
     adk_version: str | None = None,
     agent_models: list[str] | None = None,
     builtin_tools: list[str] | None = None,
+    num_runs: int | None = None,
 ) -> GapReport:
     """Check a config against the metric catalog, the criterion schemas and the
     backend that has to serve it.
 
     `adk_version` is the version of the runner that will execute this config,
-    when one was probed. It changes severities only: the note about the
-    always-on efficiency metrics, CFG076 and CFG077 (warn through 2.13.0 or
-    unprobed, info on a newer runner). Every error here holds on every version.
+    when one was probed. It changes severities and wording only: the note about
+    the always-on efficiency metrics, CFG072, CFG076 and CFG077 (warn through
+    2.13.0, info from 2.14.0 or unprobed: the 2.14 target) and CFG078 (pass-k
+    criteria: ignored through 2.13.0, an error on 2.14.0 or unprobed, checked
+    against `k` on a newer runner) and CFG079 (`tool_parameter_match`: an error on
+    every release through 2.14.0 and unprobed, checked against
+    `ToolParameterMatchCriterion` on a newer runner). `agent_dir` is also searched
+    for a `register_arg_matcher` call (CFG079). `num_runs` is the run count the runner is
+    told on the command line (`adk eval --num_runs`), which beats
+    `multi_run_config.num_runs`.
     `agent_models` are the agent's model ids when known, for SIM033.
     `builtin_tools` are the agent's built-in tools (`google_search`,
     `VertexAiSearchTool`, code execution ...) when known, for CFG076.
@@ -286,16 +344,31 @@ def validate_config(
                    source=_SRC_CONFIG)
 
     if MULTI_RUN_KEY in doc:
-        report.add(
-            "CFG072", "info", "config",
-            "multi_run_config is read only by ADK main after 2.13.0 (unreleased); every "
-            "released version drops it silently, so it gates nothing yet",
-            path=path, locator=MULTI_RUN_KEY,
-            fix="for repeated runs today use run_evals.py --runs N and pass_at_k.py; keep the "
-                "key if you want it ready for the release that reads it",
-            source=_SRC_MULTI_RUN,
-        )
+        if runner_at_least(adk_version, "2.14", unprobed=True):
+            report.add(
+                "CFG072", "info", "config",
+                "multi_run_config is read by `adk eval` from ADK 2.14.0 (`7f3517e43`): each "
+                "case runs `num_runs` times and the cross-run rules decide the verdict; "
+                "ADK through 2.13.0 ignores it entirely (each case runs once), and "
+                "`AgentEvaluator` and `adk web` ignore it on 2.14.0 as well",
+                path=path, locator=MULTI_RUN_KEY,
+                fix="run it with `adk eval` (run_evals.py) on 2.14.0 or later; `adk eval "
+                    "--num_runs N` (run_evals.py --num-runs N) overrides num_runs",
+                source=_SRC_MULTI_RUN,
+            )
+        else:
+            report.add(
+                "CFG072", "info", "config",
+                "multi_run_config: ADK through 2.13.0 ignores it entirely (each case runs "
+                f"once; runner {adk_version}); `adk eval` reads it from 2.14.0 (`7f3517e43`)",
+                path=path, locator=MULTI_RUN_KEY,
+                fix="on this runner use run_evals.py --runs N and pass_at_k.py for repeated "
+                    "runs; keep the key for the upgrade to 2.14.0",
+                source=_SRC_MULTI_RUN,
+            )
         _validate_multi_run(doc[MULTI_RUN_KEY], doc.get("criteria"), report, path)
+        _check_pass_k_criteria(doc[MULTI_RUN_KEY], report, path, adk_version=adk_version,
+                               num_runs=num_runs)
 
     if PARALLELISM_KEY in doc:
         _check_parallelism(doc[PARALLELISM_KEY], report, path, adk_version=adk_version)
@@ -327,6 +400,7 @@ def validate_config(
             backend=backend,
             known_tools=known_tools,
             adk_version=adk_version,
+            agent_dir=agent_dir,
         )
 
     _note_efficiency_metrics(criteria, report, path, adk_version=adk_version)
@@ -482,7 +556,7 @@ MULTI_TURN_TRAJECTORY_METRIC = "rubric_based_multi_turn_trajectory_quality_v1"
 TRAJECTORY_BUILTIN_CRASH_THROUGH = "2.13"
 _SRC_TRAJECTORY_BUILTIN = (
     "adk-python v2.13.0: evaluation/rubric_based_multi_turn_trajectory_evaluator.py "
-    "(`for func in tool.function_declarations`); fixed on main by 047815043")
+    "(`for func in tool.function_declarations`); fixed in v2.14.0 by 047815043")
 
 
 def _check_trajectory_judge_builtins(
@@ -493,25 +567,26 @@ def _check_trajectory_judge_builtins(
 
     A built-in tool (`google_search`, code execution, Vertex AI Search ...) is a
     `types.Tool` with no `function_declarations`. On 2.13.0 the judge iterates
-    that None while it builds its prompt and raises before scoring. Main after
-    2.13.0 lists such tools as `- <name> (built-in)`.
+    that None while it builds its prompt and raises before scoring. 2.14.0
+    (`047815043`) lists such tools as `- <name> (built-in)`. Warn on a runner
+    through 2.13.0; info from 2.14.0, on an unparsable version, or unprobed (the
+    2.14 target).
     """
     if MULTI_TURN_TRAJECTORY_METRIC not in criteria or not builtin_tools:
         return
     names = ", ".join(sorted(set(builtin_tools)))
-    newer = (adk_version is not None and _parsable(adk_version)
-             and version_at_least(adk_version, "2.13.1"))
-    unknown = adk_version is not None and not _parsable(adk_version)
-    if newer or unknown:
+    if runner_at_least(adk_version, "2.14", unprobed=True):
+        runner = (f"runner {adk_version}" if adk_version is not None
+                  else "runner not probed, so written for the 2.14 target")
         report.add(
             "CFG076", "info", "config",
-            f"{MULTI_TURN_TRAJECTORY_METRIC} with built-in tool(s) {names}: on ADK 2.13.0 and "
-            "earlier this judge raises TypeError: 'NoneType' object is not iterable while it "
-            f"builds its prompt; runner {adk_version} is newer than any release this plugin "
-            "has measured, so check that it lists built-in tools",
+            f"{MULTI_TURN_TRAJECTORY_METRIC} with built-in tool(s) {names}: through ADK "
+            "2.13.0 this judge raises TypeError: 'NoneType' object is not iterable while it "
+            "builds its prompt; 2.14.0 (`047815043`) lists built-in tools as `(built-in)`; "
+            f"{runner}",
             path=path, locator=f"criteria.{MULTI_TURN_TRAJECTORY_METRIC}",
-            fix="main after 2.13.0 lists built-ins as `(built-in)`; on a released version "
-                "use rubric_based_tool_use_quality_v1 for this agent",
+            fix="nothing to change on 2.14.0 or later; if the suite must also run on 2.13.0 "
+                "or earlier, use rubric_based_tool_use_quality_v1 for this agent there",
             source=_SRC_TRAJECTORY_BUILTIN,
         )
         return
@@ -519,17 +594,18 @@ def _check_trajectory_judge_builtins(
         "CFG076", "warn", "config",
         f"{MULTI_TURN_TRAJECTORY_METRIC} with built-in tool(s) {names}: on ADK 2.13.0 and "
         "earlier the judge raises TypeError: 'NoneType' object is not iterable while it "
-        "builds its prompt, before any score; fixed on main after 2.13.0",
+        f"builds its prompt, before any score (runner {adk_version}); fixed in 2.14.0 "
+        "(`047815043`)",
         path=path, locator=f"criteria.{MULTI_TURN_TRAJECTORY_METRIC}",
-        fix="grade the trajectory with rubric_based_tool_use_quality_v1 or "
-            "tool_trajectory_avg_score until a release lists built-in tools, or evaluate a "
+        fix="upgrade the runner to 2.14.0, or grade the trajectory with "
+            "rubric_based_tool_use_quality_v1 or tool_trajectory_avg_score, or evaluate a "
             "variant of the agent without the built-in tool",
         source=_SRC_TRAJECTORY_BUILTIN,
     )
 
 
 def _parallelism_value(value: Any) -> tuple[int | None, str | None]:
-    """What main's `Field(ge=1)` makes of `value` in a JSON config (lax mode):
+    """What 2.14.0's `Field(ge=1)` makes of `value` in a JSON config (lax mode):
     the integer it reads, or the pydantic message it fails with."""
     if isinstance(value, bool):
         number = int(value)
@@ -552,12 +628,13 @@ def _parallelism_value(value: Any) -> tuple[int | None, str | None]:
 
 def _check_parallelism(value: Any, report: GapReport, path: str, *,
                        adk_version: str | None) -> None:
-    """CFG077: the top-level `parallelism` key, read only by main after 2.13.0.
+    """CFG077: the top-level `parallelism` key, read from 2.14.0.
 
-    A value main would reject is an error on every version: released versions
+    A value 2.14.0 rejects is an error on every version: 2.13.0 and earlier
     ignore it, so the mistake surfaces only on the upgrade. A valid value is a
-    warning on a runner through 2.13.0 (or unprobed: the 2.13 target), because
-    the cases still run 4 at a time, and an info on a newer runner.
+    warning on a runner through 2.13.0, because the cases still run 4 at a
+    time, and an info from 2.14.0, on an unparsable version or unprobed (the
+    2.14 target).
     """
     if value is None:
         return
@@ -565,45 +642,44 @@ def _check_parallelism(value: Any, report: GapReport, path: str, *,
     if problem:
         report.add(
             "CFG077", "error", "config",
-            f"`parallelism` is {json.dumps(value)}: ADK main after 2.13.0 (`e9e8f6156`) "
-            f"rejects the whole config with a ValidationError ({problem}); released "
-            "versions drop the key silently, so the mistake only shows after an upgrade",
+            f"`parallelism` is {json.dumps(value)}: ADK 2.14.0 (`e9e8f6156`) rejects the "
+            f"whole config with a ValidationError ({problem}); 2.13.0 and earlier drop the "
+            "key silently, so there the mistake only shows after an upgrade",
             path=path, locator=PARALLELISM_KEY,
             fix="set a whole number of at least 1 (cases run at once; the default is 4), "
                 "or remove the key",
             source=_SRC_PARALLELISM,
         )
         return
-    newer = (adk_version is not None and _parsable(adk_version)
-             and version_at_least(adk_version, "2.13.1"))
-    unknown = adk_version is not None and not _parsable(adk_version)
-    if newer or unknown:
+    if runner_at_least(adk_version, "2.14", unprobed=True):
+        runner = (f"runner {adk_version}" if adk_version is not None
+                  else "runner not probed, so written for the 2.14 target")
         report.add(
             "CFG077", "info", "config",
-            f"`parallelism` caps how many eval cases run at once only on ADK main after "
-            f"2.13.0 (`e9e8f6156`; `adk eval --parallelism N` or the `parallelism=` argument "
-            f"beats the key, the key beats the default of 4); runner {adk_version} is newer "
-            "than any release this plugin has measured, so check that it reads the key",
+            "`parallelism` caps how many eval cases run at once from ADK 2.14.0 "
+            "(`e9e8f6156`; `adk eval --parallelism N` or the `parallelism=` argument beats "
+            "the key, the key beats the default of 4); ADK through 2.13.0 ignores the key; "
+            f"{runner}",
             path=path, locator=PARALLELISM_KEY,
-            fix="nothing to change if the runner reads it; on 2.13.0 and earlier the key "
-                "is ignored",
+            fix="nothing to change on 2.14.0 or later; on 2.13.0 and earlier the key is "
+                "ignored and cases run 4 at a time",
             source=_SRC_PARALLELISM,
         )
         return
     report.add(
         "CFG077", "warn", "config",
-        "`parallelism` is read only by ADK main after 2.13.0 (`e9e8f6156`); every released "
-        "version drops it silently, so cases still run 4 at a time",
+        f"`parallelism` is ignored by ADK through 2.13.0 (runner {adk_version}): the key is "
+        "dropped silently, so cases still run 4 at a time; 2.14.0 (`e9e8f6156`) reads it",
         path=path, locator=PARALLELISM_KEY,
-        fix="through 2.13.0 cap concurrency programmatically (`InferenceConfig.parallelism` "
-            "/ `EvaluateConfig.parallelism` on `LocalEvalService`) or split the evalset; keep "
-            "the key if you want it ready for the release that reads it",
+        fix="upgrade to 2.14.0, or through 2.13.0 cap concurrency programmatically "
+            "(`InferenceConfig.parallelism` / `EvaluateConfig.parallelism` on "
+            "`LocalEvalService`) or split the evalset",
         source=_SRC_PARALLELISM,
     )
 
 
 def _parsable(version: str) -> bool:
-    return bool(re.match(r"^\d+\.\d+(?:\.\d+)?$", str(version).strip()))
+    return version_is_parsable(version)
 
 
 def _validate_criterion(
@@ -616,6 +692,7 @@ def _validate_criterion(
     backend: BackendInfo | None,
     known_tools: set[str] | None,
     adk_version: str | None = None,
+    agent_dir: Path | str | None = None,
 ) -> None:
     locator = f"criteria.{name}"
     spec = METRIC_CATALOG.get(name)
@@ -721,6 +798,10 @@ def _validate_criterion(
                     "the suite that gates releases",
                 source=_SRC_METRICS,
             )
+
+    if name == TOOL_PARAMETER_MATCH and not is_custom:
+        _check_tool_parameter_match(criterion, report, path, locator,
+                                    adk_version=adk_version, agent_dir=agent_dir)
 
     if spec is not None and spec.requires_rubrics:
         rubrics = criterion.get("rubrics")
@@ -1072,7 +1153,8 @@ def _is_number(value: Any) -> bool:
 
 
 def _validate_multi_run(config: Any, criteria: Any, report: GapReport, path: str) -> None:
-    """CFG073: what `MultiRunConfig` (ADK main after 2.13.0) would reject."""
+    """CFG073: what `MultiRunConfig` (ADK 2.14.0) would reject. `pass_at_k` /
+    `pass_hat_k` entries in `cross_run_criteria` are left to CFG078."""
     def bad(message: str, locator: str) -> None:
         report.add("CFG073", "error", "config", message, path=path, locator=locator,
                    fix="see MultiRunConfig: num_runs >= 1, max_crashed_runs >= 0, score "
@@ -1173,7 +1255,374 @@ def _validate_multi_run(config: Any, criteria: Any, report: GapReport, path: str
                 f"{where}.cross_run_criteria")
         else:
             for index, value in enumerate(criteria_rules):
+                if isinstance(value, dict) and value.get("method") in PASS_K_METHODS:
+                    continue                   # CFG078
                 rule(value, f"{where}.cross_run_criteria[{index}]", object_only=True)
+
+
+def _effective_num_runs(config: dict[str, Any], num_runs: int | None) -> int:
+    """How many times `adk eval` runs each case: `--num_runs`, else
+    `multi_run_config.num_runs`, else once."""
+    if isinstance(num_runs, int) and not isinstance(num_runs, bool) and num_runs >= 1:
+        return num_runs
+    value = config.get("num_runs")
+    if isinstance(value, int) and not isinstance(value, bool) and value >= 1:
+        return value
+    return 1
+
+
+def _check_pass_k_criteria(config: Any, report: GapReport, path: str, *,
+                           adk_version: str | None, num_runs: int | None) -> None:
+    """CFG078: `pass_at_k` / `pass_hat_k` entries in `cross_run_criteria`.
+
+    Through 2.13.0 the whole `multi_run_config` is dropped (warn: ignored). On
+    2.14.0 and unprobed (the 2.14 target) `MultiRunCriterion` forbids `k` and
+    knows no such method, so the whole config fails to load (error). On a newer
+    runner (main after 2.14.0, `5c7a8297e`): `k` missing or below 1 is an error,
+    `k` above the effective run count stops `adk eval` before inference (error),
+    and an entry without `threshold` is only reported (info).
+    """
+    if not isinstance(config, dict):
+        return
+    entries = config.get("cross_run_criteria")
+    if not isinstance(entries, list):
+        return
+    for index, entry in enumerate(entries):
+        if not isinstance(entry, dict) or entry.get("method") not in PASS_K_METHODS:
+            continue
+        method = entry["method"]
+        at = f"{MULTI_RUN_KEY}.cross_run_criteria[{index}]"
+        subject = f"`cross_run_criteria[{index}].method` is `{method}`"
+        if not runner_at_least(adk_version, "2.14", unprobed=True):
+            report.add(
+                "CFG078", "warn", "config",
+                f"{subject}: ADK through 2.13.0 ignores `multi_run_config` entirely (each "
+                f"case runs once; runner {adk_version}), and 2.14.0 rejects pass-k "
+                f"criteria; only main after 2.14.0 (`{PASS_K_COMMIT}`) reads them",
+                path=path, locator=at,
+                fix="on released ADK compute pass@k from repeated runs with run_evals.py "
+                    "--runs N and pass_at_k.py; keep the entry only for a runner built "
+                    f"with `{PASS_K_COMMIT}`",
+                source=_SRC_PASS_K,
+            )
+            continue
+        if not runner_at_least(adk_version, PASS_K_SINCE, unprobed=False):
+            if "k" not in entry and "threshold" not in entry:
+                quoted = (f"`1 validation error for EvalConfig`: `multi_run_config."
+                          f"cross_run_criteria.{index}.threshold  Field required` (with a "
+                          "threshold it fails as an unknown method instead)")
+            elif "k" not in entry:
+                quoted = (f"`Value error, cross_run_criteria[{index}]: Unknown method: "
+                          f"'{method}'. Built-in methods: ['mean_of_runs', "
+                          "'mean_over_invocations', 'min_over_runs', 'pass_rate'].`")
+            elif "threshold" not in entry:
+                quoted = (f"`2 validation errors for EvalConfig`: `multi_run_config."
+                          f"cross_run_criteria.{index}.threshold  Field required` and "
+                          f"`multi_run_config.cross_run_criteria.{index}.k  Extra inputs are "
+                          "not permitted`")
+            else:
+                quoted = (f"`1 validation error for EvalConfig`: `multi_run_config."
+                          f"cross_run_criteria.{index}.k  Extra inputs are not permitted`")
+            runner = (f"runner {adk_version}" if adk_version is not None
+                      else "runner not probed, so written for the 2.14 target")
+            report.add(
+                "CFG078", "error", "config",
+                f"{subject}: ADK 2.14.0 has no pass-k criterion, so the whole eval config "
+                f"fails to load and `adk eval` stops: {quoted}; main after 2.14.0 "
+                f"(`{PASS_K_COMMIT}`) adds `PassKMultiRunCriterion`; {runner}",
+                path=path, locator=at,
+                fix="on 2.14.0 remove the entry (or use {\"method\": \"pass_rate\", "
+                    "\"threshold\": ...}); for pass@k on a release, run the cases with "
+                    "run_evals.py --runs N and pass_at_k.py; keep it only on a runner built "
+                    f"with `{PASS_K_COMMIT}` (main's version.py also reads 2.14.0, so pass "
+                    "--adk-version main for such a build)",
+                source=_SRC_PASS_K,
+            )
+            continue
+        k = entry.get("k")
+        runs = _effective_num_runs(config, num_runs)
+        if "k" not in entry:
+            report.add(
+                "CFG078", "error", "config",
+                f"{subject} with no `k`: main after 2.14.0 rejects the config with "
+                f"`multi_run_config.cross_run_criteria.{index}.PassKMultiRunCriterion.k  "
+                "Field required`",
+                path=path, locator=at,
+                fix=f"add `k`, a whole number from 1 to the run count ({runs} here)",
+                source=_SRC_PASS_K,
+            )
+        elif not isinstance(k, int) or isinstance(k, bool) or k < 1:
+            report.add(
+                "CFG078", "error", "config",
+                f"{subject} with `k` {json.dumps(k)}: main after 2.14.0 rejects the config "
+                f"with `multi_run_config.cross_run_criteria.{index}.PassKMultiRunCriterion.k  "
+                "Input should be greater than or equal to 1`",
+                path=path, locator=at,
+                fix=f"set `k` to a whole number from 1 to the run count ({runs} here)",
+                source=_SRC_PASS_K,
+            )
+        elif k > runs:
+            where = ("`--num_runs`" if isinstance(num_runs, int) and num_runs >= 1 else
+                     "`multi_run_config.num_runs`" if "num_runs" in config else
+                     "the default of one run (no `num_runs`)")
+            report.add(
+                "CFG078", "error", "config",
+                f"{subject} with `k` {k}, but each case runs {runs} time(s) ({where}): the "
+                "config loads, but `adk eval` refuses it before inference, since k of n runs "
+                "needs k <= n",
+                path=path, locator=at,
+                fix=f"raise `num_runs` (or `--num_runs`) to at least {k}, or lower `k`",
+                source=_SRC_PASS_K,
+            )
+        threshold = entry.get("threshold")
+        if "threshold" in entry and (not _is_number(threshold)
+                                     or not 0.0 <= float(threshold) <= 1.0):
+            report.add(
+                "CFG078", "error", "config",
+                f"{subject} with `threshold` {json.dumps(threshold)}: a pass-k threshold must "
+                "be between 0 and 1",
+                path=path, locator=at,
+                fix="set a threshold between 0 and 1, or leave it out to only report the value",
+                source=_SRC_PASS_K,
+            )
+        elif "threshold" not in entry:
+            report.add(
+                "CFG078", "info", "config",
+                f"{subject} with no `threshold`: informational, never fails the case; the "
+                "value is printed with `adk eval --print_detailed_results` "
+                "(run_evals.py --print-detailed-results)",
+                path=path, locator=at,
+                fix="add a `threshold` (0..1) if this rule should decide the verdict",
+                source=_SRC_PASS_K,
+            )
+
+
+#: Directories never searched for a `register_arg_matcher` call.
+_SKIP_DIRS = frozenset({".venv", "venv", "env", ".git", "node_modules", "site-packages",
+                        "__pycache__", ".tox", ".nox", "build", "dist"})
+_REGISTER_ARG_MATCHER = re.compile(r"@\s*(?:[\w.]+\.)?register_arg_matcher\b"
+                                   r"|\bregister_arg_matcher\s*\(")
+_MAX_SCANNED_FILES = 2000
+_registers_cache: dict[str, bool] = {}
+
+
+def project_registers_arg_matcher(agent_dir: Path | str | None) -> bool:
+    """Does the agent project register a custom argument matcher?
+
+    Looks for `@register_arg_matcher` or `register_arg_matcher(` in the agent
+    directory's `.py` files and, when a parent (up to two levels) holds a
+    `pyproject.toml` or `setup.py`, in that project root too. Text search only:
+    no agent code is imported or run.
+    """
+    if not agent_dir:
+        return False
+    start = Path(agent_dir)
+    if not start.is_dir():
+        return False
+    roots = [start]
+    for parent in list(start.resolve().parents)[:2]:
+        if (parent / "pyproject.toml").is_file() or (parent / "setup.py").is_file():
+            roots.append(parent)
+            break
+    key = "|".join(str(r.resolve()) for r in roots)
+    if key in _registers_cache:
+        return _registers_cache[key]
+    found = False
+    scanned = 0
+    seen: set[Path] = set()
+    for root in roots:
+        stack = [root]
+        while stack and not found and scanned < _MAX_SCANNED_FILES:
+            current = stack.pop()
+            try:
+                entries = sorted(current.iterdir())
+            except OSError:
+                continue
+            for entry in entries:
+                if entry.is_dir():
+                    if entry.name in _SKIP_DIRS or entry.name.startswith("."):
+                        continue
+                    stack.append(entry)
+                elif entry.suffix == ".py":
+                    resolved = entry.resolve()
+                    if resolved in seen:
+                        continue
+                    seen.add(resolved)
+                    scanned += 1
+                    try:
+                        text = entry.read_text(encoding="utf-8", errors="ignore")
+                    except OSError:
+                        continue
+                    if _REGISTER_ARG_MATCHER.search(text):
+                        found = True
+                        break
+    _registers_cache[key] = found
+    return found
+
+
+def _match_type_is_valid(value: Any) -> tuple[bool, str | None]:
+    """What `ToolTrajectoryCriterion.MatchType` makes of `value`: (valid, name)."""
+    if isinstance(value, bool):
+        return False, None
+    if isinstance(value, int):
+        return (True, MATCH_TYPES[value]) if 0 <= value < len(MATCH_TYPES) else (False, None)
+    if isinstance(value, str):
+        normalized = value.strip().upper().replace("-", "_").replace(" ", "_")
+        return (normalized in MATCH_TYPES), (normalized if normalized in MATCH_TYPES else None)
+    return False, None
+
+
+def _check_tool_parameter_match(criterion: dict[str, Any], report: GapReport, path: str,
+                                locator: str, *, adk_version: str | None,
+                                agent_dir: Path | str | None) -> None:
+    """CFG079: `criteria.tool_parameter_match` (main after 2.14.0, `04ba41209`).
+
+    On a release through 2.14.0, or unprobed, it is an error: the config loads,
+    `adk eval` logs `tool_parameter_match not found in registry.` and the metric
+    reads NOT_EVALUATED. On a newer runner the evaluator re-validates the
+    criterion as `ToolParameterMatchCriterion` inside the per-metric `except`,
+    so a bad `match_type`, an unknown matcher `type` or field, or a negative
+    `tolerance` also reads NOT_EVALUATED (error; an unknown `type` is an info
+    when the project calls `register_arg_matcher`). `IN_ORDER` (the default) is
+    an info. A missing `threshold` is CFG011: `EvalConfig` itself rejects it.
+    """
+    if not runner_at_least(adk_version, TOOL_PARAMETER_MATCH_SINCE, unprobed=False):
+        runner = (f"runner {adk_version}" if adk_version is not None
+                  else "runner not probed, so written for the 2.14 target")
+        report.add(
+            "CFG079", "error", "config",
+            "`tool_parameter_match` is not registered on any released ADK through 2.14.0: "
+            "`adk eval` logs `tool_parameter_match not found in registry.` and the metric "
+            "reads NOT_EVALUATED while the case is judged on its other metrics (with none, "
+            "the whole case reads NOT_EVALUATED); main after 2.14.0 adds it "
+            f"(`{TOOL_PARAMETER_MATCH_COMMIT}`); {runner}",
+            path=path, locator=locator,
+            fix="on a release grade arguments with `tool_trajectory_avg_score` (all or "
+                "nothing per call; keep `ignore_args` off), or pin a main build with "
+                f"`{TOOL_PARAMETER_MATCH_COMMIT}` (main's version.py also reads 2.14.0, so "
+                "pass --adk-version main for such a build)",
+            source=_SRC_TOOL_PARAMETER_MATCH_RELEASE,
+        )
+        return
+
+    consequence = ("the evaluator raises ``expects a criterion of type "
+                   "`ToolParameterMatchCriterion` `` and the run silently reads NOT_EVALUATED")
+    custom_ok = None   # computed on first need
+
+    def bad(message: str, at: str, fix: str) -> None:
+        report.add("CFG079", "error", "config", f"{message}: {consequence}",
+                   path=path, locator=at, fix=fix, source=_SRC_TOOL_PARAMETER_MATCH)
+
+    match_type = criterion.get("match_type")
+    valid, normalized = (True, "IN_ORDER") if match_type is None else \
+        _match_type_is_valid(match_type)
+    if not valid:
+        bad(f"`match_type` {json.dumps(match_type)} is not one of {', '.join(MATCH_TYPES)} "
+            "(any case, `-` or `_`)", f"{locator}.match_type",
+            "use EXACT, IN_ORDER or ANY_ORDER (ANY_ORDER when a retried call should be "
+            "scored on its best attempt)")
+
+    def matcher(value: Any, at: str) -> None:
+        nonlocal custom_ok
+        if not isinstance(value, dict):
+            bad("a matcher must be an object with a `type`", at,
+                'write {"type": "exact"}; the built-ins are '
+                + ", ".join(ARG_MATCHER_FIELDS))
+            return
+        value = normalize_keys(value)
+        kind = value.get("type")
+        if not isinstance(kind, str) or kind not in ARG_MATCHER_FIELDS:
+            if custom_ok is None:
+                custom_ok = project_registers_arg_matcher(agent_dir)
+            if custom_ok and isinstance(kind, str) and kind:
+                report.add(
+                    "CFG079", "info", "config",
+                    f"matcher `type` {json.dumps(kind)} is not one of ADK's six "
+                    f"({', '.join(ARG_MATCHER_FIELDS)}); the project calls "
+                    "`register_arg_matcher`, so it is taken to be a custom matcher: if "
+                    "the module that registers it is not imported by the time the "
+                    f"evaluator runs, {consequence}",
+                    path=path, locator=f"{at}.type",
+                    fix="make the agent package import the module that registers the "
+                        "matcher, and check that its `type` default is this name",
+                    source=_SRC_TOOL_PARAMETER_MATCH,
+                )
+                return
+            bad(f"matcher `type` {json.dumps(kind)} is not one of "
+                f"{', '.join(ARG_MATCHER_FIELDS)}, and no `register_arg_matcher` call was "
+                "found in the project", f"{at}.type",
+                "use a built-in matcher, or subclass `BaseArgMatcher` and register it with "
+                "`@register_arg_matcher` in a module the agent imports")
+            return
+        allowed = ARG_MATCHER_FIELDS[kind]
+        extra = sorted(set(value) - allowed)
+        if extra:
+            bad(f"`{kind}` matcher has field(s) it does not take: {', '.join(extra)} "
+                "(matchers forbid extra keys)", at,
+                f"`{kind}` takes {', '.join(sorted(allowed))}"
+                + ("; `tolerance` belongs to the `numeric` matcher"
+                   if "tolerance" in extra else ""))
+        if kind == "numeric" and "tolerance" in value:
+            tolerance = value["tolerance"]
+            if not _is_number(tolerance) or float(tolerance) < 0:
+                bad(f"`tolerance` {json.dumps(tolerance)} must be a number >= 0",
+                    f"{at}.tolerance", "set the largest difference that still counts as a "
+                    "match, for example 0.01; 0 (the default) means equal")
+        if kind == "semantic" and "timeout_seconds" in value:
+            timeout = value["timeout_seconds"]
+            if timeout is not None and (not _is_number(timeout) or float(timeout) <= 0):
+                bad(f"`timeout_seconds` {json.dumps(timeout)} must be a number > 0",
+                    f"{at}.timeout_seconds", "leave it out for the default of 60 seconds")
+
+    args_matcher = criterion.get("args_matcher")
+    where = f"{locator}.args_matcher"
+    if isinstance(args_matcher, dict):
+        extra = sorted(set(args_matcher) - ARGS_MATCHER_KEYS)
+        if extra:
+            hint = ("; a matcher `type` goes under `default_matcher` or "
+                    "`per_arg_matchers.<arg>`") if "type" in extra else ""
+            bad(f"`args_matcher` has key(s) `ToolArgsMatcher` does not take: "
+                f"{', '.join(extra)}{hint}", where,
+                "`args_matcher` takes `default_matcher`, `per_arg_matchers` (argument name "
+                "-> matcher) and `allow_extra_args`")
+        if args_matcher.get("default_matcher") is not None:
+            matcher(args_matcher["default_matcher"], f"{where}.default_matcher")
+        per_arg = args_matcher.get("per_arg_matchers")
+        if per_arg is not None:
+            if not isinstance(per_arg, dict):
+                bad("`per_arg_matchers` must be an object keyed by argument name",
+                    f"{where}.per_arg_matchers",
+                    'write {"<arg>": {"type": "casefold"}, ...}')
+            else:
+                for arg, entry in per_arg.items():
+                    matcher(entry, f"{where}.per_arg_matchers.{arg}")
+        if "allow_extra_args" in args_matcher:
+            report.add(
+                "CFG079", "info", "config",
+                "`args_matcher.allow_extra_args` does not affect this metric: each call "
+                "scores the mean of its expected arguments' scores, and extra arguments "
+                "never lower it",
+                path=path, locator=f"{where}.allow_extra_args",
+                fix="remove it; to fail on extra arguments use `tool_trajectory_avg_score`",
+                source=_SRC_TOOL_PARAMETER_MATCH,
+            )
+    elif args_matcher is not None:
+        bad("`args_matcher` must be an object", where,
+            'write {"per_arg_matchers": {"<arg>": {"type": "casefold"}}}')
+
+    if valid and normalized == "IN_ORDER":
+        report.add(
+            "CFG079", "info", "config",
+            "`tool_parameter_match` with match_type "
+            + ("IN_ORDER" if match_type is not None else "unset (IN_ORDER)")
+            + " pairs calls by name alone, so a retried call is scored on its first "
+            "attempt; use ANY_ORDER when retries are legitimate",
+            path=path, locator=f"{locator}.match_type" if match_type is not None else locator,
+            fix='set "match_type": "ANY_ORDER" to score each expected call on its best '
+                "same-name attempt (it scores every same-name pair, which multiplies the "
+                "cost of a `semantic` matcher); keep IN_ORDER when a retry is itself a fault",
+            source=_SRC_TOOL_PARAMETER_MATCH,
+        )
 
 
 def looks_live(model: str | None) -> bool:

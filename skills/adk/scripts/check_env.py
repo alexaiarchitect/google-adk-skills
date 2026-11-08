@@ -10,8 +10,10 @@ Answers three questions, in the order they block you:
 It also reports which optional knobs are set, in the agent's `.env` or the
 environment, e.g. `ADK_SUPPRESS_EXPERIMENTAL_FEATURE_WARNINGS` (silences the
 `[EXPERIMENTAL]` warnings: the YAML loader's through 2.13.0, and from 2.13 the
-feature registry's; main after 2.13.0 drops the YAML loader's and graduates the
-eval and user-simulation classes).
+feature registry's; 2.14.0 drops the YAML loader's and graduates A2A, execution
+environments and the eval and user-simulation classes, but 48 `@experimental`
+APIs still warn). `ADK_SUPPRESS_A2A_EXPERIMENTAL_FEATURE_WARNINGS` is reported
+when set, as a no-op from 2.14.0, and never suggested.
 
     check_env.py <agent-dir> [--json] [--config path]
 
@@ -31,7 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 from adk_skills import ADK_TARGET  # noqa: E402
 from adk_skills.adk_subprocess import describe_runner  # noqa: E402
 from adk_skills.env import (  # noqa: E402
-    ADK_REQUIREMENT, OPTIONAL_KNOBS, detect_backend, dotenv_value, resolve_runner,
+    ADK_REQUIREMENT, NOOP_KNOBS, OPTIONAL_KNOBS, detect_backend, dotenv_value, resolve_runner,
     version_is_supported,
 )
 from adk_skills.eval_config import load_config  # noqa: E402
@@ -140,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  - blocker: {blocker}")
         for note in notes:
             print(f"  - note: {note}")
-        unset = [name for name in OPTIONAL_KNOBS if name not in knobs]
+        unset = [name for name in OPTIONAL_KNOBS if name not in knobs and name not in NOOP_KNOBS]
         if unset:
             print(f"  - optional knobs (unset): {', '.join(unset)}")
 

@@ -23,7 +23,8 @@ three statuses separately:
     3  nothing failed, but some case was never evaluated (with --not-evaluated warn)
 
     run_evals.py <agent-dir> [--evalset F ...] [--config F] [--cases a,b]
-                 [--runs N] [--detailed] [--storage gs://...] [--json]
+                 [--runs N] [--num-runs N] [--parallelism N]
+                 [--print-detailed-results] [--storage gs://...] [--json]
                  [--min-pass-rate P]
 
 `--min-pass-rate P` turns the run into a global-threshold gate: exit 0 when at
@@ -37,24 +38,35 @@ working directory before `adk eval` starts (it runs from the agent's parent
 directory, where a relative path would point somewhere else).
 
 `--runs N` runs the whole set N times and keeps each run's results separate, so
-`/adk:eval-analyze` can compute pass@k. That is deliberately not
-`AgentEvaluator(num_runs=N)`, which averages scores across runs and hides the
-variance.
+`/adk:eval-analyze` can compute pass@k, on every version. That is deliberately
+not `AgentEvaluator(num_runs=N)`, which averages scores across runs and hides
+the variance.
 
-Concurrency: `adk eval --parallelism N` and a top-level `parallelism` key exist
-on ADK main after 2.13.0 (`e9e8f6156`: flag or argument > config key > default
-4); through 2.13.0 cases run 4 at a time and the key is ignored. This wrapper
-has no flag for it.
+New in ADK 2.14.0, passed through only to a 2.14.0 or newer runner (refused
+with a message on 2.13.0 and earlier, or when the project pins below 2.14):
+
+* `--num-runs N` -> `adk eval --num_runs N`: every case runs N times inside one
+  call (it overrides `multi_run_config.num_runs`) and one result file holds an
+  entry per run with a `repetition_index`; `multi_run_config` decides the
+  verdict across runs.
+* `--parallelism N` -> `adk eval --parallelism N`: how many cases run at once
+  (`e9e8f6156`: flag or argument > config `parallelism` key > default 4);
+  through 2.13.0 cases run 4 at a time and the key is ignored.
+* `--storage file:///abs/dir` (and `ADK_EVAL_STORAGE_URI` when the flag is
+  absent); through 2.13.0 `--eval_storage_uri` takes `gs://` only.
+
+`--print-detailed-results` (alias `--detailed`) passes `--print_detailed_results`
+on every version; it is where informational cross-run values are printed.
 
 A silent turn aborts the run: on 2.9.2 through 2.13.0, a user turn the agent
 answers with no event at all is dropped at inference, and scoring then raises
 `ValueError: Inferences should match conversations in eval case. Found 1
 inferences and 2 conversations in eval case.` (`evaluation/local_eval_service.py`),
 so `adk eval` exits 1 with no summary and no result file for ANY case. This
-wrapper recognises the message and names the cause. Main after 2.13.0
-(`94eb6c4fc`) records the silent turn as an invocation with no final response
-instead, which a trajectory-only metric passes; only a response metric or a
-rubric catches it there.
+wrapper recognises the message and names the cause. 2.14.0 (`94eb6c4fc`)
+records the silent turn as an invocation with no final response instead, which
+a trajectory-only metric passes; only a response metric or a rubric catches it
+there.
 """
 
 from __future__ import annotations
@@ -68,7 +80,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
 from adk_skills.adk_subprocess import describe_runner, run_adk_eval  # noqa: E402
 from adk_skills.env import (  # noqa: E402
-    ADK_REQUIREMENT, detect_backend, resolve_runner, version_is_supported,
+    ADK_REQUIREMENT, detect_backend, pinned_adk_version, resolve_runner, version_at_least,
+    version_is_parsable, version_is_supported,
 )
 from adk_skills.eval_config import load_config  # noqa: E402
 from adk_skills.evalset import load_evalset  # noqa: E402
@@ -86,17 +99,35 @@ EXIT_CODE_NOTE = ("bare `adk eval` exits 0 on every version through 2.12.0 and e
 
 
 #: Shown by `--dry-run`.
-PARALLELISM_NOTE = ("`adk eval --parallelism N` and a top-level `parallelism` key exist on "
-                    "main after 2.13.0 (`e9e8f6156`: flag or argument > config key > default "
-                    "4); through 2.13.0 cases run 4 at a time and the key is ignored")
+PARALLELISM_NOTE = ("`adk eval --parallelism N` (--parallelism N here) and a top-level "
+                    "`parallelism` key are read from 2.14.0 (`e9e8f6156`: flag or argument > "
+                    "config key > default 4); through 2.13.0 cases run 4 at a time and the "
+                    "key is ignored")
+
+
+#: Shown by `--dry-run`.
+NUM_RUNS_NOTE = ("`adk eval --num_runs N` (--num-runs N here, 2.14.0 and later) runs every "
+                 "case N times in one call, overriding multi_run_config.num_runs, and writes "
+                 "one result file with a repetition_index per run; --runs N repeats the whole "
+                 "call on every version and keeps one result file per run")
 
 
 #: Shown by `--dry-run`.
 SILENT_TURN_NOTE = ("through 2.13.0 a user turn the agent answers with no event aborts the "
                     "whole run (ValueError \"Inferences should match conversations in eval "
-                    "case\"; no summary, no result file for any case); main after 2.13.0 "
-                    "(`94eb6c4fc`) records it as a turn with no final response, which a "
-                    "trajectory-only metric passes")
+                    "case\"; no summary, no result file for any case); fixed in 2.14.0 "
+                    "(`94eb6c4fc`), which records it as a turn with no final response, which "
+                    "a trajectory-only metric passes")
+
+#: Flags `adk eval` has only from 2.14.0, with what to do on an older runner.
+NEW_IN_214 = {
+    "--num-runs": "`adk eval --num_runs` is new in 2.14.0; use --runs N, which repeats the "
+                  "whole set and keeps each run's results for pass_at_k.py",
+    "--parallelism": "`adk eval --parallelism` is new in 2.14.0; through 2.13.0 cases run 4 "
+                     "at a time, so split the evalset or select cases with --cases",
+    "--storage file://": "a file:// storage URI is new in 2.14.0; through 2.13.0 "
+                         "--eval_storage_uri takes gs://<bucket> only",
+}
 
 #: (substring of `adk eval` output, what it means and what to do). Checked when a
 #: run fails before writing any result file.
@@ -106,10 +137,46 @@ FAILURE_HINTS: tuple[tuple[str, str], ...] = (
      "yielding, or a model reply with no content), so ADK through 2.13.0 dropped the turn "
      "and the scorer rejected the case; this aborts the whole `adk eval` call, so no case "
      "was scored. Find the case with `adk run` or /adk:agent-debug, make the agent always "
-     "answer (or remove that turn), or run the cases one at a time with --cases. Main "
-     "after 2.13.0 (`94eb6c4fc`) scores such a turn as one with no final response; add a "
+     "answer (or remove that turn), or run the cases one at a time with --cases. Fixed in "
+     "2.14.0 (`94eb6c4fc`), which scores such a turn as one with no final response; add a "
      "response metric or a rubric so it fails there instead of passing"),
 )
+
+
+def _project_pin(layout) -> str | None:
+    """The lowest ADK the project's pyproject.toml / requirements*.txt allow."""
+    root = Path(layout.project_root or layout.agent_dir or ".")
+    texts = []
+    for folder in {root, Path(layout.agent_dir or root)}:
+        for name in ("pyproject.toml", "requirements.txt", "requirements-dev.txt"):
+            candidate = folder / name
+            if candidate.is_file():
+                try:
+                    texts.append(candidate.read_text(encoding="utf-8"))
+                except (OSError, UnicodeDecodeError):
+                    pass
+    return pinned_adk_version(*texts) if texts else None
+
+
+def refuse_new_flags(args, version: str | None, pin: str | None) -> str | None:
+    """Why the 2.14.0-only flags cannot run here, or None. A probed runner
+    decides; without one a project pin below 2.14 does; an unparsable version
+    (`main`) is taken as newer."""
+    asked = []
+    if args.num_runs is not None:
+        asked.append("--num-runs")
+    if args.parallelism is not None:
+        asked.append("--parallelism")
+    if args.storage and args.storage.startswith("file://"):
+        asked.append("--storage file://")
+    if not asked:
+        return None
+    decided, label = (version, f"the runner is ADK {version}") if version else (
+        pin, f"the project pins google-adk {pin}")
+    if not decided or not version_is_parsable(decided) or version_at_least(decided, "2.14"):
+        return None
+    return "; ".join(f"{flag} needs ADK 2.14.0 or later and {label}: {NEW_IN_214[flag]}"
+                     for flag in asked)
 
 
 def failure_hint(output: str) -> str | None:
@@ -183,10 +250,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--config", help="eval config (required by the recipes layout)")
     parser.add_argument("--cases", help="comma-separated eval ids to run")
     parser.add_argument("--runs", type=int, default=1, help="repeat the whole set N times, for pass@k")
-    parser.add_argument("--detailed", action="store_true", help="pass --print_detailed_results")
+    parser.add_argument("--num-runs", type=int, metavar="N",
+                        help="adk eval --num_runs N (ADK 2.14.0+): run every case N times in "
+                             "one call; overrides multi_run_config.num_runs")
+    parser.add_argument("--parallelism", type=int, metavar="N",
+                        help="adk eval --parallelism N (ADK 2.14.0+): cases run at once; "
+                             "beats the config's `parallelism` key (default 4)")
+    parser.add_argument("--print-detailed-results", "--detailed", action="store_true",
+                        dest="detailed", help="pass --print_detailed_results (every version)")
     parser.add_argument("--storage",
-                        help="--eval_storage_uri: gs://bucket/prefix on released ADK (through "
-                             "2.13.0); main after 2.13.0 also takes file:///abs/dir and reads "
+                        help="--eval_storage_uri: gs://bucket/prefix on every version (through "
+                             "2.13.0 only gs://); 2.14.0 also takes file:///abs/dir and reads "
                              "ADK_EVAL_STORAGE_URI when the flag is absent")
     parser.add_argument("--not-evaluated", choices=("fail", "warn"), default="fail",
                         help="how to treat cases that were never scored (default: fail)")
@@ -205,6 +279,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.min_pass_rate is not None and not 0.0 <= args.min_pass_rate <= 1.0:
         print("error: --min-pass-rate is a fraction between 0 and 1", file=sys.stderr)
         return EXIT_USAGE
+    for flag, value in (("--num-runs", args.num_runs), ("--parallelism", args.parallelism)):
+        if value is not None and value < 1:
+            print(f"error: {flag} must be at least 1 (adk eval rejects {value})", file=sys.stderr)
+            return EXIT_USAGE
 
     layout = detect_layout(target)
     if not layout.agent_dir:
@@ -256,6 +334,10 @@ def main(argv: list[str] | None = None) -> int:
         # Show the command before any credential gate: the point of a dry run is
         # to see what would run, including on a machine that cannot run it.
         runner = resolve_runner(layout.agent_dir, layout.project_root, probe=False)
+        refusal = refuse_new_flags(args, runner.adk_version, _project_pin(layout))
+        if refusal:
+            print(f"error: {refusal}", file=sys.stderr)
+            return EXIT_USAGE
         prefix = runner.adk_argv() if runner.available else ["adk"]
         for run_index in range(args.runs):
             for evalset in evalsets:
@@ -267,13 +349,21 @@ def main(argv: list[str] | None = None) -> int:
                     command.append("--print_detailed_results")
                 if args.storage:
                     command.append(f"--eval_storage_uri={args.storage}")
+                if args.num_runs is not None:
+                    command.append(f"--num_runs={args.num_runs}")
+                if args.parallelism is not None:
+                    command.append(f"--parallelism={args.parallelism}")
                 print(" ".join(command))
         if not runner.available:
             print("note: no interpreter with google.adk was found; the command above assumes "
                   "`adk` on PATH", file=sys.stderr)
         print(f"note: {EXIT_CODE_NOTE}", file=sys.stderr)
+        print(f"note: {NUM_RUNS_NOTE}", file=sys.stderr)
         print(f"note: {PARALLELISM_NOTE}", file=sys.stderr)
         print(f"note: {SILENT_TURN_NOTE}", file=sys.stderr)
+        if args.detailed:
+            print("note: --print_detailed_results prints per-metric detail and informational "
+                  "cross-run values (every version)", file=sys.stderr)
         if args.min_pass_rate is not None:
             print(f"note: gating on a pass rate of at least {args.min_pass_rate:.1%}",
                   file=sys.stderr)
@@ -298,6 +388,10 @@ def main(argv: list[str] | None = None) -> int:
     if runner.adk_version and not version_is_supported(runner.adk_version):
         print(f"error: ADK {runner.adk_version} found; these skills target 2.x", file=sys.stderr)
         return EXIT_USAGE
+    refusal = refuse_new_flags(args, runner.adk_version, _project_pin(layout))
+    if refusal:
+        print(f"error: {refusal}", file=sys.stderr)
+        return EXIT_USAGE
 
     runs: list[dict] = []
     totals = {"passed": 0, "failed": 0, "not_evaluated": 0}
@@ -308,7 +402,7 @@ def main(argv: list[str] | None = None) -> int:
             outcome = run_adk_eval(
                 layout.agent_dir, [str(evalset)], runner=runner, config=config,
                 cases=cases, detailed=args.detailed, storage_uri=args.storage,
-                timeout=args.timeout,
+                timeout=args.timeout, num_runs=args.num_runs, parallelism=args.parallelism,
             )
             runs.append({
                 "run": run_index + 1,

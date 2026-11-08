@@ -139,8 +139,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="ConversationGenerationConfig JSON "
                              "(gen_sim_config.py --kind generate writes one)")
     parser.add_argument("--storage",
-                        help="--eval_storage_uri: gs://bucket/prefix on released ADK (through "
-                             "2.13.0); main after 2.13.0 also takes file:///abs/dir and reads "
+                        help="--eval_storage_uri: gs://bucket/prefix on every version (through "
+                             "2.13.0 only gs://); 2.14.0 also takes file:///abs/dir and reads "
                              "ADK_EVAL_STORAGE_URI when the flag is absent")
     parser.add_argument("--timeout", type=float, default=1800.0)
     parser.add_argument("--dry-run", action="store_true",

@@ -107,7 +107,7 @@ Under both: `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens` and
 the text: a truncated response and a refused one look similar in prose and are
 different problems.
 
-**Coming after 2.13.0 (unreleased main).** Under schema v2 only, main
+**New in 2.14.0.** Under schema v2 only, 2.14.0
 (`ad467193e`, `7367645c5`) adds the semconv-genai token metrics: counters
 `gen_ai.client.inference.usage.{input_tokens,output_tokens,cache_read.input_tokens,cache_write.input_tokens,reasoning.output_tokens}`
 split by `gen_ai.token.modality`, and histograms
@@ -115,8 +115,8 @@ split by `gen_ai.token.modality`, and histograms
 `gen_ai.client.token.usage`; failed calls record 0 under modality `unknown`.
 Spans that end in an error, and compaction failures, carry `error.type`
 (`a96fc11b5`, `8038bd7f4`), which is the attribute to filter on when a run
-failed without a useful message. Through 2.13.0 neither exists. Checked again at
-`ee8720162`: main measures streaming latency (`e0b812a3d`) with two histograms in
+failed without a useful message. Through 2.13.0 neither exists. 2.14.0 also
+measures streaming latency (`e0b812a3d`) with two histograms in
 seconds, `gen_ai.client.inference.time_to_first_chunk` (from the span's start) and
 `gen_ai.client.inference.time_per_output_chunk` (between chunks), recorded only
 for SSE streaming (`StreamingMode.SSE`), not under `run_live`, and not when
@@ -125,20 +125,19 @@ streamed call's `generate_content` span now records the aggregated answer, not
 each partial chunk (`80a44111c`), so through 2.13.0 expect one output message per
 chunk on a streamed span (duplicated text with LiteLlm) and read the final event
 instead.
-Checked again at `70e1cbde7` (2026-11-04): every `get_fast_api_app()` server
-(`adk web`, `adk api_server`, a deployed container) now continues an inbound W3C
+From 2.14.0 every `get_fast_api_app()` server
+(`adk web`, `adk api_server`, a deployed container) continues an inbound W3C
 `traceparent` / `tracestate` and reads `baggage` (`f27b8f105`), so ADK's spans
 join the caller's trace instead of starting a new one; through 2.13.0 only the
 Gemini Enterprise path did. On Agent Engine its own header still wins. One
 behaviour change to know when spans go missing: an inbound `traceparent` whose
 flags are `00` (not sampled) makes the default sampler drop every ADK span of
 that request.
-Checked again at `175682204` (2026-11-05), main only: main's own
-`gen_ai.client.inference.*` token counters (above) were skipped whenever
-`opentelemetry-instrumentation-google-genai` 0.7b2 was installed, and are
-recorded again (`94be06f6e`; 2.13.0 has none of them either way); and
-`SqliteSpanExporter(db_path=...)` (`google.adk.telemetry.sqlite_span_exporter`)
-now stores span status and events, adding three columns to an existing file on
+In 2.14.0 the `gen_ai.client.inference.*` token counters (above) are recorded
+even when `opentelemetry-instrumentation-google-genai` 0.7b2 is installed
+(`94be06f6e`, cherry-picked as `eb20e1563`; 2.13.0 has none of them either way),
+and `SqliteSpanExporter(db_path=...)` (`google.adk.telemetry.sqlite_span_exporter`)
+stores span status and events, adding three columns to an existing file on
 open (`28743ecd5`). Through 2.13.0 a span read back from that file has no
 error status and no events, so an error trace looks clean there.
 
@@ -200,12 +199,11 @@ Sources: `adk-python: cli/cli.py` (`_print_event`, `--jsonl`), `events/event.py`
 2.13.0 wheel, and the span tree measured on 2.12.0 and 2.13.0 with an in-memory
 exporter (schema v2 is `adk-python` commit `7838488`, in `v2.13.0`);
 `adk-docs: docs/observability/*`, `docs/integrations/weave.md` (Agent Lens,
-`cc53b6c14`); main after 2.13.0: the four telemetry commits above, read at
-`dfd534a88`; `telemetry/_metrics.py` and `telemetry/_instrumentation.py`
-(`e0b812a3d`, `80a44111c`) at `ee8720162`, post-tag. `cli/fast_api.py` and
-`telemetry/_agent_engine.py` (`f27b8f105`) at `70e1cbde7`, post-tag. `telemetry/_genai_instrumentor.py`
-(`94be06f6e`) and `telemetry/sqlite_span_exporter.py` (`28743ecd5`) at
-`175682204`, post-tag; `SqliteSpanExporter(*, db_path)` read in the 2.13.0 wheel. The reasoning-trace / system-trace
+`cc53b6c14`); in 2.14.0 (tag `93814c347`): the four telemetry commits above (read at
+`dfd534a88`), `telemetry/_metrics.py` and `telemetry/_instrumentation.py`
+(`e0b812a3d`, `80a44111c`), `cli/fast_api.py` and
+`telemetry/_agent_engine.py` (`f27b8f105`), `telemetry/_genai_instrumentor.py`
+(`eb20e1563`) and `telemetry/sqlite_span_exporter.py` (`28743ecd5`); `SqliteSpanExporter(*, db_path)` read in the 2.13.0 wheel. The reasoning-trace / system-trace
 distinction is paraphrased from Vlad Kolesnikov, "From 'vibe checks' to
 continuous evaluation: engineering reliable AI agents", Google Cloud blog,
 2026-02-28,

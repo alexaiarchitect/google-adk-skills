@@ -31,7 +31,8 @@ from .tools_ast import (
     LLM_AGENT_CALLS, PLUGIN_EXPORTS, ModuleFacts, agent_tool_memory_findings,
     parallel_worker_findings,
     builtin_model_tools, cache_suite_findings,
-    compaction_suite_findings, extract_module, skill_lifecycle_findings, tool_resolver,
+    compaction_suite_findings, enum_tool_arg_findings, extract_module,
+    skill_lifecycle_findings, stale_marker_findings, thought_grading_findings, tool_resolver,
 )
 
 ALL_FOCUS = ("layout", "env", "agent", "evalsets", "configs", "results", "coverage", "ci")
@@ -513,6 +514,15 @@ class Discovery:
                 adk_version=self.adk_version))
             report.extend(agent_tool_memory_findings(self.facts, adk_version=self.adk_version))
             report.extend(parallel_worker_findings(self.facts, adk_version=self.adk_version))
+            report.extend(enum_tool_arg_findings(
+                self.facts, adk_version=self.adk_version,
+                arg_validation=dotenv_flag(self.layout.agent_dir,
+                                           "ADK_ENABLE_FUNCTION_TOOL_ARG_VALIDATION")))
+            # None when configs were not looked for: then "no config" is unknown.
+            configs = list(self.configs.values()) if "configs" in self.focus else None
+            report.extend(thought_grading_findings(self.facts, configs,
+                                                   adk_version=self.adk_version))
+            report.extend(stale_marker_findings(self.facts))
 
     def _add_plugin_version_findings(self, report: GapReport) -> None:
         """AGT066: a plugin the project imports is newer than the runner."""

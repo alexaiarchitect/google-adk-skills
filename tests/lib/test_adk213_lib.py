@@ -11,22 +11,22 @@ from adk_skills import ADK_TARGET
 from adk_skills.env import ADK_REQUIREMENT, pinned_adk_version, version_at_least
 
 
-def test_the_target_release_is_2_13():
-    assert ADK_TARGET == "2.13"
-    assert ADK_REQUIREMENT == "google-adk[eval]==2.13.*"
+def test_the_target_release_is_2_14():
+    assert ADK_TARGET == "2.14"
+    assert ADK_REQUIREMENT == "google-adk[eval]==2.14.*"
 
 
 def test_the_fake_runner_reports_the_target(fixtures):
     text = (fixtures / "bin" / "fake_adk.py").read_text()
-    assert '"FAKE_ADK_VERSION", "2.13.0"' in text
+    assert '"FAKE_ADK_VERSION", "2.14.0"' in text
 
 
 def test_the_recipes_scaffold_pins_the_target(plugin_root):
     recipes = plugin_root / "skills/agent-create/assets/templates/recipes"
     for name in ("pyproject.toml.tmpl", "README.md.tmpl"):
         text = (recipes / name).read_text()
-        assert "google-adk[eval]>=2.13,<3" in text
-        assert pinned_adk_version(text) == "2.13"
+        assert "google-adk[eval]>=2.14,<3" in text
+        assert pinned_adk_version(text) == "2.14"
 
 
 @pytest.mark.parametrize("text, expected", [
@@ -90,9 +90,9 @@ def test_multi_run_config_is_an_info_not_an_unknown_key():
     }})
     [info] = _ids(report, "CFG072")
     assert info.severity == "info"
-    assert info.message == ("multi_run_config is read only by ADK main after 2.13.0 "
-                            "(unreleased); every released version drops it silently, so it "
-                            "gates nothing yet")
+    assert info.message == ("multi_run_config: ADK through 2.13.0 ignores it entirely (each "
+                            "case runs once; runner 2.13.0); `adk eval` reads it from 2.14.0 "
+                            "(`7f3517e43`)")
     assert not _ids(report, "CFG073") and not _ids(report, "CFG004")
 
 

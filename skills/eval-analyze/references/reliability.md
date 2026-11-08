@@ -27,6 +27,26 @@ The gap between them is **fragility**. A case at `pass@1 = 0.40` and
 `pass@5 = 1.00` is not reliable; it is a case that nearly always passes *if you
 run it five times*, which no user does.
 
+## pass^k, and ADK's own repeated runs
+
+pass@k measures **capability**: can the agent ever get it right. Its partner
+**pass^k** = C(c, k) / C(n, k) is the chance that k attempts *all* pass —
+**reliability**, what a user who comes back k times sees. At k = 1 both equal
+the pass rate. A pass^k well below pass@k marks a case the agent can pass but
+not consistently: flaky rather than wrong, so work on the variance (below), not
+on the capability.
+
+ADK 2.14.0 repeats cases itself: `adk eval --num_runs N` (`run_evals.py
+--num-runs N`) or `multi_run_config.num_runs` writes one result file with a
+`repetition_index` per run, and `cross_run_criteria` (`pass_rate` with a
+`threshold`) gives the cross-run verdict. Main after 2.14.0 (`5c7a8297e`) adds
+`pass_at_k` and `pass_hat_k` criteria; without a `threshold` they are
+**informational** — they never pass or fail a case, and their value is printed
+only with `--print_detailed_results` (`run_evals.py --print-detailed-results`).
+2.14.0 refuses them at load (`CFG078`), and 2.13.0 ignores `multi_run_config`
+altogether. `run_evals.py --runs N` repeats the whole call on every version and
+keeps one result file per run, which is what `pass_at_k.py` reads.
+
 ## Verdicts
 
 | pass@1 | Verdict | Reading |
@@ -123,7 +143,10 @@ nothing that one green run before it did not.
 ---
 
 Sources: this plugin's `lib/adk_skills/passk.py`;
-`adk-python: evaluation/agent_evaluator.py` (num_runs averaging). Speed changes:
+`adk-python: evaluation/agent_evaluator.py` (num_runs averaging, unchanged in
+2.14.0), `evaluation/eval_config.py` (`MultiRunConfig`, 2.14.0 wheel; `PassKMultiRunCriterion`
+and the pass^k formula on main `efc7717bf`, `5c7a8297e`),
+`docs/guides/evaluation/eval_config/index.md` there (capability versus reliability reading). Speed changes:
 Weale, Yang and Biernat, "Optimizing a 200,000-line Python codebase overnight with
 Gemini 4 Argon", Google Developers Blog, 2026-10-13,
 https://developers.googleblog.com/optimizing-a-200000-line-python-codebase-overnight-with-gemini-4-argon/
