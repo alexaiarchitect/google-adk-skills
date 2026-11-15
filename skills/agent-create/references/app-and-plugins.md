@@ -80,7 +80,7 @@ Built-ins worth knowing — **and where each one actually imports from**, becaus
 - **Integrations** (Teams and fsspec are experimental): `TeamsRunner` (`c4376a657`, `google-adk[teams]`) serves a runner to Microsoft Teams; `FsspecArtifactService` (`6bf806a01`, behind `FSSPEC_ARTIFACT_SERVICE`, `google-adk[fsspec]`) reads and lists artifacts over fsspec but cannot save; `MongoDbMemoryService(retrieval_mode=..., memory_ttl_days=...)` (`1c84bb955`) adds vector recall and expiry; `OpenAIDecisionsClassifier` (`aa98d18`); classifier calls carry `google-adk-classifier/<version>+<kind>` labels (`7bfe227f0`); eval-view SQL moves to template files (`6b0171729`) and gains `eval_view_mode` (`5762ef81f`).
 - **A2A graduates** (`95d4a5660`): no experimental warning on `RemoteA2aAgent` and friends ([workflow-graphs.md](workflow-graphs.md)).
 
-### Coming after 2.14.1 (unreleased main, checked at `287c0b0e6`)
+### Coming after 2.14.1 (unreleased main, checked at `13b6ae89c`)
 
 - **BigQuery eval views** (`10b716235`, `16898f30c`, `5e83dd5b2`): failed tool calls get `{"error": ...}` responses, human-in-the-loop and transfer requests stop counting as tool calls, a turn with a truncated payload is not eval-ready, protected columns cannot be denied, and the eval query builders are exported without the BigQuery extra.
 - **`append_event` isolates what it stores** (`a0339b776`): `InMemorySessionService` keeps copies, so mutating an event or session after appending it no longer rewrites history (a test relying on that breaks on main).
@@ -172,7 +172,12 @@ what its task needs, block a risky call before it runs (a callback or plugin tha
 denies a call the user's request does not justify), require a person's approval
 for high-impact actions such as payments, outbound email or data sharing, and
 treat a detector reading traces afterwards as the last layer: it reports, it
-does not block.
+does not block. Scope data tools the same way. In Google's hands-on anomaly-detection
+walkthrough (Rajagopal and Luan, below) the demo agent's flaw is a generic
+table reader that can also reach a payroll table, which no written guardrail
+had foreseen: give a data tool an explicit allow-list of the tables or endpoints
+its task needs and refuse the rest inside the tool, since an unrestricted reader
+is exactly the finding a detector hands you later.
 
 **Policies are contracts.** An instruction ("never approve above the limit") is a soft constraint that an injected prompt, a prompt rewrite or a model upgrade can undo. A rule that must hold lives outside the model: a `before_tool_callback` or plugin that checks tool arguments against fixed bounds, a deterministic gateway for secrets and jailbreak phrasing, Model Armor, a sandboxed code executor for generated code. Test the enforcement directly — a blocked token, a hijack prompt, an out-of-bounds update, an allowed one — and the agent end to end with the policy-contract behaviour from `gen_test_eval.py --behavioral` (`/adk:eval-create` `behavioral-tests.md`).
 
@@ -238,4 +243,4 @@ https://cloud.google.com/blog/topics/developers-practitioners/the-devfest-commun
 `utils/_callback_pipeline.py` (`36cb10ddc`), `labs/classifiers/` (`7bfe227f0`),
 `integrations/mongodb/_memory_service.py` (`1c84bb955`), all in 2.14.0;
 `plugins/reflect_retry_tool_plugin.py` (`03b4fbcee`; the `TypeError` measured on 2.9.2 and 2.13.0, the kwargs accepted on 2.14.0); `plugins/bigquery_agent_analytics_plugin.py` and `plugins/_bigquery_agent_analytics_sql_utils.py` (`10b716235`, `16898f30c`, `5e83dd5b2`, main-only; `eval_view_mode` is `5762ef81f`, in 2.14.0).
-Main-only at `287c0b0e6`: `tools/agent_tool.py`, `agents/invocation_context.py` and the BigQuery plugin (`5ce1d0c15`), `telemetry/_serialization.py` and `utils/_credential_names.py` (`b6952874a`); `after_agent_callback` adding an event measured on 2.9.2 and 2.14.1; `table_id`, `event_denylist`, `content_formatter` read at tag `v2.14.1`. Tiered layers: Nakul Javali, "How Agent Anomaly Detection scores on benchmarks we didn't write", Google Developers Blog, 2026-11-12, https://developers.googleblog.com/how-agent-anomaly-detection-scores-on-benchmarks-we-didnt-write/. Conversation logging: Kate Grinevskaja and Snigdha Jha, "New AI agent observability and governance across BigQuery and Looker", Google Cloud Blog, 2026-11-14, https://cloud.google.com/blog/products/data-analytics/enterprise-ai-agent-observability-with-bigquery-and-looker (both paraphrased; no figures reproduced).
+Main-only at `287c0b0e6`: `tools/agent_tool.py`, `agents/invocation_context.py` and the BigQuery plugin (`5ce1d0c15`), `telemetry/_serialization.py` and `utils/_credential_names.py` (`b6952874a`); `after_agent_callback` adding an event measured on 2.9.2 and 2.14.1; `table_id`, `event_denylist`, `content_formatter` read at tag `v2.14.1`. Tiered layers: Nakul Javali, "How Agent Anomaly Detection scores on benchmarks we didn't write", Google Developers Blog, 2026-11-12, https://developers.googleblog.com/how-agent-anomaly-detection-scores-on-benchmarks-we-didnt-write/. Conversation logging: Kate Grinevskaja and Snigdha Jha, "New AI agent observability and governance across BigQuery and Looker", Google Cloud Blog, 2026-11-14, https://cloud.google.com/blog/products/data-analytics/enterprise-ai-agent-observability-with-bigquery-and-looker. Tool scoping: Achuth Narayan Rajagopal and Derek Luan, "Securing Your Agents: A Hands-On Guide to Agent Anomaly Detection", Google Developers Blog, 2026-11-16, https://developers.googleblog.com/securing-your-agents-a-hands-on-guide-to-agent-anomaly-detection/ (all three paraphrased; no figures reproduced).

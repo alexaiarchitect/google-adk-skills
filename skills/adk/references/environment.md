@@ -160,6 +160,11 @@ pip-installs wheels, sdists and `pyproject.toml` projects (`bd77f3f2c`,
 Import the BigQuery toolset from `google.adk.integrations.bigquery`:
 `google.adk.tools.bigquery` is a deprecated shim that warns on 2.9.2 and 2.14.0.
 There is no `google-adk[gke]` extra; the GKE code executor needs `[extensions]`.
+Hosting a long-running agent yourself (GKE, Cloud Run) is sized per open
+session, not per request: keep session state in a persistent session service so a
+suspended or rescheduled process loses nothing, and measure prompts per hour from
+the gateway logs over a week before choosing where sessions live
+(`/adk:agent-create` `state-and-memory.md`).
 
 ## Naming the app directory
 
@@ -205,4 +210,5 @@ https://developers.googleblog.com/optimizing-a-200000-line-python-codebase-overn
 `adk-recipes: AGENTS.md` (model deprecations), recipe `.env.example` files;
 `adk-docs: docs/api-reference/cli/` (`2af9bb10d`, the `agent_engine` default),
 `docs/integrations/bigquery.md` and `gke-code-executor.md` (`ba6f5f826`; the shim warning measured on 2.9.2 and 2.14.0).
+Session hosting: Drake Williams and Ivan Nardini, "Agents are sessions, not requests: size GKE node pools for AI agent sessions", Google Developers Blog, 2026-11-16, https://developers.googleblog.com/agents-are-sessions-not-requests-size-gke-node-pools-for-ai-agent-sessions/ (no ADK content; credited for the measurement advice; paraphrased, no figures reproduced).
 2.14.1: `git diff v2.14.0 v2.14.1 -- src` (tag `ae1265b13`) touches only `cli/api_server.py` (`87e53990a`) and `version.py`.

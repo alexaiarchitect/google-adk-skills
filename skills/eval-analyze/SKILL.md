@@ -191,8 +191,8 @@ no `threshold` never fails a case, and multi-run results carry per-case
 
 - [ ] Every failing case has a quadrant and a divergence point.
 - [ ] NOT_EVALUATED cases were reported separately, with a likely cause.
-- [ ] Efficiency values were reported apart from the verdicts, and counted in
-      neither the passed nor the failed total.
+- [ ] Efficiency values were reported apart from the verdicts, in neither total.
+- [ ] With repeated runs, the reply says whether failures concentrate in a few cases or spread across all (the per-criterion mean over cases).
 - [ ] Failed rubrics were named by id, not counted.
 - [ ] Where reliability matters, `pass@1` was reported, not just `pass@k`, and
       the reply itself says what the run count can and cannot tell apart

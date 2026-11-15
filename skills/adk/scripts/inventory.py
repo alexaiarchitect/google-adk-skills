@@ -127,6 +127,7 @@ def config_facts(layout: Any) -> dict[str, Any]:
     configs: list[str] = []
     deterministic = False
     judged = False
+    tiers: list[str] = []
     for path in layout.configs:
         if Path(path).suffix != ".json":
             continue                      # `.yaml` here is a foreign config
@@ -138,13 +139,15 @@ def config_facts(layout: Any) -> dict[str, Any]:
         metrics.extend(names)
         if any(name in DETERMINISTIC_METRICS for name in names):
             deterministic = True
-        if loaded.cost() != "free":
+        tiers.append(loaded.cost())
+        if tiers[-1] != "free":
             judged = True
     unique = sorted(set(metrics))
     return {
         "configs": [Path(p).name for p in configs],
         "metrics": unique,
-        "cost_tier": cost_tier(unique) if unique else "free",
+        "cost_tier": max([cost_tier(unique) if unique else "free", *tiers],
+                          key=("free", "judge", "vertex").index),
         "deterministic_config": deterministic,
         "judged_config": judged,
     }

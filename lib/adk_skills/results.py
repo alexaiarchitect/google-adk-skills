@@ -63,12 +63,19 @@ present: `multi_run_case_summaries`, ADK's own per-case verdict across the runs
 a single run; `null` or absent leaves `RunResult.multi_run_summaries` None and
 everything else unchanged. When it is there, the analyzers prefer it to their
 own aggregation of the repeated entries.
+
+The mean of each cross-run criterion over the eval set's cases, which `adk eval`
+prints under the set's pass/fail counts on main after 2.14.1 (`b64b540c1`), is
+printed only, never persisted: `summarize_cross_run_criteria` recomputes it from
+the per-case `cross_run_results`, and `format_cross_run_criterion` renders ADK's
+line.
 """
 
 from __future__ import annotations
 
 import json
 import re
+import statistics
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
 from typing import Any, Iterable
@@ -349,6 +356,94 @@ class MultiRunSummary:
         }
 
 
+#: How to read the per-criterion means over an eval set (printed once under them).
+CROSS_RUN_MEANS_READING = (
+    "Reading the pair: with the same mean pass rate, a lower mean pass^k means the failures "
+    "are concentrated in a few cases rather than spread across all of them.")
+
+
+def cross_run_means_reading(means: Iterable[CrossRunCriterionSummary]) -> str | None:
+    # The reading sentence, only when a pass@k or pass^k mean is there to compare with.
+    if any(m.name.startswith(("pass^", "pass@")) for m in means):
+        return CROSS_RUN_MEANS_READING
+    return None
+
+
+
+@dataclass
+class CrossRunCriterionSummary:
+    """One cross-run criterion's mean over an eval set's cases, as `adk eval`
+    prints it on main after 2.14.1 (`CrossRunCriterionSummary`, `b64b540c1`)."""
+    name: str
+    mean: float | None
+    num_cases_with_value: int
+    num_cases: int
+
+    @property
+    def line(self) -> str:
+        return format_cross_run_criterion(self)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {**asdict(self), "line": self.line}
+
+
+def _cross_run_entries(case: Any) -> list[tuple[str, float | None]]:
+    """(name, value) of a case's cross-run results, from a `MultiRunSummary`,
+    a `CaseReliability`, a dict, or a bare list of results."""
+    entries = case.get("cross_run_results") if isinstance(case, dict) else (
+        case if isinstance(case, list) else getattr(case, "cross_run_results", None))
+    out = []
+    for entry in entries or []:
+        if isinstance(entry, dict):
+            name, value = entry.get("name"), entry.get("value")
+        else:
+            name, value = getattr(entry, "name", None), getattr(entry, "value", None)
+        number = _number(value)
+        out.append((str(name), number))
+    return out
+
+
+def summarize_cross_run_criteria(cases: Iterable[Any]) -> list[CrossRunCriterionSummary]:
+    """The mean of each cross-run criterion over one eval set's cases, in config
+    order, the way `adk eval` computes it on main after 2.14.1 (`b64b540c1`).
+
+    The i-th cross-run result of every case is the same criterion, so results are
+    grouped by (position, name). A `None` value (fewer decided runs than the
+    criterion's k, or no decided run) is left out of the mean, and so is a case
+    with no cross-run results at all (run once and not judged), which still counts
+    in `num_cases`. Empty when no case has a cross-run result.
+    """
+    case_list = list(cases)
+    values: dict[tuple[int, str], list[float]] = {}
+    for case in case_list:
+        for index, (name, value) in enumerate(_cross_run_entries(case)):
+            bucket = values.setdefault((index, name), [])
+            if value is not None:
+                bucket.append(value)
+    return [
+        CrossRunCriterionSummary(
+            name=name,
+            mean=statistics.mean(found) if found else None,
+            num_cases_with_value=len(found),
+            num_cases=len(case_list),
+        )
+        for (_, name), found in sorted(values.items())
+    ]
+
+
+def format_cross_run_criterion(summary: CrossRunCriterionSummary) -> str:
+    """ADK's line for one criterion's mean over the eval set:
+    `pass_rate: 0.75 (mean over 2 cases)`, `pass^2: 1.00 (mean over 1 of 2 cases)`,
+    `pass_rate: 0.67 (mean over 1 case)`, `pass_rate: n/a (no case had a value)`."""
+    if summary.mean is None:
+        return f"{summary.name}: n/a (no case had a value)"
+    if summary.num_cases_with_value == summary.num_cases:
+        cases = "1 case" if summary.num_cases == 1 else f"{summary.num_cases} cases"
+    else:
+        cases = f"{summary.num_cases_with_value} of {summary.num_cases} cases"
+    return f"{summary.name}: {summary.mean:.2f} (mean over {cases})"
+
+
 def run_strip(group: Iterable[CaseResult]) -> str:
     """One letter per run, in run order, the way main's summary table prints
     it: P passed, F failed, C crashed (failed with no metric result), - neither."""
@@ -508,6 +603,8 @@ class RunResult:
             out["multi_run_case_summaries"] = [
                 {**s.to_dict(), "runs": run_strip(groups.get(s.eval_id, []))}
                 for s in self.multi_run_summaries]
+            out["cross_run_means"] = [
+                m.to_dict() for m in summarize_cross_run_criteria(self.multi_run_summaries)]
         return out
 
     def to_dict(self) -> dict[str, Any]:

@@ -97,7 +97,8 @@ is truncated or wrong, and nothing warns: ADK accepts
 (measured on 2.9.2 and 2.13.0). `AGT084` (info) reports a cap below 1024 on an
 agent whose model id is in the plugin's thinking family — `gemini-2.5-*`, every
 `gemini-3*` and `gemini-4*` text model (`gemini-4-carbon`, the `long-horizon-harness`
-recipe's default root model, and `gemini-4-argon`), and the `-latest` aliases (adk-docs lists no thinking
+recipe's default root model, `gemini-4-argon`, and `gemini-4-hydrogen`, the
+`ambient-quality-agent` recipe's review model from v0.4.0), and the `-latest` aliases (adk-docs lists no thinking
 ids, so the family is this plugin's, from the Gemini thinking behaviour the
 article describes). A config that sets `thinking_budget=0` or
 `thinking_level=MINIMAL` is exempt; an id that only resolves at runtime is
@@ -179,4 +180,8 @@ https://developers.googleblog.com/cost-per-task-using-cheap-classifiers-to-route
 2.9.2, 2.13.0 and 2.14.0 with a thought part), `planners/plan_re_act_planner.py`,
 `a2a/agent/_remote_a2a_agent.py`; the fix `dd7161f7a` read on main `efc7717bf`.
 Gemini 4 ids: `adk-recipes: core/python/long-horizon-harness` (`4509af199`, `LHA_ROOT_MODEL`
-and `horizon/models/registry.py`) at `e05958ea5`; adk-docs names neither id.
+and `horizon/models/registry.py`) at `e05958ea5`; `gemini-4-hydrogen`: `adk-recipes:
+core/python/ambient-quality-agent/.env.example` (v0.4.0, `AQA_REVIEW_MODEL`) at `ead8d7f74`, and as
+the id's source only (Gemini API through the Interactions API and AI Studio), "Gemini 4 Hydrogen: a
+faster model for general purpose robotics", Google Developers Blog, 2026-11-17,
+https://developers.googleblog.com/gemini-hydrogen-for-robotics/; adk-docs names none of the three ids.

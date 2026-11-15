@@ -196,10 +196,8 @@ def main(argv: list[str] | None = None) -> int:
             "agent_dir": agent_dir, "pr_config": pr_config, "nightly_config": nightly_config,
             "auth": args.auth, "write_plan": plan.to_dict(), "written": written,
             "warnings": warnings, "setup": setup,
-            "pr_cost_tier": cost_tier(
-                load_config(resolved_pr_config).metric_names()
-                if resolved_pr_config.exists() else []
-            ),
+            "pr_cost_tier": (load_config(resolved_pr_config).cost()
+                             if resolved_pr_config.exists() else cost_tier([])),
         }, indent=2))
         return EXIT_FINDINGS if warnings else EXIT_OK
 

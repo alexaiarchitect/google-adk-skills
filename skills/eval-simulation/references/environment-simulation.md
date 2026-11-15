@@ -12,8 +12,7 @@ what the tools return rather than how results are scored.
 Through 2.13.0 the whole feature is gated
 `@experimental(FeatureName.ENVIRONMENT_SIMULATION)` and prints `[EXPERIMENTAL]
 feature ENVIRONMENT_SIMULATION is enabled.`; 2.14.0 makes it stable
-(`799fc9459`, below). The shapes below were read on 2.9.2 and re-read on 2.10.0, 2.11.0 and 2.12.0 — identical, field for
-field. Re-check them on an upgrade all the same.
+(`799fc9459`, below). The shapes below were identical from 2.9.2 to 2.12.0; re-check them on an upgrade.
 
 ## Where the classes live
 
@@ -209,23 +208,28 @@ InjectionConfig(
   `tool_parameter_match` (`04ba41209`, `CFG079`; `/adk:eval-criteria`
   `metric-catalog.md`).
 
-On 2.13.0 `InjectionConfig` has no `args_matcher` field and silently ignores
-the key (so the injection matches on exact `match_args` only), and
-`google.adk.tools.tool_args_matcher` does not import.
+On 2.13.0 `InjectionConfig` silently ignores `args_matcher` (exact `match_args` only),
+and `google.adk.tools.tool_args_matcher` does not import.
 
-## Coming after 2.14.1 (unreleased main, checked at `287c0b0e6`): `ctx` and initialisation on environments
+## Coming after 2.14.1 (unreleased main, checked at `13b6ae89c`): `ctx`, scope and `working_dir` on environments
 
 Not simulation, but it reaches the same projects. `BaseEnvironment` (`google.adk.environment`, the
 workspace behind `EnvironmentToolset` and skills) passes the calling `Context` to `initialize`,
 `execute`, `read_file`, `read_file_stream` and `write_file` as a keyword-only `*, ctx=None`
 (`1bd22e34d`). A subclass whose overrides lack it keeps working on main, but defining the class
 warns: ``DeprecationWarning: <Class> overrides initialize, read_file, write_file without a `ctx`
-keyword argument. Add `*, ctx=None` to the signature; ...``. And the environment and skill toolsets
-initialise the environment from each tool call, with that call's context, instead of while
-building the request (`61efa3003`): idempotent, serialised across event loops, undone when the
-toolset closes. Until the first tool call the environment instruction omits the working
-directory (the skill instruction, the skills folder unless set), so the first model request no
-longer names it. 2.14.1 is unaffected; add the keyword now, it is harmless there.
+keyword argument. Add `*, ctx=None` to the signature; ...``. The toolsets initialise the environment
+from each tool call, with that call's context (`61efa3003`), once per `scope` (`691ecbeed`):
+`EnvironmentScope.SHARED` (default), `USER` or `SESSION`. A `USER` or `SESSION` environment called
+without a session raises ``ValueError: <Class> has the <scope> scope, so it can only be initialized
+with a context that has a session.``; a close never overlaps an `initialize`, and an `initialize`
+exception reaches `on_tool_error_callback` like any tool exception. `working_dir` is no longer
+abstract and defaults to `None` (`d05e48203`): E2B, Daytona, OpenSandbox and Agent Engine return
+their fixed path before `initialize`, so the model is told the working directory from the first
+request; only `LocalEnvironment`, or a custom environment returning `None` (a `RuntimeError` reads as
+`None`), leaves it out until a tool call has initialised it. On 2.14.1 `working_dir` is abstract and
+`LocalEnvironment().working_dir` raises ``RuntimeError: `working_dir` is not set. Call initialize()
+first.``. Add the keyword now; it is harmless there.
 
 ## What it does not replace
 
@@ -237,12 +241,9 @@ tests against the real thing test your assumptions about what it returns.
 ---
 
 Sources: `adk-python: tools/environment_simulation/` (`environment_simulation_{config,engine,factory,plugin}.py`, `__init__.py`);
-`adk-docs: docs/evaluate/environment_simulation.md`; every field above compared
-between the installed 2.9.2, 2.10.0, 2.11.0 and 2.12.0 wheels; the 2.13.0
-warning measured; `tool_args_matcher/_semantic_arg_matcher.py` and
+`adk-docs: docs/evaluate/environment_simulation.md`; every field compared from the 2.9.2 to the 2.12.0 wheel; the 2.13.0 warning measured; `tool_args_matcher/_semantic_arg_matcher.py` and
 `features/_feature_registry.py` read in the 2.14.0 wheel (`ENVIRONMENT_SIMULATION`
 STABLE, `TOOL_ARGS_MATCHER` EXPERIMENTAL default on; no module under `evaluation/`
-imports the matcher). The `gemini-2.5-flash`
-policy is this plugin's, sourced from `adk-recipes: AGENTS.md`, not from ADK —
+imports the matcher). The `gemini-2.5-flash` policy is this plugin's, sourced from `adk-recipes: AGENTS.md`, not from ADK —
 ADK still defaults `simulation_model` to it. `environment/_base_environment.py`
-and `tools/environment/_environment_toolset.py` read at main `efc7717bf` (`1bd22e34d`); `61efa3003` (`_environment_toolset.py`, `_utils.py`, `skill_toolset.py`) read at main `287c0b0e6`, the warning measured there.
+and `tools/environment/_environment_toolset.py` read at main `efc7717bf` (`1bd22e34d`); `61efa3003` (`_environment_toolset.py`, `_utils.py`, `skill_toolset.py`) read at main `287c0b0e6`, the warning measured there; `d05e48203` (`working_dir`) and `691ecbeed` (`EnvironmentScope`, `tools/environment/_utils.py`) measured at main `13b6ae89c` and on 2.14.1.

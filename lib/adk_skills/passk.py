@@ -12,6 +12,11 @@ carries ADK's own `multi_run_case_summaries` (main after 2.14.1, `287c0b0e6`)
 supplies a case's counts instead: passed over decided runs, ADK's `pass_rate`,
 with crashed and not-evaluated runs reported apart.
 
+`PassKReport.cross_run_means` gives the mean of pass rate, pass@k and pass^k over
+the eval set's cases, the lines `adk eval` prints for `cross_run_criteria` on
+main after 2.14.1 (`b64b540c1`), computed here from the plugin's own per-case
+counts so they read the same on every version. Report-only.
+
 `pass@k` is the probability that at least one of *k* independent attempts passes,
 estimated without bias from *n* observed runs of which *c* passed::
 
@@ -28,8 +33,13 @@ something that spends money or touches a person.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field, asdict
 from typing import Any, Iterable, Sequence
+
+from .results import (
+    CrossRunCriterionSummary, cross_run_means_reading, summarize_cross_run_criteria,
+)
 
 RELIABLE = 0.95
 MARGINAL = 0.70
@@ -102,6 +112,28 @@ class CaseReliability:
     not_evaluated_runs: int | None = None
     #: The cross-run criteria ADK reported, as dicts (name, value, threshold, status, note).
     cross_run_results: list[dict[str, Any]] = field(default_factory=list)
+    #: Passed + failed runs (crashed and not-evaluated runs left out, as ADK
+    #: does); None means every run counted was decided.
+    decided_runs: int | None = None
+
+    @property
+    def decided(self) -> int:
+        return self.runs if self.decided_runs is None else self.decided_runs
+
+    def cross_run_values(self, ks: Iterable[int]) -> list[dict[str, Any]]:
+        """This case's pass rate, pass@k and pass^k (k > 1) over its decided
+        runs, with ADK's names and ADK's None when fewer than k runs were
+        decided (`_multi_run_aggregation_methods.py`, main after 2.14.1)."""
+        decided, passed = self.decided, min(self.passes, self.decided)
+        k_values = [k for k in ks if k > 1]
+        out = [{"name": "pass_rate", "value": passed / decided if decided else None}]
+        out.extend({"name": f"pass@{k}", "value": (
+            1.0 - math.comb(decided - passed, k) / math.comb(decided, k)
+            if decided >= k else None)} for k in k_values)
+        out.extend({"name": f"pass^{k}", "value": (
+            math.comb(passed, k) / math.comb(decided, k) if decided >= k else None)}
+            for k in k_values)
+        return out
 
     @property
     def pass_rate(self) -> float:
@@ -177,6 +209,44 @@ class PassKReport:
     def all_reliable(self) -> bool:
         return bool(self.cases) and not self.unreliable
 
+    @property
+    def cross_run_means_source(self) -> str:
+        """Where `cross_run_means` comes from: ADK's per-case `cross_run_results`
+        when one result file carries ADK's multi-run summary with them, else the
+        plugin's own per-case counts."""
+        if self.runs == 1 and any(case.cross_run_results for case in self.cases):
+            return "adk"
+        return "plugin"
+
+    def cross_run_means(self) -> list[CrossRunCriterionSummary]:
+        """The mean of each cross-run criterion over the cases: the lines `adk
+        eval` prints for `cross_run_criteria` on main after 2.14.1 (`b64b540c1`).
+        From ADK's own per-case results when one file carries them; otherwise
+        pass rate, pass@k and pass^k (each k > 1 asked for) from this report's
+        counts. Report-only."""
+        if self.cross_run_means_source == "adk":
+            return summarize_cross_run_criteria(self.cases)
+        return summarize_cross_run_criteria(
+            case.cross_run_values(self.ks) for case in self.cases)
+
+    def cross_run_means_label(self) -> str:
+        if self.cross_run_means_source == "adk":
+            return ("from ADK's per-case `cross_run_results`; `adk eval` on main prints "
+                    "these lines and does not persist them")
+        files = f"{self.runs} result file{'s' if self.runs != 1 else ''}"
+        return f"computed by this plugin from {files}; ADK main prints the same line"
+
+    def cross_run_means_lines(self) -> list[str]:
+        means = self.cross_run_means()
+        if not means:
+            return []
+        return [
+            f"Mean over the eval set's {len(self.cases)} case(s), per criterion "
+            f"({self.cross_run_means_label()}; report-only, the exit code does not change):",
+            *(f"- {m.line}" for m in means),
+            *(["", reading] if (reading := cross_run_means_reading(means)) else []),
+        ]
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "eval_set_id": self.eval_set_id,
@@ -189,6 +259,11 @@ class PassKReport:
             "cases": [case.to_dict() for case in self.weakest],
             "all_reliable": self.all_reliable,
             "warning": self.warning,
+            "cross_run_means": {
+                "source": self.cross_run_means_source,
+                "label": self.cross_run_means_label(),
+                "criteria": [m.to_dict() for m in self.cross_run_means()],
+            },
             **({"runs_per_case": self.runs_per_case} if self.runs_per_case is not None else {}),
         }
 
@@ -223,6 +298,9 @@ class PassKReport:
             f"Whole-suite: {self.perfect_runs}/{self.runs} runs had every case pass "
             f"(suite pass@1 {suite.get(1, 0.0):.2f}).",
         ])
+        means = self.cross_run_means_lines()
+        if means:
+            lines.extend(["", *means, ""])
         summarized = [case for case in self.cases if case.from_adk_summary]
         if summarized:
             lines.append(
@@ -299,6 +377,8 @@ def aggregate(
         runs_seen = len(own)
         reliability = CaseReliability(eval_id=eval_id, runs=runs_seen, passes=passes,
                                       statuses=statuses)
+        decided_own = sum(1 for status in own if status in ("PASSED", "FAILED"))
+        reliability.decided_runs = decided_own
         if eval_id in summarized:
             decided, passed, crashed, not_evaluated, cross = summarized[eval_id]
             reliability.from_adk_summary = True
@@ -308,6 +388,7 @@ def aggregate(
             reliability.not_evaluated_runs = not_evaluated + sum(
                 1 for status in own if status == "NOT_EVALUATED")
             reliability.cross_run_results = cross
+            reliability.decided_runs = decided_own + decided
         reliability.pass_at = {
             k: pass_at_k(reliability.runs, reliability.passes, k) for k in k_values
         }

@@ -1,0 +1,16 @@
+{
+  "criteria": {
+    "tool_trajectory_avg_score": {"threshold": 1.0, "match_type": "IN_ORDER"},
+    "tool_parameter_match": {
+      "threshold": 0.8,
+      "match_type": "ANY_ORDER",
+      "args_matcher": {
+        "default_matcher": {"type": "exact"},
+        "per_arg_matchers": {
+          "city": {"type": "casefold"},
+          "justification": {"type": "semantic"}
+        }
+      }
+    }
+  }
+}

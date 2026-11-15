@@ -35,7 +35,7 @@ here in one table:
 from __future__ import annotations
 
 from dataclasses import dataclass, asdict
-from typing import Any, Iterable
+from typing import Any, Iterable, Mapping
 
 #: `adk eval` falls back to these when no config is supplied.
 DEFAULT_CRITERIA: dict[str, float] = {
@@ -356,8 +356,63 @@ def suggest(name: str) -> str | None:
     return matches[0] if matches else None
 
 
-def cost_tier(metric_names: Iterable[str]) -> str:
-    """The most expensive tier among these metrics."""
+def _key(node: Mapping[str, Any], snake: str) -> Any:
+    """`node[snake]`, or its camelCase spelling (ADK configs accept both)."""
+    if snake in node:
+        return node[snake]
+    head, *rest = snake.split("_")
+    return node.get(head + "".join(part.title() for part in rest))
+
+
+def _is_semantic(matcher: Any) -> bool:
+    return (isinstance(matcher, Mapping) and isinstance(matcher.get("type"), str)
+            and matcher["type"].strip().lower() == "semantic")
+
+
+def semantic_matcher_paths(criteria: Mapping[str, Any] | None) -> list[str]:
+    """Where `tool_parameter_match` asks a model to compare argument values
+    (main after 2.14.1, `04ba41209`): `match_type: semantic`, or a `semantic`
+    matcher as `args_matcher.default_matcher` or any
+    `args_matcher.per_arg_matchers.<arg>`. Paths are relative to `criteria`;
+    empty when nothing is semantic."""
+    if not isinstance(criteria, Mapping):
+        return []
+    criterion = criteria.get("tool_parameter_match")
+    if not isinstance(criterion, Mapping):
+        return []
+    base = "tool_parameter_match"
+    paths: list[str] = []
+    match_type = _key(criterion, "match_type")
+    if isinstance(match_type, str) and match_type.strip().lower() == "semantic":
+        paths.append(f"{base}.match_type")
+    args_matcher = _key(criterion, "args_matcher")
+    if isinstance(args_matcher, Mapping):
+        if _is_semantic(_key(args_matcher, "default_matcher")):
+            paths.append(f"{base}.args_matcher.default_matcher")
+        per_arg = _key(args_matcher, "per_arg_matchers")
+        if isinstance(per_arg, Mapping):
+            paths.extend(f"{base}.args_matcher.per_arg_matchers.{arg}"
+                         for arg, matcher in per_arg.items() if _is_semantic(matcher))
+    return paths
+
+
+def _criteria_of(metric_names: Iterable[str] | Mapping[str, Any],
+                 criteria: Mapping[str, Any] | None) -> Mapping[str, Any] | None:
+    if criteria is None and isinstance(metric_names, Mapping):
+        return metric_names
+    return criteria
+
+
+def cost_tier(metric_names: Iterable[str] | Mapping[str, Any],
+              criteria: Mapping[str, Any] | None = None) -> str:
+    """The most expensive tier among these metrics: free < judge < vertex.
+
+    `metric_names` may be the `criteria` mapping itself. With the criteria
+    (either way), a `tool_parameter_match` that uses a `semantic` matcher
+    (`semantic_matcher_paths`) raises `free` to `judge`: the matcher asks a
+    model whether two values mean the same thing (gemini-2.5-flash unless the
+    matcher names a `model`), like a `rubric_based_*` judge."""
+    criteria = _criteria_of(metric_names, criteria)
     tier = "free"
     for name in metric_names:
         spec = METRIC_CATALOG.get(name)
@@ -367,7 +422,33 @@ def cost_tier(metric_names: Iterable[str]) -> str:
             return "vertex"
         if spec.needs_judge:
             tier = "judge"
+    if tier == "free" and semantic_matcher_paths(criteria):
+        tier = "judge"
     return tier
+
+
+def cost_tier_reason(metric_names: Iterable[str] | Mapping[str, Any],
+                     criteria: Mapping[str, Any] | None = None) -> str:
+    """One sentence saying why `cost_tier` gave the tier it did."""
+    criteria = _criteria_of(metric_names, criteria)
+    names = list(metric_names)
+    vertex = [n for n in names if (s := METRIC_CATALOG.get(n)) and s.needs_vertex]
+    if vertex:
+        return ("vertex: " + ", ".join(f"`{n}`" for n in vertex)
+                + " is scored by the Vertex AI evaluation service")
+    judged = [n for n in names if (s := METRIC_CATALOG.get(n)) and s.needs_judge]
+    semantic = semantic_matcher_paths(criteria)
+    parts = []
+    if judged:
+        parts.append(", ".join(f"`{n}`" for n in judged) + " calls a judge model")
+    if semantic:
+        parts.append("`tool_parameter_match` uses a `semantic` matcher ("
+                     + ", ".join(f"`{p}`" for p in semantic)
+                     + "), which asks a model whether two argument values mean the same "
+                     "thing (equal values score 1.0 without a call)")
+    if parts:
+        return "judge: " + "; ".join(parts)
+    return "free: every configured metric is deterministic (no model calls)"
 
 
 def response_reference_metrics(metric_names: Iterable[str]) -> list[str]:

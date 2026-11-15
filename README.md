@@ -143,6 +143,17 @@ without the `adk_request_confirmation` call ADK records after it, under EXACT
 `generate_content_config`, and `AGT084` knows Gemini 4 ids. Main also persists
 multi-run summaries in the result file and prints a pass-rate table by default.
 
+**Main through 2026-11-17 (`13b6ae89c`); no new release.** Main prints, under
+each eval set's counts, the mean of every cross-run criterion over the set's
+cases (`pass_rate: 0.75 (mean over 2 cases)`); it is not persisted, so
+`summarize_results.py` and `pass_at_k.py` print the same lines on every version.
+Sandbox environments now name their working directory from the first request
+(only `LocalEnvironment` waits for `initialize`), environments gain a per-user or
+per-session scope, a pre-created `cached_content` seeds caching from turn 1,
+dynamic instructions from `load_artifacts` / `load_mcp_resource` leave the system
+instruction by default, and a buffered session service writes events in the
+background. The pages that describe each one say what 2.14.1 does instead.
+
 **Two quiet costs the review names.** Two skills on one agent described in
 mostly the same words (`AGT083`): the model picks a skill from its name and
 description alone, so the broader one takes the other's requests. And a
@@ -280,7 +291,7 @@ checked.
 The context-caching, eval-engineering, shadow-rollout, merge-gates,
 behavioural-tests, skills, context-engineering, layouts, improvement-loop,
 user-simulation, case-taxonomy, state-and-memory, workflows, maturity,
-rubric-authoring, live-agents, workflow-graphs, app-and-plugins, model-policy, environment and reliability pages draw on
+rubric-authoring, live-agents, workflow-graphs, app-and-plugins, model-policy, environment, evidence and reliability pages draw on
 Google-authored articles (on context caching in agent harnesses, continuous
 evaluation, eval-driven development at Firebase, moving past the vibe check,
 harness engineering, building ADK agents with skills, context-aware multi-agent
@@ -292,7 +303,8 @@ shipping Agent Skills like products, voice agents that never go silent,
 cross-language A2A teams, governed self-evolving agents, evaluating agent
 skills, cost per task with classifier routing, Physical-Engineering's Last Exam,
 the Google Cloud Developer plugin, optimising ADK's own codebase overnight,
-an agent skill optimizer, and agent distraction by stale code comments),
+an agent skill optimizer, agent distraction by stale code comments, a hands-on
+guide to agent anomaly detection, and sizing node pools for agent sessions),
 paraphrased and cited by title and URL; the list is in `THIRD_PARTY_NOTICES.md`.
 
 The evaluation practices described here — trajectory over final answer, the case

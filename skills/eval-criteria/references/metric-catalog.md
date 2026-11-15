@@ -86,6 +86,8 @@ Splits the response into sentences and labels each against everything the agent 
 
 Set `evaluate_intermediate_nl_responses` to `true`, or only the final message is checked and an invented number in an intermediate message goes unnoticed.
 
+Not a metric yet: main after 2.14.1 adds `CheckGroundingClient` (`abcc0205b`, `google.adk.integrations.discovery_engine`, experimental), which checks an answer against supplied facts with the Discovery Engine CheckGrounding API; a `GroundingPlugin` is to follow, and nothing in `adk eval` calls it.
+
 ### `per_turn_user_simulator_quality_v1`
 
 Scores the **simulated user**, not the agent. Run it when a simulated suite starts failing and you need to know whether the harness or the agent moved.
@@ -209,7 +211,7 @@ Read them as a trend across runs, not as a gate: a duration that doubles is a qu
 - **Live usage is counted** (`8cd3b12c8`): under `live_model_config`, Gemini Live's standalone usage reports are merged into the model events, so `token_usage_v1` and `inference_call_count_v1` stop under-counting.
 - **Repeated runs and case parallelism** (`7f3517e43`, `e9e8f6156`): top-level `multi_run_config` and `parallelism` keys and `adk eval --num_runs`/`--parallelism`, not metric options. Each metric is scored per run and combined by `cross_run_scoring` (default `mean_over_invocations`); `criterion-schemas.md`.
 
-## Coming after 2.14.1 (unreleased main, checked at `287c0b0e6`)
+## Coming after 2.14.1 (unreleased main, checked at `13b6ae89c`)
 
 - **Each invocation is scored against its own rubrics** (`e4f6c3a9c`). Through 2.14.1 the rubric judges build every invocation's prompt correctly but parse every reply against the *last* invocation's rubric list, so a verdict on a rubric only an earlier turn carries is dropped (`WARNING ... Rubric <text> not found in the rubrics provided to the metric.`) and the case can pass with a failing rubric (measured with a stub judge: 1.0 PASSED on 2.13.0 and 2.14.0, 0.5 FAILED on main). Keep the rubric list identical on every turn or put the rubrics at case level; `EVS121` warns through 2.14.1 (info on a newer runner). Invocation rubrics without a `type` are ignored on every version.
 - **Judges stop scoring thoughts** (`dd7161f7a`). Through 2.14.1 `final_response_match_v2`, the three rubric metrics, `hallucinations_v1` (intermediate responses and context too), `per_turn_user_simulator_quality_v1`, `response_evaluation_score`, `safety_v1` and custom metrics that call `get_text_from_content` read `thought=True` parts as part of the answer — with `include_thoughts=True`, a `PlanReActPlanner` or a `RemoteA2aAgent` (its in-progress messages are thoughts) the reasoning is graded. The three Vertex `multi_turn_*` metrics are unaffected. After the fix a thought-only reply scores as empty. `lint_agent.py` warns through 2.14.1 (`AGT087`; `/adk:agent-review` `model-policy.md`).
@@ -242,4 +244,4 @@ measured on the 2.13.0 wheel; the 2.14.0 changes were read at `dfd534a88` and
 main `efc7717bf`; `656696c4d` and `tool_parameter_match` (`evaluation/_tool_parameter_match_evaluator.py`, `04ba41209`) read there; the substring verdict rule and
 the dropped rubric were measured on 2.13.0 (`DefaultAutoRaterResponseParser`,
 `llm_as_judge_utils.get_average_rubric_score`). `6e448cf59` and `825a3747e` measured with `TrajectoryEvaluator` and `LocalEvalService` on 2.14.1 and
-main `287c0b0e6`; `59b0dd63c` (`hallucinations_v1.py`) and `287c0b0e6` (`cli/cli_tools_click.py`) read there.
+main `287c0b0e6`; `59b0dd63c` (`hallucinations_v1.py`) and `287c0b0e6` (`cli/cli_tools_click.py`) read there; `CheckGroundingClient` (`integrations/discovery_engine/_check_grounding_client.py`, `abcc0205b`) read at main `13b6ae89c`.

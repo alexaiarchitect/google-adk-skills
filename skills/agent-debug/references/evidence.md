@@ -147,6 +147,17 @@ Third-party sinks read the same spans; ADK's docs link CoreWeave's Agent Lens
 (from the Weave integration page), which groups an agent's conversations, turns
 and tool calls.
 
+On Agent Engine the same telemetry feeds Agent Anomaly Detection, which reads the
+traces and logs the agent already emits. Its walkthrough sets three variables at
+deploy: `GOOGLE_CLOUD_AGENT_ENGINE_ENABLE_TELEMETRY=true`,
+`OTEL_SEMCONV_STABILITY_OPT_IN=gen_ai_latest_experimental` and
+`OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=EVENT_ONLY` (content as log
+events). Send one request after the deploy: an agent that has served none is not
+discovered, and sessions from before it shows as Active are never analysed. Its
+findings (a severity per session and per invocation, a likelihood, a reasoning,
+suggested fixes) can differ between runs because the detectors are models: treat
+one as a lead, reproduce it with `adk run --jsonl` or a case, and re-test.
+
 ## Production sessions in BigQuery
 
 For a failure seen in production, `BigQueryAgentAnalyticsPlugin` (`google.adk.plugins`)
@@ -232,4 +243,8 @@ per-turn token splits as evidence: Kate Grinevskaja and Snigdha Jha, "New AI
 agent observability and governance across BigQuery and Looker", Google Cloud
 Blog, 2026-11-14,
 https://cloud.google.com/blog/products/data-analytics/enterprise-ai-agent-observability-with-bigquery-and-looker
-(paraphrased; no figures reproduced).
+(paraphrased; no figures reproduced). Anomaly-detection telemetry, discovery and non-deterministic findings:
+Achuth Narayan Rajagopal and Derek Luan, "Securing Your Agents: A Hands-On Guide
+to Agent Anomaly Detection", Google Developers Blog, 2026-11-16,
+https://developers.googleblog.com/securing-your-agents-a-hands-on-guide-to-agent-anomaly-detection/
+(paraphrased; the variable names are as the article sets them, not measured here).

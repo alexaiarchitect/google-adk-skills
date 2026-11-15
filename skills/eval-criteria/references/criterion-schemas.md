@@ -197,6 +197,8 @@ needs a threshold of its own. `validate_config.py` reports pass-k rules as
 newer runner error for a missing, < 1 or too-large `k`, info without a threshold.
 On a release, compute pass@k from repeated runs (`run_evals.py --runs N`, then
 `pass_at_k.py`).
+Main after 2.14.1 (`b64b540c1`) also prints each entry's mean over the set's cases under the
+set's counts (`pass_rate: 0.75 (mean over 2 cases)`), report-only and not persisted (`/adk:eval-analyze` `reliability.md`).
 
 2.14.0 also ships `google.adk.tools.tool_args_matcher` (`ToolArgsMatcher` with
 `default_matcher`, `per_arg_matchers`, `allow_extra_args`; matchers `exact`,

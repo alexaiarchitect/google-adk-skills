@@ -21,6 +21,15 @@ each case's counts directly: passed over decided runs, so pass@1 is ADK's
 `pass_rate`, with crashed and not-evaluated runs and the cross-run criteria
 listed under the table; without it (every release) nothing changes.
 
+Under the whole-suite line it prints the mean of each cross-run criterion over
+the eval set's cases, the lines `adk eval` prints for `cross_run_criteria` on
+main after 2.14.1 (`b64b540c1`) and never persists (`pass_rate: 0.75 (mean over
+2 cases)`, `pass^3: 0.41 (mean over 11 of 12 cases)`, `pass_rate: n/a (no case
+had a value)`): from ADK's per-case `cross_run_results` when one result file
+carries them, otherwise computed by this plugin from the result files (pass
+rate, then pass@k and pass^k for each --k above 1). Report-only: the exit code
+does not change.
+
     pass_at_k.py --dir <eval_history> [--evalset ID] [--last N] [--k 1,3,5]
 
 Exit codes: 0 every case reliable, 1 something is not, 2 nothing to read.

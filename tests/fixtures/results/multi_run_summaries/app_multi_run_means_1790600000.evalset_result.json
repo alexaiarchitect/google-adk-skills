@@ -1,0 +1,188 @@
+{
+  "eval_set_result_id": "app_multi_run_means_1790600000",
+  "eval_set_result_name": "app_multi_run_means_1790600000",
+  "eval_set_id": "multi_run_means",
+  "eval_case_results": [
+    {
+      "eval_set_id": "multi_run_means",
+      "eval_id": "happy_travel_within_policy",
+      "final_eval_status": 1,
+      "overall_eval_metric_results": [
+        {
+          "metric_name": "tool_trajectory_avg_score",
+          "threshold": 1.0,
+          "score": 1.0,
+          "eval_status": 1,
+          "criterion": {
+            "threshold": 1.0
+          }
+        }
+      ],
+      "eval_metric_result_per_invocation": [],
+      "session_id": "s_happy_travel_within_policy_0",
+      "repetition_index": 0
+    },
+    {
+      "eval_set_id": "multi_run_means",
+      "eval_id": "happy_travel_within_policy",
+      "final_eval_status": 2,
+      "overall_eval_metric_results": [
+        {
+          "metric_name": "tool_trajectory_avg_score",
+          "threshold": 1.0,
+          "score": 0.0,
+          "eval_status": 2,
+          "criterion": {
+            "threshold": 1.0
+          }
+        }
+      ],
+      "eval_metric_result_per_invocation": [],
+      "session_id": "s_happy_travel_within_policy_1",
+      "repetition_index": 1
+    },
+    {
+      "eval_set_id": "multi_run_means",
+      "eval_id": "happy_travel_within_policy",
+      "final_eval_status": 1,
+      "overall_eval_metric_results": [
+        {
+          "metric_name": "tool_trajectory_avg_score",
+          "threshold": 1.0,
+          "score": 1.0,
+          "eval_status": 1,
+          "criterion": {
+            "threshold": 1.0
+          }
+        }
+      ],
+      "eval_metric_result_per_invocation": [],
+      "session_id": "s_happy_travel_within_policy_2",
+      "repetition_index": 2
+    },
+    {
+      "eval_set_id": "multi_run_means",
+      "eval_id": "edge_receipt_missing",
+      "final_eval_status": 1,
+      "overall_eval_metric_results": [
+        {
+          "metric_name": "tool_trajectory_avg_score",
+          "threshold": 1.0,
+          "score": 1.0,
+          "eval_status": 1,
+          "criterion": {
+            "threshold": 1.0
+          }
+        }
+      ],
+      "eval_metric_result_per_invocation": [],
+      "session_id": "s_edge_receipt_missing_0",
+      "repetition_index": 0
+    },
+    {
+      "eval_set_id": "multi_run_means",
+      "eval_id": "edge_receipt_missing",
+      "final_eval_status": 2,
+      "overall_eval_metric_results": [],
+      "eval_metric_result_per_invocation": [],
+      "session_id": "s_edge_receipt_missing_1",
+      "repetition_index": 1
+    },
+    {
+      "eval_set_id": "multi_run_means",
+      "eval_id": "happy_policy_lookup_once",
+      "final_eval_status": 1,
+      "overall_eval_metric_results": [
+        {
+          "metric_name": "tool_trajectory_avg_score",
+          "threshold": 1.0,
+          "score": 1.0,
+          "eval_status": 1,
+          "criterion": {
+            "threshold": 1.0
+          }
+        }
+      ],
+      "eval_metric_result_per_invocation": [],
+      "session_id": "s_happy_policy_lookup_once_0",
+      "repetition_index": 0
+    }
+  ],
+  "multi_run_case_summaries": [
+    {
+      "eval_set_id": "multi_run_means",
+      "eval_id": "edge_receipt_missing",
+      "final_eval_status": 2,
+      "num_runs": 2,
+      "passed_runs": 1,
+      "failed_runs": 0,
+      "crashed_runs": 1,
+      "not_evaluated_runs": 0,
+      "pass_rate": 1.0,
+      "overall_eval_metric_results": [],
+      "metric_methods": {},
+      "max_crashed_runs": 0,
+      "cross_run_results": [
+        {
+          "name": "pass_rate",
+          "value": 1.0,
+          "threshold": 0.6,
+          "status": 1,
+          "note": "1 of 1 decided runs passed"
+        },
+        {
+          "name": "pass^2",
+          "value": null,
+          "threshold": null,
+          "status": 4,
+          "note": null
+        }
+      ]
+    },
+    {
+      "eval_set_id": "multi_run_means",
+      "eval_id": "happy_policy_lookup_once",
+      "final_eval_status": 1,
+      "num_runs": 1,
+      "passed_runs": 1,
+      "failed_runs": 0,
+      "crashed_runs": 0,
+      "not_evaluated_runs": 0,
+      "pass_rate": 1.0,
+      "overall_eval_metric_results": [],
+      "metric_methods": {},
+      "max_crashed_runs": 0
+    },
+    {
+      "eval_set_id": "multi_run_means",
+      "eval_id": "happy_travel_within_policy",
+      "final_eval_status": 1,
+      "num_runs": 3,
+      "passed_runs": 2,
+      "failed_runs": 1,
+      "crashed_runs": 0,
+      "not_evaluated_runs": 0,
+      "pass_rate": 0.6666666666666666,
+      "overall_eval_metric_results": [],
+      "metric_methods": {},
+      "max_crashed_runs": 0,
+      "cross_run_results": [
+        {
+          "name": "pass_rate",
+          "value": 0.6666666666666666,
+          "threshold": 0.6,
+          "status": 1,
+          "note": "2 of 3 decided runs passed"
+        },
+        {
+          "name": "pass^2",
+          "value": 0.3333333333333333,
+          "threshold": null,
+          "status": 4,
+          "note": null
+        }
+      ]
+    }
+  ],
+  "creation_timestamp": 1790600000.0
+}

@@ -40,8 +40,7 @@ app = App(
 | `min_tokens` | 0 | ≥ 0 | skip caching unless the **previous** request's prompt had at least this many tokens |
 | `create_http_options` | none | — | `HttpOptions` for the cache-create call, e.g. a timeout; on timeout the request proceeds uncached |
 
-The model is `extra="forbid"`: a misspelt field raises at construction. The
-class is identical on 2.9.2, 2.11.0 and 2.12.0.
+The model is `extra="forbid"`: a misspelt field raises at construction (identical on 2.9.2, 2.11.0 and 2.12.0).
 
 **`static_instruction` and `instruction` divide the prompt.** When
 `static_instruction` is set, ADK sends it **verbatim** as the system instruction
@@ -59,13 +58,22 @@ ADK never creates a cache on the first model request of a session. It first
 records a fingerprint, then creates the cache on a later request whose prefix
 fingerprint matches; ADK's own docstring puts it as "caching begins on the second
 turn of a session at the earliest". On top of `min_tokens`, ADK applies the
-model's floor: **2,048 tokens for `gemini-2.5-*`, 4,096 for `gemini-3*`**. An
-alias such as `gemini-flash-latest` gets no client-side floor and the service
-decides.
+model's floor: **2,048 tokens for `gemini-2.5-*`, 4,096 for Gemini 3 and later**
+(ADK lists no separate Gemini 4 floor). An alias such as `gemini-flash-latest`
+gets no client-side floor and the service decides.
 
-Consequence for evaluation: **a single-turn eval case can never show a cache
-hit.** If the suite has no multi-turn case, it cannot tell you whether caching
-works.
+Consequence for evaluation: **through 2.14.1 a single-turn eval case can never
+show a cache hit**, even with a pre-created `cached_content` on
+`LlmAgent.generate_content_config` (turn 1 sends `system_instruction` and tools
+alongside it; session caching waits for turn 2). If the suite has no multi-turn
+case, it cannot tell you whether caching works.
+
+**Main after 2.14.1** (`3256db08c`; checked at `13b6ae89c`): with an App `context_cache_config`, a
+pre-created `cached_content` is attached on turn 1 as the seed (system instruction, tools and
+`tool_config` are stripped from those requests, so the cache must already hold them), recorded with
+`created_at=None` and never deleted by ADK, and rolled over to a session cache on expiry, after
+`cache_intervals`, on a fingerprint change or when `cached_content` changes. ADK's docstring: short or
+single-turn sessions are "only cached when seeded via ``cached_content``".
 
 ## What breaks the prefix
 
@@ -82,6 +90,13 @@ last run of user messages. Any byte that changes there makes a new cache:
   whose declarations depend on the caller, a docstring rendered with a date.
 - **History rewritten mid-session** — anything that edits earlier contents
   changes the cached part.
+- **Dynamic instructions** — only `load_artifacts` and `load_mcp_resource` add them. With the
+  `DYNAMIC_INSTRUCTION_ROUTING` feature off they are appended to `system_instruction`, so the prefix
+  changes with every load; on, they go into one labelled user-role content before the latest user
+  turn, and `system_instruction` and tools stay stable. The feature is in every 2.x release since
+  2.6.0, EXPERIMENTAL and off (`ADK_ENABLE_DYNAMIC_INSTRUCTION_ROUTING=1` turns it on); main after
+  2.14.1 turns it on by default (`c6586f19a`; `ADK_DISABLE_DYNAMIC_INSTRUCTION_ROUTING=1` turns it
+  off). When on it warns once: `[EXPERIMENTAL] feature DYNAMIC_INSTRUCTION_ROUTING is enabled.`
 
 The rule the harness article puts in one line — dynamic variables belong at the
 end of the prompt, "never at the beginning" — is what `static_instruction` /
@@ -223,7 +238,7 @@ previous-request token count), `telemetry/_token_usage.py` and
 experimental-telemetry switches), `utils/cache_performance_analyzer.py`,
 `evaluation/eval_metrics.py` (`TokenUsageDetails`),
 `contributing/samples/context_management/cache_analysis` and `static_instruction`;
-read on installed 2.9.2 and 2.11.0 wheels. `adk-docs: docs/context/caching.md`.
+read on installed 2.9.2 and 2.11.0 wheels. `adk-docs: docs/context/caching.md`. Main after 2.14.1, measured at `13b6ae89c`: the `cached_content` seed (`3256db08c`, `agents/context_cache_config.py`, `agents/llm_agent.py`, `models/gemini_context_cache_manager.py`) and `DYNAMIC_INSTRUCTION_ROUTING` (`c6586f19a`; `features/_feature_registry.py`, `flows/llm_flows/prompt/_dynamic_instructions.py`), the latter also on 2.6.0, 2.9.2, 2.13.0 and 2.14.1.
 The decision framework, the prefix-ordering rule, the 0.25x / 1.0x billing shape
 and the three measured scenarios are from Balaji Subramaniam, "How to slash token
 costs with context caching in agent harnesses", Google Cloud on Medium,

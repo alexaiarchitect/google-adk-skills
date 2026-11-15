@@ -165,7 +165,7 @@ found" warning and the case can pass with a failing rubric (adk-recipes'
 `long-horizon-harness` `daily_news_bot_journey` evalset is one). Give every turn the
 same list or move the rubrics to the case; `validate_evalset.py` warns
 (`EVS121`, still a warning through 2.14.1: measured on 2.14.0, the case passes at 1.0). **Coming
-after 2.14.1 (unreleased main, checked at `287c0b0e6`; `e4f6c3a9c`):** each turn is
+after 2.14.1 (unreleased main, checked at `13b6ae89c`; `e4f6c3a9c`):** each turn is
 scored against its own list, and `EVS121` drops to info on a newer runner.
 
 ## `text_property`: required before 2.12, optional from 2.12

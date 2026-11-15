@@ -49,7 +49,9 @@ with a message on 2.13.0 and earlier, or when the project pins below 2.14):
   call (it overrides `multi_run_config.num_runs`) and one result file holds an
   entry per run with a `repetition_index`; `multi_run_config` decides the
   verdict across runs. Main after 2.14.1 (`287c0b0e6`) also prints a case-by-run
-  summary table by default and persists `multi_run_case_summaries`.
+  summary table by default and persists `multi_run_case_summaries`. On main
+  after 2.14.1 (`b64b540c1`) `adk eval` also prints each cross-run criterion's
+  mean over the eval set (report-only) when `cross_run_criteria` is configured.
 * `--parallelism N` -> `adk eval --parallelism N`: how many cases run at once
   (`e9e8f6156`: flag or argument > config `parallelism` key > default 4);
   through 2.13.0 cases run 4 at a time and the key is ignored.
@@ -114,7 +116,11 @@ NUM_RUNS_NOTE = ("`adk eval --num_runs N` (--num-runs N here, 2.14.0 and later) 
                  "2.14.1 (`287c0b0e6`, no release yet) also prints a case-by-run summary "
                  "table (status, a P/F/C/- strip per run, passed/decided, pass rate, each "
                  "cross-run criterion) by default and persists it as multi_run_case_summaries "
-                 "in the result file, which summarize_results.py and pass_at_k.py read")
+                 "in the result file, which summarize_results.py and pass_at_k.py read. "
+                 "On main after 2.14.1 (`b64b540c1`) `adk eval` also prints each "
+                 "cross-run criterion's mean over the eval set (report-only) when "
+                 "cross_run_criteria is configured; summarize_results.py and pass_at_k.py "
+                 "print the same lines")
 
 
 #: Shown by `--dry-run`.
@@ -257,7 +263,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--runs", type=int, default=1, help="repeat the whole set N times, for pass@k")
     parser.add_argument("--num-runs", type=int, metavar="N",
                         help="adk eval --num_runs N (ADK 2.14.0+): run every case N times in "
-                             "one call; overrides multi_run_config.num_runs")
+                             "one call; overrides multi_run_config.num_runs. On main after "
+                             "2.14.1 adk eval also prints each cross-run criterion's mean "
+                             "over the eval set (report-only) when cross_run_criteria is "
+                             "configured")
     parser.add_argument("--parallelism", type=int, metavar="N",
                         help="adk eval --parallelism N (ADK 2.14.0+): cases run at once; "
                              "beats the config's `parallelism` key (default 4)")
@@ -330,8 +339,9 @@ def main(argv: list[str] | None = None) -> int:
         loaded = load_config(config)
         if loaded.ok and loaded.doc:
             config_doc = loaded.doc
-    metrics = list((config_doc.get("criteria") or {}))
-    tier = cost_tier(metrics) if metrics else "free"
+    criteria_doc = config_doc.get("criteria") if isinstance(config_doc.get("criteria"), dict) else {}
+    metrics = list(criteria_doc)
+    tier = cost_tier(metrics, criteria_doc) if metrics else "free"
 
     cases = [c.strip() for c in (args.cases or "").split(",") if c.strip()]
 

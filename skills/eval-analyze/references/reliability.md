@@ -55,6 +55,22 @@ more than one run (before, pass-k values appeared only with
 aggregating by hand. Every release through 2.14.1 writes no summary, so keep
 `run_evals.py --runs N` and `pass_at_k.py`, which also give pass@k at each k.
 
+**Set-level means, main after 2.14.1 only** (`b64b540c1`; checked at
+`13b6ae89c`). Under each eval set's pass/fail counts `adk eval` prints the mean
+of every `cross_run_criteria` entry over the set's cases, in config order, only
+when `cross_run_criteria` is configured: `pass_rate: 0.75 (mean over 2 cases)`,
+`pass^2: 1.00 (mean over 1 of 2 cases)`, `pass_rate: n/a (no case had a value)`.
+A case with no value (fewer decided runs than k, or run once and not judged) is
+left out of the mean but counted in the total. The line is report-only: the
+verdict and exit code still come from the counts. The mean is not persisted
+(the file keeps only per-case `cross_run_results`), so `summarize_results.py`
+and `pass_at_k.py` compute and print the same lines on every version. Read the
+pair together: two sets with the same mean pass rate can differ in mean pass^k.
+A low pass^k beside a fair pass rate means failures spread across all cases (each
+case fails now and then); a pass^k close to the pass rate means they concentrate
+in a few cases that fail most runs, which is a fix for those cases, not for the
+agent as a whole.
+
 ## Verdicts
 
 | pass@1 | Verdict | Reading |
@@ -177,7 +193,8 @@ https://developers.googleblog.com/optimizing-a-200000-line-python-codebase-overn
 framing and the run-count guidance follow the LinkedIn Learning course
 *Evaluating AI Agents with Google ADK*, recommended as background reading. Multi-run summaries:
 `evaluation/eval_result.py` and `cli/cli_tools_click.py` at main `287c0b0e6`
-(measured). Adversarial denominators: Nakul Javali, "How Agent Anomaly Detection
+(measured); set-level means: `evaluation/_eval_case_result_multi_run_aggregator.py`
+and `cli/cli_eval.py` (`b64b540c1`) measured at main `13b6ae89c`. Adversarial denominators: Nakul Javali, "How Agent Anomaly Detection
 scores on benchmarks we didn't write", Google Developers Blog, 2026-11-12,
 https://developers.googleblog.com/how-agent-anomaly-detection-scores-on-benchmarks-we-didnt-write/
 (paraphrased; no figures reproduced; the article reports its rates without the

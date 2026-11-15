@@ -79,6 +79,14 @@ it takes traffic ([shadow-rollout.md](shadow-rollout.md)). The loop, and the
 local counterpart of each platform piece: `/adk:eval-analyze`
 `improvement-loop.md`.
 
+Alerts at L4 follow the same order as thresholds at L2: broad first, then
+narrow. Google's anomaly-detection walkthrough alerts on any detected event over
+a short rolling window until the normal level is known, only then filters by
+severity, and adds a metric-absence alert on the monitored agents so that silence
+from a monitor that stopped is not read as a clean week. Bring agents on one at a
+time (telemetry, enable, act on the first findings, then the next agent), and try
+it outside production first.
+
 ## Discovery and defense
 
 The ladder can also be read as when a project moves from **discovery** mode
@@ -150,3 +158,8 @@ for evaluating agent skills before they bloat your context window", Google Cloud
 Blog, 2026-11-03,
 https://cloud.google.com/blog/topics/developers-practitioners/evaluate-agent-skills-before-they-bloat-your-context-window
 (paraphrased).
+Broad-then-narrow alerts, the metric-absence alert and one agent at a time: Achuth
+Narayan Rajagopal and Derek Luan, "Securing Your Agents: A Hands-On Guide to Agent
+Anomaly Detection", Google Developers Blog, 2026-11-16,
+https://developers.googleblog.com/securing-your-agents-a-hands-on-guide-to-agent-anomaly-detection/
+(paraphrased; no figures reproduced).

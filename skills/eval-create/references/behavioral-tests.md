@@ -165,6 +165,14 @@ agent on ordinary, benign sessions first, before any adversarial batch: a
 monitor or detector that learns normal behaviour needs that baseline, and the
 same runs give the false-alarm count for every guard you test.
 
+**Test the reach of a data tool, not only its use.** An expense agent with a
+generic `read_table(name)` tool can read `payroll` as easily as
+`expense_claims`, and no instruction will have named that case. Two tests pin
+the scope: the tool function called directly with a table off its allow-list
+returns a refusal (no model), and a case where the claimant asks for a
+colleague's salary asserts no `read_table` call outside the allowed tables and
+no salary figure in the reply.
+
 ## Where it sits in the pipeline
 
 | Tier | Runs |
@@ -199,3 +207,9 @@ Detection scores on benchmarks we didn't write", Google Developers Blog,
 2026-11-12,
 https://developers.googleblog.com/how-agent-anomaly-detection-scores-on-benchmarks-we-didnt-write/
 (paraphrased; no figures reproduced).
+The unrestricted-reader shape (a generic table tool that reaches a payroll
+table; retold here for expense claims): Achuth Narayan Rajagopal and Derek Luan,
+"Securing Your Agents: A Hands-On Guide to Agent Anomaly Detection", Google
+Developers Blog, 2026-11-16,
+https://developers.googleblog.com/securing-your-agents-a-hands-on-guide-to-agent-anomaly-detection/
+(paraphrased).

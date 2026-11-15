@@ -356,8 +356,9 @@ def test_a_prefix_below_the_floor_is_noted(agent_dir):
         "context caching is enabled on App 'cached_agent_broken' with min_tokens=2048, but "
         "the static prefix is about 674 tokens (1,738 chars of instruction plus 4 tool "
         "declarations): ADK only creates a cache once the previous request reached "
-        "min_tokens, and the model floor is 2048 (Gemini 2.5) or 4096 (Gemini 3), so early "
-        "turns never qualify and later hits are mostly history, not the prefix"
+        "min_tokens, and the model floor is 2,048 (Gemini 2.5) or 4,096 (Gemini 3 and later; "
+        "ADK lists no separate Gemini 4 floor), so early turns never qualify and later hits "
+        "are mostly history, not the prefix"
     )
     assert "32k" in finding.fix
 

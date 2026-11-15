@@ -258,7 +258,8 @@ def test_summarize_hallucinations_not_evaluated(run_script, tmp_path):
 
 
 def test_pass_at_k_prefers_adks_summary(run_script, fixtures):
-    result = run_script(PASS_AT_K, _multi_run(fixtures).parent, "--json")
+    result = run_script(PASS_AT_K, _multi_run(fixtures).parent, "--evalset", "multi_run",
+                        "--json")
     assert result.returncode == 1
     payload = json.loads(result.stdout)
     assert payload["runs"] == 1 and payload["runs_per_case"] == 4
@@ -269,7 +270,7 @@ def test_pass_at_k_prefers_adks_summary(run_script, fixtures):
     assert cases["edge_receipt_missing"]["not_evaluated"] == 1
     assert cases["edge_receipt_missing"]["source"] == "adk_multi_run_summary"
     assert "case(s) missing" not in (payload["warning"] or "")
-    text = run_script(PASS_AT_K, _multi_run(fixtures).parent).stdout
+    text = run_script(PASS_AT_K, _multi_run(fixtures).parent, "--evalset", "multi_run").stdout
     assert "Reliability over 4 run(s) per case (1 result file(s), ADK multi-run summary)" in text
     assert "- `edge_receipt_missing`: 1 crashed, 1 not evaluated; `pass_rate` 0.5 -> FAILED" \
         in text

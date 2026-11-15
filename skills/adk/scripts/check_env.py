@@ -38,7 +38,7 @@ from adk_skills.env import (  # noqa: E402
 )
 from adk_skills.eval_config import load_config  # noqa: E402
 from adk_skills.layout import detect_layout  # noqa: E402
-from adk_skills.metrics import METRIC_CATALOG, cost_tier  # noqa: E402
+from adk_skills.metrics import METRIC_CATALOG  # noqa: E402
 from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE  # noqa: E402
 
 
@@ -91,7 +91,7 @@ def main(argv: list[str] | None = None) -> int:
     if config_path and Path(config_path).exists():
         loaded = load_config(config_path)
         metrics = loaded.metric_names()
-        tier = cost_tier(metrics)
+        tier = loaded.cost()
         if tier == "vertex" and not backend.vertex_ready:
             blockers.append(
                 "the config uses a metric scored by the Vertex AI evaluation service "
@@ -121,7 +121,7 @@ def main(argv: list[str] | None = None) -> int:
         "backend": backend.to_dict(),
         "config": config_path,
         "metrics": metrics,
-        "cost_tier": cost_tier(metrics) if metrics else "free",
+        "cost_tier": tier if metrics else "free",
         "ready": not blockers,
         "blockers": blockers,
         "notes": notes,

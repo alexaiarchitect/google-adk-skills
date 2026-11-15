@@ -185,7 +185,7 @@ for a different code, needs updating. Live usage reports reach `token_usage_v1`
 2.13.0 saves audio only, so size the artifact store and treat the frames as user
 data. 2.14.1 adds only the Agent Engine tracing fix (`87e53990a`).
 
-### Coming after 2.14.1 (unreleased main, checked at `287c0b0e6`)
+### Coming after 2.14.1 (unreleased main, checked at `13b6ae89c`)
 
 On a barge-in with `save_live_blob=True`, main yields `interrupted` before saving
 the model's cached audio (`907414b7e`); through 2.14.1 the save comes first, and

@@ -93,8 +93,8 @@ MISPLACED_MODEL_KWARGS = {
 #: AGT084: model ids this plugin treats as thinking models, where
 #: `max_output_tokens` also has to hold the reasoning. adk-docs lists no
 #: thinking-capable ids, so the family is set here: every Gemini 2.5, 3.x and 4
-#: text id (`gemini-4-carbon` in adk-recipes) and the `-latest` aliases (Live
-#: and TTS ids excluded).
+#: text id (`gemini-4-carbon`, `gemini-4-hydrogen` in adk-recipes) and the
+#: `-latest` aliases (Live and TTS ids excluded).
 THINKING_MODEL_PREFIXES = ("gemini-2.5-", "gemini-3", "gemini-4")
 THINKING_MODEL_ALIASES = ("gemini-flash-latest", "gemini-pro-latest", "gemini-flash-lite-latest")
 #: Below this an output cap on a thinking model starts to cut reasoning short.
@@ -140,8 +140,10 @@ CACHE_CONFIG_BOUNDS: dict[str, tuple[str, int] | tuple[str, int, int] | None] = 
 #: An instruction at least this long (about 2,000 tokens at ~4 chars a token,
 #: the Gemini 2.5 cache floor) is worth caching in a multi-turn session.
 LARGE_INSTRUCTION_CHARS = 8000
-#: The smallest cacheable prefix Gemini accepts: 2048 tokens on Gemini 2.5,
-#: 4096 on Gemini 3 (`agents/context_cache_config.py`).
+#: The smallest cacheable prefix Gemini accepts: 2,048 tokens on Gemini 2.5,
+#: 4,096 on Gemini 3 and later (`agents/context_cache_config.py` names only
+#: Gemini 2.5 and Gemini 3, on main and 2.14.1; ADK lists no separate Gemini 4
+#: floor, so the "Gemini 3" entry covers Gemini 4 too).
 CACHE_FLOOR_TOKENS = {"Gemini 2.5": 2048, "Gemini 3": 4096}
 #: Rough size of one tool declaration in the request, in tokens.
 TOOL_DECLARATION_TOKENS = 60
@@ -2249,8 +2251,9 @@ def analyze(facts: ModuleFacts) -> list[Finding]:
                 path=agent.file, locator=locator,
                 fix="move the unchanging part into `static_instruction=` and set "
                     "`context_cache_config=ContextCacheConfig(...)` on the App; caching starts "
-                    "on a session's second turn and needs a 2,048-token (Gemini 2.5) or "
-                    "4,096-token (Gemini 3) prefix, so a single-turn agent gains nothing",
+                    "on a session's second turn and needs a prefix of 2,048 tokens (Gemini 2.5) "
+                    "or 4,096 (Gemini 3 and later; ADK lists no separate Gemini 4 floor), so a "
+                    "single-turn agent gains nothing",
                 source=f"{_SRC_CACHE_CONFIG}; {_SRC_CACHE_DOC}")
 
         misplaced = sorted(set(agent.kwargs) & MISPLACED_MODEL_KWARGS)
@@ -2397,8 +2400,9 @@ def analyze(facts: ModuleFacts) -> list[Finding]:
             f"({agent.cache_prefix_chars:,} chars of instruction plus {tools} tool "
             f"declaration{'s' if tools != 1 else ''}): ADK only creates a cache once the "
             "previous request reached min_tokens, and the model floor is "
-            f"{CACHE_FLOOR_TOKENS['Gemini 2.5']} (Gemini 2.5) or "
-            f"{CACHE_FLOOR_TOKENS['Gemini 3']} (Gemini 3), so early turns never qualify and "
+            f"{CACHE_FLOOR_TOKENS['Gemini 2.5']:,} (Gemini 2.5) or "
+            f"{CACHE_FLOOR_TOKENS['Gemini 3']:,} (Gemini 3 and later; ADK lists no separate "
+            "Gemini 4 floor), so early turns never qualify and "
             "later hits are mostly history, not the prefix",
             path=app.file, locator=f"line {app.lineno}",
             fix="grow the static procedure (it is what the cache is for); lower min_tokens "

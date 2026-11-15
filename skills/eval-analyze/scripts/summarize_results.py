@@ -32,7 +32,13 @@ For each failing case it reports:
   passed over decided runs with the pass rate, and each cross-run criterion.
   It is preferred to the per-run counts: the exit code follows its final
   statuses. A `null` or absent field (every release; main's single runs)
-  changes nothing.
+  changes nothing. Under the set's pass/fail counts across runs it prints the
+  mean of each cross-run criterion over the set's cases, the lines `adk eval`
+  prints on main after 2.14.1 (`b64b540c1`) but never persists
+  (`pass_rate: 0.75 (mean over 2 cases)`, `pass^2: 1.00 (mean over 1 of 2
+  cases)`, `pass_rate: n/a (no case had a value)`). Report-only: the exit code
+  does not change. For files without the summary, `pass_at_k.py` prints the
+  same lines from its own per-case counts.
 
     summarize_results.py <agent-dir | result.json | --dir eval_history>
                          [--latest] [--eval-id ID] [--format json|md]
@@ -55,8 +61,8 @@ from adk_skills.report import (  # noqa: E402
     EXIT_FINDINGS, EXIT_INCONCLUSIVE, EXIT_OK, EXIT_USAGE,
 )
 from adk_skills.results import (  # noqa: E402
-    CaseResult, RunResult, cache_hit_ratio, find_result_files, latest_per_evalset,
-    parse_result, run_strip,
+    CaseResult, RunResult, cache_hit_ratio, cross_run_means_reading, find_result_files,
+    latest_per_evalset, parse_result, run_strip, summarize_cross_run_criteria,
 )
 from adk_skills.trajectory import cascade_suspect, diff, quadrant
 
@@ -241,9 +247,25 @@ def multi_run_section(run: RunResult, eval_ids: set[str]) -> list[str]:
     if not summaries:
         return []
     groups = run.case_groups()
-    lines = ["## Across runs (ADK's multi-run summary)", "",
-             "| case | status | runs | passed/decided | pass rate | crashed | not evaluated |",
-             "|---|---|---|---|---|---|---|"]
+    lines = ["## Across runs (ADK's multi-run summary)", ""]
+    every = run.multi_run_summaries or []
+    verdicts = [s.status for s in every]
+    lines.append(f"`{run.eval_set_id}` across runs: {verdicts.count('PASSED')} passed, "
+                 f"{verdicts.count('FAILED')} failed of {len(every)} case(s) (ADK's verdict "
+                 "per case).")
+    means = summarize_cross_run_criteria(every)
+    if means:
+        lines.append("")
+        lines.append("Mean of each cross-run criterion over the eval set's cases (from ADK's "
+                     "per-case `cross_run_results`; `adk eval` on main prints these lines and "
+                     "does not persist them; report-only, the exit code does not change):")
+        lines.extend(f"- {m.line}" for m in means)
+        reading = cross_run_means_reading(means)
+        if reading:
+            lines.extend(["", reading])
+    lines.extend(["",
+                  "| case | status | runs | passed/decided | pass rate | crashed | not evaluated |",
+                  "|---|---|---|---|---|---|---|"])
     for s in summaries:
         rate = "n/a" if s.pass_rate is None else f"{s.pass_rate:.0%}"
         strip = run_strip(groups.get(s.eval_id, [])) or "-"

@@ -53,7 +53,6 @@ from adk_skills.adk_subprocess import describe_runner, run_adk_eval  # noqa: E40
 from adk_skills.env import resolve_runner  # noqa: E402
 from adk_skills.eval_config import load_config  # noqa: E402
 from adk_skills.layout import detect_layout, find_agent_dirs  # noqa: E402
-from adk_skills.metrics import cost_tier  # noqa: E402
 from adk_skills.registry import SCHEMA, resolve_paths  # noqa: E402
 from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE  # noqa: E402
 from adk_skills.templating import WritePlan, dumps_json  # noqa: E402
@@ -88,7 +87,7 @@ def build_manifest(root: Path, out: Path) -> tuple[dict, list[str]]:
             loaded = load_config(config)
             if loaded.ok:
                 metrics = loaded.metric_names()
-        tier_cost = cost_tier(metrics) if metrics else "free"
+        tier_cost = loaded.cost() if metrics else "free"
         # A judged suite is too slow and too expensive to gate every change on,
         # so it goes nightly and the deterministic one guards pull requests.
         tier = "pr" if tier_cost == "free" else "nightly"
@@ -257,7 +256,7 @@ def main(argv: list[str] | None = None) -> int:
         rows.append({
             "suite": name, "tier": suite.get("tier", "pr"), "runs": runs,
             "evalsets": [Path(e).name for e in evalsets],
-            "cost_tier": cost_tier(metrics) if metrics else "free",
+            "cost_tier": loaded.cost() if metrics else "free",
             "passed": passed, "failed": failed, "not_evaluated": skipped,
             "status": status, "result_files": result_files,
         })

@@ -23,7 +23,7 @@ from 2.14.0 that 2.13.0 cannot read (`0894c03`): a rollback after sessions were
 written on 2.14.0 strands them, so roll forward or migrate. Thought parts are
 kept out of memory (`de34d8d` and siblings).
 
-**Coming after 2.14.1 (unreleased main, checked at `287c0b0e6`).** Through 2.14.1,
+**Coming after 2.14.1 (unreleased main, checked at `13b6ae89c`).** Through 2.14.1,
 `DatabaseSessionService` and `RedisSessionService` can lose an `app:` or `user:`
 write when two sessions of the same app or user write at once: each saves its own
 copy of the shared row and the last one wins. Main serialises those writes
@@ -123,6 +123,27 @@ claims_agent = LlmAgent(
   from `<agents_dir>/<app>/initial_state.json` (the caller's keys win);
   `adk run --state_file` (2.12+) does the same in the terminal.
 
+**A session outlives its process.** A long-running agent's session stays open
+between prompts and does work only when a prompt arrives, so it is hosted unlike a
+web request: a process kept per session holds resources while it waits, and one
+suspended or scaled away when idle loses whatever it kept in memory. State that
+must survive that belongs in the session service (state and events), never in a
+module global or a tool's attributes. Before choosing where sessions live, measure
+the prompt rate rather than guess it: prompts per hour from the gateway logs over
+a week, the busiest hour first.
+
+**Session writes on main after 2.14.1** (checked at `13b6ae89c`).
+`BufferedSessionService` (`google.adk.sessions`, experimental, `e1deb17f5`) wraps
+another service, returns from `append_event` at once and writes the events in
+the background, in order per session; a failed write surfaces as
+`SessionPersistenceError` (`google.adk.errors`) on that session's next
+`append_event`, `flush_session` or `delete_session`, so an event the caller
+thinks is stored may not be yet. `BaseSessionService.append_events` (`f4fab7885`)
+writes a batch, which the buffered service uses, and `get_session` keeps events
+appended out of timestamp order instead of dropping them (`b7c9c40f8`). Through
+2.14.1 `BufferedSessionService`, `append_events` and `SessionPersistenceError` are
+absent (measured).
+
 Testing it needs no waiting: seed `session_input.state` at the gate or at a later
 step and assert what the agent does next — `/adk:eval-create`
 `case-taxonomy.md`, "Simulating time with state".
@@ -172,6 +193,17 @@ checkpoints, callback initialisation, webhook resume with a `state_delta`,
 ADK", Google Developers Blog, 2026-05-12,
 https://developers.googleblog.com/build-long-running-ai-agents-that-pause-resume-and-never-lose-context-with-adk/
 (its onboarding example retold as an expense claim).
+The session-hosting paragraph (an open session waits between prompts; process
+memory does not survive suspension; measure prompts per hour from gateway logs for
+a week, busiest hour first) is paraphrased from Drake Williams and Ivan Nardini,
+"Agents are sessions, not requests: size GKE node pools for AI agent sessions",
+Google Developers Blog, 2026-11-16,
+https://developers.googleblog.com/agents-are-sessions-not-requests-size-gke-node-pools-for-ai-agent-sessions/
+(no ADK content; credited for the measurement advice; no figures reproduced).
+Buffered writes: `sessions/_buffered_session_service.py`,
+`sessions/base_session_service.py`, `errors/` and `features/_feature_registry.py`
+(`BUFFERED_SESSION_SERVICE`) at main `13b6ae89c` (`e1deb17f5`, `f4fab7885`,
+`b7c9c40f8`).
 Concurrent `app:`/`user:` writes: `sessions/database_session_service.py` and
 `integrations/redis/` at main `175682204` (`6b2d45523`), still main-only at `287c0b0e6`
 with `a0339b776` and `d09599e48`. `sessions/vertex_ai_session_service.py` (the

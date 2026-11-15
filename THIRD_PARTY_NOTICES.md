@@ -17,13 +17,14 @@ tree it came from.
 Snapshot: release **2.14.1** (PyPI upload 2026-11-12; tag `v2.14.1` = `ae1265b13`,
 `v2.14.0` plus the Agent Engine tracing fix `87e53990a` and the release commit;
 `git diff v2.14.0 v2.14.1 -- src` touches only `cli/api_server.py` and
-`version.py`) and `main` at `287c0b0e6` (2026-11-14), 42 commits after the
-previous snapshot `efc7717bf` (2026-11-10), the release merge `1ae967e33` among
-them (so `main`'s `version.py` reads 2.14.1). Every main-only sha the references
-cite was re-checked with `git merge-base --is-ancestor <sha> v2.14.1` (none is
-in the tag) and described under "Coming after 2.14.1 (unreleased main, checked
-at `287c0b0e6`)"; behaviour was measured against the installed 2.14.1 wheel and
-that main checkout. Before that: release **2.14.0** (PyPI upload 2026-11-07; tag
+`version.py`) and `main` at `13b6ae89c` (2026-11-17), 29 commits after the
+previous snapshot `287c0b0e6` (2026-11-14), with no release among them (no tag
+after `v2.14.1`; `main`'s `version.py` still reads 2.14.1). Every main-only sha the
+references cite was re-checked with `git merge-base --is-ancestor <sha> v2.14.1`
+(none is in the tag) and described under "Coming after 2.14.1 (unreleased main,
+checked at `13b6ae89c`)"; behaviour was measured against the installed 2.14.1
+wheel and that main checkout. `287c0b0e6` was 42 commits after `efc7717bf`
+(2026-11-10), the release merge `1ae967e33` among them. Before that: release **2.14.0** (PyPI upload 2026-11-07; tag
 `v2.14.0` = `93814c347`, on a release branch forked from `main` at `1f49e2894`
 with ten release-only commits, five of them cherry-picks) and `main` at
 `efc7717bf` (2026-11-10), 21 commits after `1cb926d5b` (2026-11-07), with no new
@@ -59,7 +60,9 @@ references. No source files are redistributed.
     Licensed under the Apache License, Version 2.0
     https://github.com/google/adk-docs
 
-Snapshot: `9c7037a5a` (2026-11-13; previously `ba6f5f826` (2026-11-09), before that `1b75e2de3`, before that `222adf7ee`, before that `dd6f16c0f`, before that
+Snapshot: `7b8fdde56` (2026-11-17; four commits since `9c7037a5a`: an Arize
+evaluation-guide link, Go and Kotlin snippets, and the Preview label removed from
+deferred scheduling, none of it stated by this plugin; previously `9c7037a5a` (2026-11-13), before that `ba6f5f826` (2026-11-09), before that `1b75e2de3`, before that `222adf7ee`, before that `dd6f16c0f`, before that
 `5f1b1b5b3`, before that `49c928f1e`, before that `cc53b6c14`, before that
 `923938a4`). The 15 commits since `ba6f5f826` remove Experimental labels from
 features now stable in Python, fix broken snippets and stale claims on the
@@ -104,7 +107,10 @@ Used as a source for the condensed reference pages, including
     Licensed under the Apache License, Version 2.0
     https://github.com/google/adk-recipes
 
-Snapshot: `e05958ea5` (2026-11-13; previously `a93b9cc9c` (2026-11-09), before that `64f61c6ac`, before that `5eee5c911`, before that `dc11493fa`, before that
+Snapshot: `ead8d7f74` (2026-11-17; two commits since `e05958ea5`:
+`ambient-quality-agent` v0.4.0, whose review model is now `gemini-4-hydrogen`
+(`model-policy.md`), and unpinned `long-horizon-harness` sandbox dependencies;
+previously `e05958ea5` (2026-11-13), before that `a93b9cc9c` (2026-11-09), before that `64f61c6ac`, before that `5eee5c911`, before that `dc11493fa`, before that
 `584a7e634`, before that `665f7b2a1`, before that `a6d62a409`, before that
 `05811bba`). Since `a93b9cc9c`, five commits: two new `contrib/python` ADK 2.0
 workflows (`code-security-fixer`, `evolutionary-llm-optimizer`), a deep-search
@@ -140,12 +146,12 @@ file is redistributed or derived from.
 
 ## Background reading
 
-Thirty-four Google-authored articles (one co-written with CopilotKit) informed the context-caching,
+Thirty-six Google-authored articles (one co-written with CopilotKit) informed the context-caching,
 eval-engineering, shadow-rollout, merge-gates, behavioural-tests, skills,
 context-engineering, layouts, improvement-loop, user-simulation, case-taxonomy,
 state-and-memory, workflows, maturity, rubric-authoring, live-agents,
 workflow-graphs, app-and-plugins, model-policy, review-rule, calibration and CLI
-guidance, plus the environment, reliability, diagnosis and tool-crosscheck notes. Nothing is reproduced from them: the references
+guidance, plus the environment, evidence, reliability, diagnosis and tool-crosscheck notes. Nothing is reproduced from them: the references
 paraphrase their ideas in this plugin's own words, cite them by title and URL in
 their `Sources:` footers, and quote no more than a short phrase.
 
@@ -318,6 +324,23 @@ their `Sources:` footers, and quote no more than a short phrase.
   trees and per-turn token splits as evidence, opt-in conversation logging and
   what is kept out of it, eval results beside production telemetry, clustered
   recurring failures; paraphrased, no phrase quoted, no figures reproduced).
+- Achuth Narayan Rajagopal and Derek Luan, "Securing Your Agents: A Hands-On
+  Guide to Agent Anomaly Detection", Google Developers Blog, 2026-11-16 —
+  https://developers.googleblog.com/securing-your-agents-a-hands-on-guide-to-agent-anomaly-detection/
+  (`app-and-plugins.md`, `evidence.md`, `maturity.md`, `behavioral-tests.md`;
+  scoping data tools to an allow-list, the unrestricted table reader as a test
+  shape, the telemetry variables set at deploy, one request so the agent is
+  discovered, non-deterministic findings as leads, broad-then-narrow alerts, a
+  metric-absence alert, one agent at a time; paraphrased, no phrase quoted, no
+  figures reproduced).
+- Drake Williams and Ivan Nardini, "Agents are sessions, not requests: size GKE
+  node pools for AI agent sessions", Google Developers Blog, 2026-11-16 —
+  https://developers.googleblog.com/agents-are-sessions-not-requests-size-gke-node-pools-for-ai-agent-sessions/
+  (`state-and-memory.md`, `environment.md`; an open session waits between
+  prompts, state that must survive a suspended process belongs in the session
+  service, prompts per hour measured from gateway logs over a week, busiest hour
+  first; no ADK content, credited for the measurement advice; paraphrased, no
+  phrase quoted, no figures reproduced).
 
 ## Not included
 
@@ -329,4 +352,4 @@ evalset, checklist or prose from that repository is included in this plugin;
 every reference page, template and fixture here is original work. The course is
 credited as background reading only. (Snapshot consulted for the background
 reading credit only: `17924c4`, unchanged at the 2026-10-17, 2026-10-24,
-2026-10-29, 2026-11-02, 2026-11-04, 2026-11-05, 2026-11-08, 2026-11-10 and 2026-11-14 syncs.)
+2026-10-29, 2026-11-02, 2026-11-04, 2026-11-05, 2026-11-08, 2026-11-10, 2026-11-14 and 2026-11-17 syncs.)

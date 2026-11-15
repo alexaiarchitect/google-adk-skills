@@ -90,9 +90,10 @@ See `/adk:eval-analyze` `result-schema.md` for the result-file shapes. **`run_ev
 - **A silent turn is recorded** (`94eb6c4fc`): a user turn the agent answers with no event becomes an invocation with no final response, and every case is scored. A trajectory-only metric passes such a case; only a response metric or a rubric catches the silence. Through 2.13.0 the same turn aborts the run (below).
 - **Deploy** (`bd77f3f2c`, `e3d0ec926`): `--python_version` on all four `adk deploy` targets (default 3.11; for `agent_engine` the `python_version` in `.agent_engine_config.json` when set, which the flag overrides), and `--extra_packages` pip-installs wheels, sdists and `pyproject.toml` projects.
 
-### Coming after 2.14.1 (unreleased main, checked at `287c0b0e6`)
+### Coming after 2.14.1 (unreleased main, checked at `13b6ae89c`)
 
 - **pass@k and pass^k criteria** (`5c7a8297e`): `cross_run_criteria` entries with `method: pass_at_k | pass_hat_k` and `k`; without a `threshold` they are informational and printed only with `--print_detailed_results`; `k` above the effective run count (after `--num_runs`) makes `adk eval` stop with a usage error before inference. 2.14.0 and 2.14.1 refuse them at config load (`CFG078`).
+- **Set-level means** (`b64b540c1`): with `cross_run_criteria` configured, each eval set's `Tests passed` / `Tests failed` counts are followed by one indented line per criterion in config order, the mean over the set's cases: `pass_rate: 0.75 (mean over 2 cases)`, `pass^2: 1.00 (mean over 1 of 2 cases)` (a case with no value is left out but counted), `pass_rate: n/a (no case had a value)`. The lines do not depend on the case-by-run table's condition, change neither verdict nor exit code, and are not written to the result file; `summarize_results.py` and `pass_at_k.py` print the same lines on every version. 2.14.1 prints none.
 - **Judges ignore thoughts** (`dd7161f7a`) and **simulator and hallucination judges honour `parallelism_limit`** (`656696c4d`): `/adk:eval-criteria` `metric-catalog.md`.
 - **Dev-server eval endpoints** answer 500 naming a missing eval manager instead of failing obscurely (`bd4389766`).
 
@@ -156,7 +157,8 @@ Sources: `adk-python: cli/cli_tools_click.py`, `cli/cli_eval.py`, `cli/cli.py`,
 `cli/utils/logs.py` (`log_to_tmp_folder`), `cli/agent_test_runner.py`,
 `evaluation/eval_config.py`, `evaluation/local_eval_set_results_manager.py`,
 `evaluation/_eval_set_results_manager_utils.py` (`create_eval_set_result`),
-`cli/utils/evals.py`, `evaluation/local_eval_service.py`
+`cli/utils/evals.py`, `evaluation/local_eval_service.py`, `cli/cli_eval.py` set-level means
+(`b64b540c1`, measured at main `13b6ae89c`),
 (`_parallelism_semaphore`, the 2.10 guard), `cli/utils/_eval_storage.py` (2.14.0);
 `adk-docs: docs/evaluate/index.md`.
 Every flag list above was diffed between the installed 2.9.2, 2.10.0, 2.11.0 and

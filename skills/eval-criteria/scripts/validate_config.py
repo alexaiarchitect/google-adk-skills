@@ -45,7 +45,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 from adk_skills.env import detect_backend, resolve_runner  # noqa: E402
 from adk_skills.eval_config import load_config, validate_config  # noqa: E402
 from adk_skills.layout import detect_layout  # noqa: E402
-from adk_skills.metrics import cost_tier  # noqa: E402
 from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport  # noqa: E402
 from adk_skills.tools_ast import (  # noqa: E402
     agent_model_ids, builtin_model_tools, extract_module,
@@ -115,7 +114,8 @@ def main(argv: list[str] | None = None) -> int:
     report.discovered = {
         "config": str(config_path),
         "metrics": loaded.metric_names(),
-        "cost_tier": cost_tier(loaded.metric_names()),
+        "cost_tier": loaded.cost(),
+        "cost_tier_reason": loaded.cost_tier_reason(),
         "uses_user_simulation": loaded.uses_user_simulation(),
         "needs_response_reference": loaded.has_reference_metrics(),
         "agent_dir": agent_dir,

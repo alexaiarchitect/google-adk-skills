@@ -57,6 +57,7 @@ from .metrics import (
     MATCH_TYPES,
     METRIC_CATALOG,
     cost_tier,
+    cost_tier_reason,
     incompatible_with_user_sim,
     informational_metrics,
     is_known,
@@ -252,8 +253,20 @@ class LoadedConfig:
             if (spec := METRIC_CATALOG.get(name)) and spec.rubric_type
         )
 
+    def _criteria(self) -> dict[str, Any] | None:
+        criteria = (self.doc or {}).get("criteria")
+        return criteria if isinstance(criteria, dict) else None
+
     def cost(self) -> str:
-        return cost_tier(self.metric_names())
+        """`cost_tier` of the configured metrics; a `semantic` matcher in
+        `tool_parameter_match` makes it `judge`."""
+        return cost_tier(self.metric_names(), self._criteria())
+
+    def cost_tier(self) -> str:
+        return self.cost()
+
+    def cost_tier_reason(self) -> str:
+        return cost_tier_reason(self.metric_names(), self._criteria())
 
     def uses_user_simulation(self) -> bool:
         return bool(self.doc and self.doc.get("user_simulator_config"))

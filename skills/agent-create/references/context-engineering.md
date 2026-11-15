@@ -109,7 +109,7 @@ earlier, call the memory tool from the caller and put what it found into
 (`AGT082`; info from 2.14.0). 2.14.0 also passes the caller's `temp:` state to the
 child (`12c7bed76`), returns `input_schema` validation errors to the model instead
 of raising, and compacts the nested history at the caller's threshold.
-**Coming after 2.14.1 (unreleased main, checked at `287c0b0e6`):** `AgentTool`
+**Coming after 2.14.1 (unreleased main, checked at `13b6ae89c`):** `AgentTool`
 closes the child runner in a `finally` block (`73cfd62ed`; through 2.14.1 a
 delegation that raised or was cancelled left that runner and its toolsets, an MCP
 connection for one, open, which piles up over a long eval batch), and aliased
