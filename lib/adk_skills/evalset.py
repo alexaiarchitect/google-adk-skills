@@ -661,7 +661,7 @@ DROPPED_CLIENT_CALLS = ("adk_request_confirmation", "adk_request_credential")
 CLIENT_CALLS_FIX = "825a3747e"
 NONE_ARGS_FIX = "6e448cf59"
 #: The first release that carries `6e448cf59` and `825a3747e`. 2.14.1 does not
-#: (it ships only `87e53990a`). Main's version.py reads 2.15.0 too, and an
+#: (it ships only `87e53990a`). Main's version.py reads 2.15.1, and an
 #: unprobed runner is the 2.15 target, so both take the fixed branch
 #: (`unprobed=True`, the way the 2.14.0 fixes moved with the 2.14 target).
 TRAJECTORY_FIXES_SINCE = "2.15.0"

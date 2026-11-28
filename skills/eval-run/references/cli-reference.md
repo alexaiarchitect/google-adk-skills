@@ -97,6 +97,9 @@ See `/adk:eval-analyze` `result-schema.md` for the result-file shapes. **`run_ev
 - **Judges ignore thoughts** (`dd7161f7a`) and **simulator and hallucination judges honour `parallelism_limit`** (`656696c4d`): `/adk:eval-criteria` `metric-catalog.md`.
 - **Dev-server eval endpoints** answer 500 naming a missing eval manager instead of failing obscurely (`bd4389766`). The Visual Agent Builder routes are gone (`/adk:adk` `environment.md`).
 
+2.15.1 changes nothing in `evaluation/` or `cli/` (`git diff v2.15.0 v2.15.1` is empty there); the
+same fixture prints the same table on both.
+
 ### Troubleshooting: a traceback and no summary
 
 `adk eval` exits 1 with a traceback, prints no summary and writes no eval history, and the last line reads `ValueError: Inferences should match conversations in eval case. Found 1 inferences and 2 conversations in eval case.` (2.9.2 and 2.13.0, measured; `local_eval_service.py:348` on 2.13.0). One case has a user turn the agent answered with no event at all — an agent that returns without yielding, or a callback that swallows the turn. Inference drops that turn silently, the case then has fewer invocations than conversation turns, and the whole call raises, so the good cases are lost with it. `run_evals.py` recognises the message, prints a hint and exits 2 (the environment could not run the suite). Find the case (`adk run` it, or run the cases one at a time with `run_evals.py --cases`), then either give the agent a fallback reply for that turn or move the turn into its own case. A turn the agent may legitimately leave unanswered does not belong in a multi-turn case below 2.14.0 (`94eb6c4fc`).
@@ -128,7 +131,11 @@ needs 2.14.0, above).
 
 `adk deploy cloud_run --with_cloud_run_sandbox` (present since 2.12.0; only the
 docs entry is new) enables the Cloud Run sandbox for code execution, off by
-default (`gcloud beta run deploy --sandbox-launcher`). Deployment is outside
+default (`gcloud beta run deploy --sandbox-launcher`). Main after 2.15.1
+(`bee78e7ce`, `84cb0742b`) adds `adk deploy agent_engine --update_if_exists`: with no
+`--agent_engine_id`, it updates the one Agent Runtime with the same display name in
+place, fails when several share it, and may not be combined with `--agent_engine_id`;
+without it a duplicate display name only warns and a new instance is created. Deployment is outside
 this plugin; the evals run against the same agent directory before it ships.
 
 ## Neighbours: `agents-cli eval`
@@ -170,7 +177,7 @@ failing case and as 1 on 2.13.0 (`c2ff634`, in `v2.13.0`); `initial_state.json` 
 `adk create my-agent` were run on the 2.14.0 wheel (`file://` and `--parallelism`
 refusals measured on 2.13.0; `cli/_cli_generate_agent_card.py`, `cli/cli_create.py`,
 `cli/utils/agent_loader.py`, `evaluation/evaluation_generator.py`; the silent-turn
-`ValueError` measured on 2.9.2 and 2.13.0); the "New in 2.15.0" items read at main `efc7717bf`, all in tag `v2.15.0` (`802db43ab`);
+`ValueError` measured on 2.9.2 and 2.13.0); the "New in 2.15.0" items read at main `efc7717bf`, all in tag `v2.15.0` (`802db43ab`); 2.15.1: `git diff v2.15.0 v2.15.1 -- src/google/adk/evaluation src/google/adk/cli` empty, `adk eval` output compared on both wheels; `--update_if_exists`: `cli/cli_tools_click.py` and `cli/cli_deploy.py` at main `bee78e7ce` (`84cb0742b`);
 `adk-docs: docs/deploy/cloud-run.md` (`cc53b6c14`), `docs/api-reference/cli/` (`2af9bb10d`). Neighbours: "Powering the
 Agent Development Lifecycle with any framework, from ADK to LangChain and beyond"
 (https://developers.googleblog.com/powering-the-agent-development-lifecycle-with-any-framework-from-adk-to-langchain-and-beyond/),

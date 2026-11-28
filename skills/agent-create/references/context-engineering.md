@@ -65,7 +65,9 @@ that needs a fact from before the window (`/adk:eval-create`
 **Filtering instead of summarising.** `ContextFilterPlugin(num_invocations_to_keep=N)`
 (`google.adk.plugins.context_filter_plugin`) trims the request to the last N
 invocations, or applies your `custom_filter`; the session is untouched. Cheaper
-than a summary, and lossy in a way you can predict.
+than a summary, and lossy in a way you can predict. From 2.15.1 (`347dca6b2`) a
+dynamic instruction routed into the contents does not count as an invocation start
+and stays with its turn when the plugin trims.
 
 ## `include_contents`: what a transferred-to agent sees
 
@@ -225,4 +227,4 @@ pairing validator), `apps/compaction.py` (`_ensure_compaction_summarizer`),
 `tools/load_artifacts_tool.py`, `flows/llm_flows/single_flow.py`
 (`_create_request_processors`); bounds,
 pairing and imports measured on the installed 2.9.2 and 2.12.0 wheels.
-`adk-docs: docs/context/index.md`, `docs/agents/llm-agents.md`.
+`adk-docs: docs/context/index.md`, `docs/agents/llm-agents.md`. Routed-instruction trimming: `plugins/context_filter_plugin.py` at tag `v2.15.1` (`347dca6b2`).

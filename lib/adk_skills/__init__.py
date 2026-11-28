@@ -19,8 +19,13 @@ ADK_TARGET = "2.15"
 # `multi_run_config` and `adk eval --num_runs` / `--parallelism` from 2.14,
 # pass@k / pass^k criteria, `tool_parameter_match`, `LlmAgent.max_parallel_workers`,
 # the trajectory and judge fixes and `McpInstructionProvider(arguments=)` from
-# 2.15) the findings say which release they mean. A gate for something 2.15.0
-# ships answers "newer" for an unprobed runner, since that is the target.
+# 2.15, Claude sampling settings on anthropic 1.x / 2.x from 2.15.1) the findings
+# say which release they mean. A gate for something 2.15.0 or 2.15.1 ships
+# answers "newer" for an unprobed runner, since the `==2.15.*` pin installs
+# 2.15.1. 2.15.1 (`4798b7fe4`, 2026-11-24) is 2.15.0 plus four fixes: Claude
+# sampling (`debf43da4`, AGT090), the dynamic-instruction-routing gate
+# (`347dca6b2`), the revert of the 2.15.0-only streamed `RemoteA2aAgent`
+# persistence (`c4bdc846f`) and Apigee `MALFORMED_FUNCTION_CALL` (`6a4ba6adf`).
 ADK_MIN_SUPPORTED = "2.9"
 
 # Model policy (see skills/agent-review/references/model-policy.md).

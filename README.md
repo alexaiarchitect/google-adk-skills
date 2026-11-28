@@ -1,7 +1,7 @@
 # `adk` — Claude Code skills for Google ADK agents and evaluations
 
 Eleven skills for building, reviewing and evaluating Google Agent Development Kit
-(Python) agents. Checked against **ADK 2.15** (2.15.0); 2.9 compatible. Python is where
+(Python) agents. Checked against **ADK 2.15** (2.15.1); 2.9 compatible. Python is where
 ADK's evaluation tooling lives, so these skills apply even when the production
 service is written in Go, Java, TypeScript or Kotlin: the evals stay in Python.
 
@@ -142,12 +142,28 @@ removed. One new check: `AGT089` (info), an `McpInstructionProvider` without
 them from session state. Without a probed runner the checks now assume 2.15; pass
 `--adk-version 2.14.1` for a project still on 2.14.x.
 
-**Main after 2.15.0 (`2b90353cd`).** A `GroundingPlugin` checks each final text
-answer against fixed facts and attaches citations (2.15.0 ships only its
+**New in 2.15.1 (2026-11-24, `4798b7fe4`).** Four fixes. Claude sampling
+settings no longer break every call: 2.15.0 and older pass `temperature`,
+`top_p` and `top_k` straight to `messages.create`, which anthropic 1.0 and later
+reject with a `TypeError` on every request; 2.15.1 drops them with a warning on
+Claude API version 2026-10-21 and later (the anthropic 2.x default) and sends
+them through `extra_body` otherwise. New check `AGT090` (error on 2.15.0 and
+older, warn from 2.15.1, info when thinking or effort is on) flags those
+settings on a Claude agent. Dynamic instruction routing now applies only where
+the model handles it: live sessions, `support_cfc`, the Interactions API and
+LiteLLM providers outside an allowlist go back to `system_instruction`, and the
+experimental warning prints only when something is routed. The 2.15.0 change
+that saved streamed `RemoteA2aAgent` output without `last_chunk` is reverted
+(2.15.0 only), and an Apigee tool call whose arguments are not a JSON object is
+dropped and reported as `MALFORMED_FUNCTION_CALL`. No eval or CLI change.
+
+**Main after 2.15.1 (`bee78e7ce`).** A `GroundingPlugin` checks each final text
+answer against fixed facts and attaches citations (2.15.1 ships only its
 client); a failed workflow child is retried in place under `Workflow.retry_config`;
-and the 2.15.0 change that saved streamed `RemoteA2aAgent` output without
-`last_chunk` is reverted. A main build also reports 2.15.0, so pass
-`--adk-version main` for one.
+a grid-search optimizer returns the Pareto front over quality, tokens and
+latency; `AutoTracingPlugin` drops more credential-named arguments from spans;
+`adk deploy agent_engine --update_if_exists` updates a runtime by display name.
+A main build also reports 2.15.1, so pass `--adk-version main` for one.
 
 **Two quiet costs the review names.** Two skills on one agent described in
 mostly the same words (`AGT083`): the model picks a skill from its name and
@@ -207,8 +223,8 @@ Pages that fold a Google article into the plugin's own commands (the first five
 added in the 2.13 sync, the next five in the sync with main after 2.13.0, the
 next three in the sync with main through 2026-11-02, the next four in the sync
 with main through 2026-11-04, the next two in the sync with main through
-2026-11-05, the next one in the 2.14 sync, the next two in the 2.14.1 sync, the last two
-in the 2.15 sync):
+2026-11-05, the next one in the 2.14 sync, the next two in the 2.14.1 sync, the next two
+in the 2.15 sync, the last one, covering two articles, in the 2.15.1 sync):
 
 | Page | Covers |
 |---|---|
@@ -239,6 +255,7 @@ in the 2.15 sync):
 | `skills/eval-create/references/case-taxonomy.md` | injected-instruction cases: a tool result that carries an instruction, graded on the final state by a deterministic check, each run labelled never read, resisted or carried out; a benign baseline first (`behavioral-tests.md`); detection reported over carried-out and over all harmful runs, no-result sessions apart (`eval-analyze` `reliability.md`); tiered layers in `agent-create` `app-and-plugins.md` |
 | `skills/agent-create/references/app-and-plugins.md` | semantic policies at the gateway: dry-run first, a description on every tool, the facts a policy needs in the instruction, hard bounds kept in a callback (also `eval-ready-architecture.md`); cross-cloud anomaly findings as tool-scoping rules: rate-limit listing tools, check refund arguments against pasted override text (`eval-create` `behavioral-tests.md`), the telemetry setup for agents outside Google Cloud (`agent-debug` `evidence.md`, `eval-ci` `maturity.md`) |
 | `skills/agent-debug/references/evidence.md` | production sessions in BigQuery: full tool-invocation trees and per-turn token splits from `BigQueryAgentAnalyticsPlugin`; deciding what conversation content is logged (`agent-create` `app-and-plugins.md`); eval results beside production telemetry and clustered recurring failures (`eval-analyze` `improvement-loop.md`) |
+| `skills/agent-create/references/app-and-plugins.md` | the gateway layer outside the agent process: a default check that each tool call matches what the user asked, dry-run verdicts in the logs before enforcement, one registered identity per agent instead of a shared key, `ModelArmorPlugin` as the in-process counterpart (also `agent-review` `review-checklist.md`, `eval-create` `behavioral-tests.md`) |
 
 The `adk-recipes` three-layer layout and its plugin-skill `EVAL.yaml` format are
 in `skills/adk/references/layouts.md` and `skills/eval-create/references/managing-evalsets.md`.
@@ -288,7 +305,7 @@ checked.
 The context-caching, eval-engineering, shadow-rollout, merge-gates,
 behavioural-tests, skills, context-engineering, layouts, improvement-loop,
 user-simulation, case-taxonomy, state-and-memory, workflows, maturity,
-rubric-authoring, live-agents, workflow-graphs, app-and-plugins, eval-ready-architecture, model-policy, environment, evidence and reliability pages draw on
+rubric-authoring, live-agents, workflow-graphs, app-and-plugins, eval-ready-architecture, model-policy, review-checklist, environment, evidence and reliability pages draw on
 Google-authored articles (on context caching in agent harnesses, continuous
 evaluation, eval-driven development at Firebase, moving past the vibe check,
 harness engineering, building ADK agents with skills, context-aware multi-agent
@@ -302,7 +319,9 @@ skills, cost per task with classifier routing, Physical-Engineering's Last Exam,
 the Google Cloud Developer plugin, optimising ADK's own codebase overnight,
 an agent skill optimizer, agent distraction by stale code comments, a hands-on
 guide to agent anomaly detection, sizing node pools for agent sessions,
-anomaly detection for agents on other clouds, and semantic governance policies),
+anomaly detection for agents on other clouds, semantic governance policies,
+intent-hijacking checks at the gateway, and agent identity and gateways across
+Workspace and Google Cloud),
 paraphrased and cited by title and URL; the list is in `THIRD_PARTY_NOTICES.md`.
 
 The evaluation practices described here — trajectory over final answer, the case

@@ -1,14 +1,12 @@
 # Context caching
 
-An agent that carries a long procedure, a policy manual or a large tool list
-sends the same tokens on every model call. Context caching stores that prefix
-once and lets later calls read it at a discount. It pays off in exactly one shape
-of agent — a long, unchanging prefix reused over several turns — and costs a
-little in every other shape. This page is about telling the two apart, and about
-proving the gain with the eval suite rather than assuming it. Caching makes a
-prefix cheaper; shrinking what is in the request at all (skills loaded on
-demand, compaction, artifacts) is the other half:
-[context-engineering.md](context-engineering.md).
+An agent that carries a long procedure, a policy manual or a large tool list sends the same tokens
+on every model call. Context caching stores that prefix once and lets later calls read it at a
+discount. It pays off in exactly one shape of agent — a long, unchanging prefix reused over several
+turns — and costs a little in every other shape. This page is about telling the two apart, and about
+proving the gain with the eval suite rather than assuming it. Caching makes a prefix cheaper;
+shrinking what is in the request at all (skills loaded on demand, compaction, artifacts) is the
+other half: [context-engineering.md](context-engineering.md).
 
 ## What ADK gives you
 
@@ -42,38 +40,34 @@ app = App(
 
 The model is `extra="forbid"`: a misspelt field raises at construction (identical on 2.9.2, 2.11.0 and 2.12.0).
 
-**`static_instruction` and `instruction` divide the prompt.** When
-`static_instruction` is set, ADK sends it **verbatim** as the system instruction
-— no `{var}` substitution, no provider call — and moves `instruction` (where
-placeholders and an `InstructionProvider` still work) into the user content
-after it. When `static_instruction` is unset, `instruction` *is* the system
-instruction, so every placeholder value is part of the cached prefix.
-**Setting `static_instruction` alone enables nothing**: without
-`context_cache_config` no explicit cache is created. The Live API has its own
+**`static_instruction` and `instruction` divide the prompt.** When `static_instruction` is set, ADK
+sends it **verbatim** as the system instruction — no `{var}` substitution, no provider call — and
+moves `instruction` (where placeholders and an `InstructionProvider` still work) into the user
+content after it. When `static_instruction` is unset, `instruction` *is* the system instruction, so
+every placeholder value is part of the cached prefix. **Setting `static_instruction` alone enables
+nothing**: without `context_cache_config` no explicit cache is created. The Live API has its own
 caching and ignores `static_instruction`.
 
 ## The second-turn rule and the size floor
 
-ADK never creates a cache on the first model request of a session. It first
-records a fingerprint, then creates the cache on a later request whose prefix
-fingerprint matches; ADK's own docstring puts it as "caching begins on the second
-turn of a session at the earliest". On top of `min_tokens`, ADK applies the
-model's floor: **2,048 tokens for `gemini-2.5-*`, 4,096 for Gemini 3 and later**
-(ADK lists no separate Gemini 4 floor). An alias such as `gemini-flash-latest`
-gets no client-side floor and the service decides.
+ADK never creates a cache on the first model request of a session. It first records a fingerprint,
+then creates the cache on a later request whose prefix fingerprint matches; ADK's own docstring puts
+it as "caching begins on the second turn of a session at the earliest". On top of `min_tokens`, ADK
+applies the model's floor: **2,048 tokens for `gemini-2.5-*`, 4,096 for Gemini 3 and later** (ADK
+lists no separate Gemini 4 floor). An alias such as `gemini-flash-latest` gets no client-side floor
+and the service decides.
 
-Consequence for evaluation: **through 2.14.1 a single-turn eval case can never
-show a cache hit**, even with a pre-created `cached_content` on
-`LlmAgent.generate_content_config` (turn 1 sends `system_instruction` and tools
-alongside it; session caching waits for turn 2). If the suite has no multi-turn
-case, it cannot tell you whether caching works.
+Consequence for evaluation: **through 2.14.1 a single-turn eval case can never show a cache hit**,
+even with a pre-created `cached_content` on `LlmAgent.generate_content_config` (turn 1 sends
+`system_instruction` and tools alongside it; session caching waits for turn 2). If the suite has no
+multi-turn case, it cannot tell you whether caching works.
 
-**New in 2.15.0** (`3256db08c`): with an App `context_cache_config`, a
-pre-created `cached_content` is attached on turn 1 as the seed (system instruction, tools and
-`tool_config` are stripped from those requests, so the cache must already hold them), recorded with
-`created_at=None` and never deleted by ADK, and rolled over to a session cache on expiry, after
-`cache_intervals`, on a fingerprint change or when `cached_content` changes. ADK's docstring: short or
-single-turn sessions are "only cached when seeded via ``cached_content``".
+**New in 2.15.0** (`3256db08c`): with an App `context_cache_config`, a pre-created `cached_content`
+is attached on turn 1 as the seed (system instruction, tools and `tool_config` are stripped from
+those requests, so the cache must already hold them), recorded with `created_at=None` and never
+deleted by ADK, and rolled over to a session cache on expiry, after `cache_intervals`, on a
+fingerprint change or when `cached_content` changes. ADK's docstring: short or single-turn sessions
+are "only cached when seeded via ``cached_content``".
 
 ## What breaks the prefix
 
@@ -91,12 +85,18 @@ last run of user messages. Any byte that changes there makes a new cache:
 - **History rewritten mid-session** — anything that edits earlier contents
   changes the cached part.
 - **Dynamic instructions** — only `load_artifacts` and `load_mcp_resource` add them. With the
-  `DYNAMIC_INSTRUCTION_ROUTING` feature off they are appended to `system_instruction`, so the prefix
-  changes with every load; on, they go into one labelled user-role content before the latest user
-  turn, and `system_instruction` and tools stay stable. The feature is in every 2.x release since
-  2.6.0, EXPERIMENTAL and off (`ADK_ENABLE_DYNAMIC_INSTRUCTION_ROUTING=1` turns it on); 2.15.0
-  turns it on by default (`c6586f19a`; `ADK_DISABLE_DYNAMIC_INSTRUCTION_ROUTING=1` turns it
-  off). When on it warns once: `[EXPERIMENTAL] feature DYNAMIC_INSTRUCTION_ROUTING is enabled.`
+  `DYNAMIC_INSTRUCTION_ROUTING` feature off they are appended to `system_instruction`, so the prefix changes with
+  every load; on, they go into one labelled user-role content before the latest user turn, and `system_instruction`
+  and tools stay stable. The feature is in every 2.x release since 2.6.0, EXPERIMENTAL and off
+  (`ADK_ENABLE_DYNAMIC_INSTRUCTION_ROUTING=1` turns it on); 2.15.0 turns it on by default for every model
+  (`c6586f19a`; `ADK_DISABLE_DYNAMIC_INSTRUCTION_ROUTING=1` turns it off). **New in 2.15.1 (2026-11-24, `347dca6b2`;
+  main `9c22a89fe`):** `Gemini`, `Claude` / `AnthropicLlm` and `LiteLlm` on `anthropic/`, `azure/`, `openai/` (plus
+  `bedrock*` / `vertex_ai*` Claude and `vertex_ai*` / `gemini/` Gemini models) still route; live sessions,
+  `RunConfig(support_cfc=True)`, `Gemini(use_interactions_api=True)`, other LiteLLM providers (`mistral/`,
+  `ollama_chat/`, `vertex_ai/llama-3`) and a `FallbackModel` with any such model go back to `system_instruction`, so
+  their prefix changes per load again. Routed content is transient: `AnthropicLlm` and `LiteLlm` end their cache
+  breakpoints before it. The warning `[EXPERIMENTAL] feature DYNAMIC_INSTRUCTION_ROUTING is enabled.` now prints only
+  when an instruction is actually routed (2.15.0 warned on every path).
 
 The rule the harness article puts in one line — dynamic variables belong at the
 end of the prompt, "never at the beginning" — is what `static_instruction` /
@@ -240,7 +240,7 @@ previous-request token count), `telemetry/_token_usage.py` and
 experimental-telemetry switches), `utils/cache_performance_analyzer.py`,
 `evaluation/eval_metrics.py` (`TokenUsageDetails`),
 `contributing/samples/context_management/cache_analysis` and `static_instruction`;
-read on installed 2.9.2 and 2.11.0 wheels. `adk-docs: docs/context/caching.md`. In 2.15.0 (measured at main `13b6ae89c`, confirmed in tag `802db43ab`; `43e959ee4` in `models/gemini_context_cache_manager.py` read there): the `cached_content` seed (`3256db08c`, `agents/context_cache_config.py`, `agents/llm_agent.py`, `models/gemini_context_cache_manager.py`) and `DYNAMIC_INSTRUCTION_ROUTING` (`c6586f19a`; `features/_feature_registry.py`, `flows/llm_flows/prompt/_dynamic_instructions.py`), the latter also on 2.6.0, 2.9.2, 2.13.0 and 2.14.1.
+read on installed 2.9.2 and 2.11.0 wheels. `adk-docs: docs/context/caching.md`. In 2.15.0 (measured at main `13b6ae89c`, confirmed in tag `802db43ab`; `43e959ee4` in `models/gemini_context_cache_manager.py` read there): the `cached_content` seed (`3256db08c`, `agents/context_cache_config.py`, `agents/llm_agent.py`, `models/gemini_context_cache_manager.py`) and `DYNAMIC_INSTRUCTION_ROUTING` (`c6586f19a`; `features/_feature_registry.py`, `flows/llm_flows/prompt/_dynamic_instructions.py`), the latter also on 2.6.0, 2.9.2, 2.13.0 and 2.14.1; its 2.15.1 gate (`347dca6b2`, main `9c22a89fe`: `_dynamic_instructions._routes_into_contents`, `_supports_dynamic_instruction_routing` in `models/google_llm.py`, `models/lite_llm.py`, `models/_fallback_model.py`; transient contents in `models/llm_request.py`, `models/anthropic_llm.py`) probed on tag `v2.15.1` and 2.15.0.
 The decision framework, the prefix-ordering rule, the 0.25x / 1.0x billing shape
 and the three measured scenarios are from Balaji Subramaniam, "How to slash token
 costs with context caching in agent harnesses", Google Cloud on Medium,

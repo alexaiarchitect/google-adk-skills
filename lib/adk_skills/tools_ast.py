@@ -399,6 +399,15 @@ class AgentSpec:
     #: or an expression (see `parallel_worker_set`).
     parallel_worker: bool | None = None
     parallel_worker_set: bool = False
+    #: AGT090: the class `model=` builds (`Claude`, `AnthropicLlm`, `LiteLlm`,
+    #: `Gemini`, ...) after following a module constant; None for a string id.
+    model_wrapper: str | None = None
+    #: AGT090: `temperature` / `top_p` / `top_k` set in `generate_content_config`
+    #: to anything but a literal None, in that order.
+    gcc_sampling: list[str] = field(default_factory=list)
+    #: AGT090: the same config turns Claude thinking or effort on
+    #: (`thinking_budget` a non-zero int, or `effort=` not None); "" when not.
+    gcc_reasoning: str = ""
     lineno: int = 0
     file: str | None = None
 
@@ -1364,6 +1373,41 @@ def _gcc_token_settings(node: ast.AST | None, facts: ModuleFacts | None) -> tupl
     return cap, off
 
 
+#: The sampling fields `AnthropicLlm` maps onto the Messages API, in the order
+#: `_build_anthropic_kwargs` adds them (the first one set is the one a
+#: `TypeError` names).
+CLAUDE_SAMPLING_FIELDS = ("temperature", "top_p", "top_k")
+
+
+def _gcc_sampling_settings(node: ast.AST | None, facts: ModuleFacts | None) -> tuple[list[str], str]:
+    """(sampling fields set, what turns reasoning on) of a `generate_content_config`.
+
+    A field counts unless it is a literal `None` (also through a module
+    constant). Reasoning is on when `thinking_config.thinking_budget` is a
+    non-zero int (`-1` adaptive, or a budget) or `effort=` is set to anything
+    but None (`AnthropicGenerateContentConfig`); an unreadable budget is not
+    counted, so the finding keeps its version-dependent severity."""
+    fields = _config_fields(node, facts)
+    sampling = []
+    for name in CLAUDE_SAMPLING_FIELDS:
+        if name not in fields:
+            continue
+        value = _follow_constant(fields[name], facts)
+        if isinstance(value, ast.Constant) and value.value is None:
+            continue
+        sampling.append(name)
+    reasoning = ""
+    effort = _follow_constant(fields.get("effort"), facts)
+    if effort is not None and not (isinstance(effort, ast.Constant) and effort.value is None):
+        reasoning = "`effort`"
+    thinking = _config_fields(fields.get("thinking_config"), facts)
+    budget = _literal(_follow_constant(thinking.get("thinking_budget"), facts))
+    if isinstance(budget, int) and not isinstance(budget, bool) and budget != 0:
+        reasoning = (f"`thinking_budget={budget}`" if not reasoning
+                     else f"{reasoning} and `thinking_budget={budget}`")
+    return sampling, reasoning
+
+
 def _gcc_sets_base_url(node: ast.AST | None, facts: ModuleFacts | None) -> bool:
     """Does a `generate_content_config` set `http_options.base_url` (or the
     `httpOptions` / `baseUrl` aliases) to something other than None or ""?
@@ -1407,6 +1451,9 @@ def _collect_agent(
                 spec.model_constant = literal      # `MODEL = "gemini-3.8-live"`
     spec.model_is_cascade = (isinstance(target, ast.Call)
                              and _name_of(target.func) == "CascadeLive")
+    if isinstance(target, ast.Call) and not (_name_of(target) in ("getenv", "get")
+                                             and _env_lookup(target)):
+        spec.model_wrapper = _name_of(target.func)
 
     instruction_node = _kwarg(call, "instruction")
     if instruction_node is not None:
@@ -1454,6 +1501,7 @@ def _collect_agent(
     if _gcc_sets_base_url(gcc, facts):
         spec.gcc_forbidden.append("http_options.base_url")
     spec.gcc_max_output_tokens, spec.gcc_thinking_off = _gcc_token_settings(gcc, facts)
+    spec.gcc_sampling, spec.gcc_reasoning = _gcc_sampling_settings(gcc, facts)
 
     workers = _kwarg(call, "max_parallel_workers")
     if workers is not None:
@@ -3288,7 +3336,7 @@ def parallel_worker_findings(facts: ModuleFacts, *,
     2.4.0 (`199d95481`) and are not agents here, so they are never flagged.
     An unprobed runner is the 2.15 target, which has the field, so it takes the
     newer branch (as the 2.14.0 fixes did when the target moved to 2.14); main's
-    version.py reads 2.15.0 too.
+    version.py reads 2.15.1 too.
     """
     newer = runner_at_least(adk_version, "2.15.0", unprobed=True)
 
@@ -4136,4 +4184,113 @@ def mcp_prompt_argument_findings(facts: ModuleFacts, *,
                 fix=MCP_PROMPT_ARGUMENTS_FIX,
                 source=_SRC_MCP_PROMPT_ARGUMENTS,
             ))
+    return sorted(findings, key=lambda f: (f.path or "", int((f.locator or "line 0").split()[-1])))
+
+
+# ---------------------------------------------------------------------------
+# round 16 (ADK 2.15.1): Claude sampling settings on anthropic 1.x / 2.x
+# ---------------------------------------------------------------------------
+
+#: `debf43da4` (2.15.1; main `1c384506e`): `AnthropicLlm._build_anthropic_kwargs`
+#: stops passing `temperature` / `top_p` / `top_k` as `messages.create`
+#: keywords, which anthropic 1.0 and later removed. A client on Claude API
+#: version 2026-10-21 or later (anthropic 2.x's default header, or any client
+#: on SDK 2.x without a dated header, `AsyncAnthropicVertex` included) gets
+#: them dropped with a UserWarning; older SDK/API versions get them through
+#: `extra_body`.
+CLAUDE_SAMPLING_COMMIT = "debf43da4"
+CLAUDE_SAMPLING_MAIN_COMMIT = "1c384506e"
+CLAUDE_SAMPLING_SINCE = "2.15.1"
+CLAUDE_MODEL_CLASSES = ("Claude", "AnthropicLlm")
+_SRC_CLAUDE_SAMPLING = (f"adk-python `{CLAUDE_SAMPLING_COMMIT}` (2.15.1; main "
+                        f"`{CLAUDE_SAMPLING_MAIN_COMMIT}`): `models/anthropic_llm.py` "
+                        "(`_build_anthropic_kwargs`, `_client_rejects_sampling`)")
+CLAUDE_SAMPLING_REMOVED_WARNING = (
+    "Sampling parameters (temperature, top_p, top_k) are ignored because Claude API "
+    "version 2026-10-21 removed them.")
+CLAUDE_SAMPLING_THINKING_WARNING = (
+    "Sampling parameters (temperature, top_p, top_k) are ignored because thinking/effort "
+    "is enabled.")
+CLAUDE_SAMPLING_ERROR_FIX = (
+    "upgrade to 2.15.1 or remove the sampling fields (or pin `anthropic<1`); steer Claude "
+    "with the instruction, or with `AnthropicGenerateContentConfig(effort=...)`, instead")
+CLAUDE_SAMPLING_WARN_FIX = (
+    "remove the fields (they are ignored) or pin an API version before 2026-10-21 on your "
+    "own `AsyncAnthropic` client if the model must sample: `AnthropicLlm(model=..., "
+    "client=AsyncAnthropic(default_headers={\"anthropic-version\": \"2023-06-01\"}))`; "
+    "`Claude` on Vertex AI follows the SDK major only, so it samples only with `anthropic<2`")
+CLAUDE_SAMPLING_INFO_FIX = (
+    "remove the sampling fields: with thinking or effort on, ADK never sends them to Claude")
+
+
+def _claude_model(agent: AgentSpec) -> str | None:
+    """How an agent names a Claude model through ADK's own adapter, or None.
+
+    `Claude(...)` / `AnthropicLlm(...)` (with or without an inner id), or a
+    bare `claude-...` id with no wrapper, which ADK's registry
+    (`claude-.*` -> `Claude`) resolves to the Vertex AI adapter. `LiteLlm`
+    (`anthropic/claude-...` or any id) is a different adapter and is skipped,
+    as is any other wrapper."""
+    if agent.model_wrapper in CLAUDE_MODEL_CLASSES:
+        model = agent.model or agent.model_constant
+        return f"`{agent.model_wrapper}({model!r})`" if model else f"`{agent.model_wrapper}()`"
+    if agent.model_wrapper is not None:
+        return None
+    model = agent.model or agent.model_constant
+    if isinstance(model, str) and model.startswith("claude-"):
+        return f"`{model}` (the environment default)" if agent.model_from_env else f"`{model}`"
+    return None
+
+
+def claude_sampling_findings(facts: ModuleFacts, *,
+                             adk_version: str | None = None) -> list[Finding]:
+    """AGT090: `temperature` / `top_p` / `top_k` on a Claude model.
+
+    2.15.0 and every older 2.x pass them as `messages.create` keywords, which
+    anthropic 1.0 and later (a fresh install gets 2.x) no longer accept:
+    every request raises `TypeError` (measured on 2.9.2, 2.14.1 and 2.15.0 with
+    anthropic 1.17.0, 2.0.0 and 2.14.0) -> error. 2.15.1 (`debf43da4`), main
+    and an unprobed runner (the `==2.15.*` pin installs 2.15.1) drop them with
+    a UserWarning on API version 2026-10-21 or later, else send them through
+    `extra_body` -> warn. With thinking or effort on in the same config every
+    version already drops them -> info. A wrapper or config this extractor
+    cannot read is left alone.
+    """
+    fixed = runner_at_least(adk_version, CLAUDE_SAMPLING_SINCE, unprobed=True)
+    runner = f"runner {adk_version}" if adk_version else "unprobed: the 2.15 target"
+    findings: list[Finding] = []
+    for agent in facts.agents:
+        if agent.call not in LLM_AGENT_CALLS or not agent.gcc_sampling:
+            continue
+        model = _claude_model(agent)
+        if model is None:
+            continue
+        who = f"{agent.call} {agent.name!r}" if agent.name else f"{agent.call}({agent.var or 'inline'})"
+        fields = ", ".join(f"`{name}`" for name in agent.gcc_sampling)
+        first = agent.gcc_sampling[0]
+        head = f"{who}: `generate_content_config` sets {fields} on the Claude model {model}"
+        if agent.gcc_reasoning:
+            severity, fix = "info", CLAUDE_SAMPLING_INFO_FIX
+            message = (f"{head} with {agent.gcc_reasoning} also set: every ADK version "
+                       f"drops them with `UserWarning: {CLAUDE_SAMPLING_THINKING_WARNING}`, "
+                       "so they do nothing")
+        elif not fixed:
+            severity, fix = "error", CLAUDE_SAMPLING_ERROR_FIX
+            message = (f"{head}: on ADK {adk_version}, with anthropic 1.0 or later installed, "
+                       "which a fresh install gets, every request raises `TypeError: "
+                       f"AsyncMessages.create() got an unexpected keyword argument '{first}'` "
+                       f"(2.15.1 fixes it, `{CLAUDE_SAMPLING_COMMIT}`); only anthropic 0.x "
+                       "still accepts them")
+        else:
+            severity, fix = "warn", CLAUDE_SAMPLING_WARN_FIX
+            message = (f"{head}: from ADK 2.15.1 (`{CLAUDE_SAMPLING_COMMIT}`) they are dropped "
+                       f"with `UserWarning: {CLAUDE_SAMPLING_REMOVED_WARNING}` on anthropic 2.x "
+                       "or an `anthropic-version` of 2026-10-21 or later, so a `temperature=0` "
+                       "set for reproducible evals does nothing; on older SDK/API versions "
+                       f"they are sent through `extra_body` ({runner})")
+        findings.append(Finding(
+            id="AGT090", severity=severity, area="models", message=message,
+            path=agent.file, locator=f"line {agent.lineno}", fix=fix,
+            source=_SRC_CLAUDE_SAMPLING,
+        ))
     return sorted(findings, key=lambda f: (f.path or "", int((f.locator or "line 0").split()[-1])))

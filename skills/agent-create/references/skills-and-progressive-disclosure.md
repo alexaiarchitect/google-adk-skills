@@ -82,7 +82,7 @@ skill names raise. `discovery_mode` and `lifecycle_config` arrived in 2.10;
 | Pattern | How | Use for |
 |---|---|---|
 | **Inline** | `models.Skill(frontmatter=models.Frontmatter(name=..., description=...), instructions="...", resources=models.Resources(references={...}, assets={...}, scripts={...}))` | a short skill that belongs with the code |
-| **File-based** | `load_skill_from_dir(path)` for one folder, `load_skills_from_dir(path)` for every folder under it | the normal case; reviewable as Markdown |
+| **File-based** | `load_skill_from_dir(path)` for one folder, `load_skills_from_dir(path)` for every folder under it; main after 2.15.1 (`bee78e7ce`, `6686413c2`) adds `load_skill_from_markdown(markdown, *, resources=None)` for a `SKILL.md` held as a string, with no directory-name check and `ValueError` on missing or malformed frontmatter | the normal case; reviewable as Markdown |
 | **External** | `load_skill_from_gcs_dir(bucket_name=..., skills_base_path=..., skill_id=...)`, or a `SkillRegistry` (e.g. `GCPSkillRegistry`) passed as `registry=` | skills shared across agents or teams |
 | **Meta** | a skill whose instructions write new skills (a "skill creator") | letting the agent grow its own catalogue; review its output like code before loading it |
 
@@ -242,4 +242,4 @@ artifact caps; `save_output_artifacts` is commit `beaef0d`, in `v2.12.0`),
 `skills/models.py`, `skills/_utils.py`, `features/_feature_registry.py`
 (`SKILL_LIFECYCLE`), `contributing/samples/environment_and_skills/`; every
 signature, tool schema and validation error above measured on the installed
-2.12.0 wheel, with 2.9.2 and 2.11.0 compared for the constructor. The `resources` key: `tools/skill_toolset.py` (`LoadSkillTool`) at main `287c0b0e6`; `.adk_skill_hash` (`_SKILL_HASH_MARKER_FILE`) measured at main `13b6ae89c`; `c41bc42fb`, `d94b5e214` and `5f2f2279c` are all in tag `v2.15.0` (`802db43ab`).
+2.12.0 wheel, with 2.9.2 and 2.11.0 compared for the constructor. The `resources` key: `tools/skill_toolset.py` (`LoadSkillTool`) at main `287c0b0e6`; `.adk_skill_hash` (`_SKILL_HASH_MARKER_FILE`) measured at main `13b6ae89c`; `c41bc42fb`, `d94b5e214` and `5f2f2279c` are all in tag `v2.15.0` (`802db43ab`). `load_skill_from_markdown`: `skills/__init__.py` and `skills/_utils.py` at main `bee78e7ce` (`6686413c2`), not in tag `v2.15.1`.

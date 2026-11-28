@@ -14,17 +14,26 @@ tree it came from.
     Licensed under the Apache License, Version 2.0
     https://github.com/google/adk-python
 
-Snapshot (sync of 2026-11-21): release **2.15.0** (released 2026-11-19; tag
-`v2.15.0` = `802db43ab`, on a release branch forked from `main` at `ecc6b6e01`
-and merged back by `e636d5889`; 175 commits after `v2.14.1`) and `main` at
-`2b90353cd` (2026-11-20), 38 commits after the previous snapshot `13b6ae89c`
-(2026-11-17), 13 of them after the fork; `main`'s `version.py` reads 2.15.0.
-Every sha the references cite was classified with `git merge-base --is-ancestor
-<sha> v2.15.0`: all of them are in the tag, so what the pages used to describe as
-coming on main is now labelled "New in 2.15.0"; the few
-facts only on `main` (`9efe12527`, `f04b5fe42`, `5523aa733`, `740eacc9d`) are
-labelled "main after 2.15.0 (`2b90353cd`)". Behaviour was measured against the
-installed 2.15.0 and 2.14.1 wheels and that main checkout. Before that: release
+Snapshot (sync of 2026-11-28): release **2.15.1** (released 2026-11-24; tag
+`v2.15.1` = `4798b7fe4`, a patch on the 2.15 release branch, which forks from
+`main` at `ecc6b6e01`: `v2.15.0` plus five commits, the four fixes `debf43da4`,
+`347dca6b2`, `c4bdc846f`, `6a4ba6adf` and the release commit; merged back by
+`4e3aff79a`) and `main` at `bee78e7ce` (2026-11-28), 28 commits after the
+previous snapshot `2b90353cd`; `main`'s `version.py` reads 2.15.1. Every sha the
+references cite was classified with `git merge-base --is-ancestor <sha> v2.15.1`
+and by patch id: `5523aa733` and `7b07e7df7` are not ancestors, but their content
+is in 2.15.1 as `c4bdc846f` and `6a4ba6adf`, so the pages describe them as 2.15.1
+behaviour; `9efe12527`, `f04b5fe42`, `740eacc9d` and `f578fcd2d` are still only on
+`main`, labelled "main after 2.15.1 (`bee78e7ce`)" with the new main-only facts
+(`276b7e0e6`, `d723cb87b`, `b4ae4fb8d`, `6686413c2`, `8d064dc91`, `0019b8658`,
+`825a44c5d`, `e3dbdc172`, `163bfc068`, `84cb0742b`, `bee78e7ce`). Behaviour was
+measured against the installed 2.15.1, 2.15.0, 2.14.1 and 2.9.2 wheels (Claude
+probes with anthropic 0.78.0, 0.125.0, 1.17.0, 2.0.0 and 2.14.0) and that main
+checkout. Before that: release **2.15.0** (released 2026-11-19; tag `v2.15.0` =
+`802db43ab`, forked from `main` at `ecc6b6e01` and merged back by `e636d5889`;
+175 commits after `v2.14.1`) and `main` at `2b90353cd` (2026-11-20), 38 commits
+after `13b6ae89c` (2026-11-17), 13 of them after the fork; then labelled "main
+after 2.15.0" were `9efe12527`, `f04b5fe42`, `5523aa733` and `740eacc9d`. Before that: release
 **2.14.1** (PyPI upload 2026-11-12; tag `v2.14.1` = `ae1265b13`, `v2.14.0` plus
 the Agent Engine tracing fix `87e53990a` and the release commit) and `main` at
 `13b6ae89c` (2026-11-17), 29 commits after `287c0b0e6` (2026-11-14), with no
@@ -65,7 +74,13 @@ references. No source files are redistributed.
     Licensed under the Apache License, Version 2.0
     https://github.com/google/adk-docs
 
-Snapshot: `416a74dbd` (2026-11-21 sync; twelve commits since `7b8fdde56`: the
+Snapshot: `d03361c70` (2026-11-28 sync; ten commits since `416a74dbd`: the
+REST reference regenerated for 2.15.1, `ac1af2cce`, which drops the claim in
+`observability/logging.md` that span content capture also needs
+`OTEL_SEMCONV_STABILITY_OPT_IN` (true on the default telemetry schema v2, measured
+on 2.15.1; `evidence.md` keeps the schema v1 caveat), `71c6ed565`, a Google Maps
+grounding page, and Go, Kotlin, TypeScript and Java pages; previously `416a74dbd`
+(2026-11-21 sync), twelve commits since `7b8fdde56`: the
 CLI and API references regenerated for 2.14.1 and 2.15.0, Go, Kotlin and Java
 pages, and `71d96088c`, which scopes `DatabaseSessionService`'s two-tier locking
 to Python (`state-and-memory.md`); previously `7b8fdde56` (2026-11-17; an Arize
@@ -115,7 +130,9 @@ Used as a source for the condensed reference pages, including
     Licensed under the Apache License, Version 2.0
     https://github.com/google/adk-recipes
 
-Snapshot: `9472726a7` (2026-11-21 sync; one commit since `ead8d7f74`: proposal
+Snapshot: `252a57c4` (2026-11-28 sync; two CI-only commits since `9472726a7`,
+action bumps and a Terraform removal, no recipe changed; previously `9472726a7`
+(2026-11-21 sync), one commit since `ead8d7f74`: proposal
 triage, issue routing and plugin CI, including `tools/run_plugin_eval.py`, a
 static `EVAL.yaml` scorer with 13 assertion types and a `threshold` floored at
 0.80, and `tools/validate_plugin_scaffolding.py`, a plugin-layout check, both
@@ -158,11 +175,11 @@ file is redistributed or derived from.
 
 ## Background reading
 
-Thirty-eight Google-authored articles (one co-written with CopilotKit) informed the context-caching,
+Forty Google-authored articles (one co-written with CopilotKit) informed the context-caching,
 eval-engineering, shadow-rollout, merge-gates, behavioural-tests, skills,
 context-engineering, layouts, improvement-loop, user-simulation, case-taxonomy,
 state-and-memory, workflows, maturity, rubric-authoring, live-agents,
-workflow-graphs, app-and-plugins, eval-ready-architecture, model-policy, review-rule, calibration and CLI
+workflow-graphs, app-and-plugins, eval-ready-architecture, model-policy, review-rule, review-checklist, calibration and CLI
 guidance, plus the environment, evidence, reliability, diagnosis and tool-crosscheck notes. Nothing is reproduced from them: the references
 paraphrase their ideas in this plugin's own words, cite them by title and URL in
 their `Sources:` footers, and quote no more than a short phrase.
@@ -371,6 +388,25 @@ their `Sources:` footers, and quote no more than a short phrase.
   terms, unevaluated text-only and streamed responses, varying verdicts, a
   custom denial message; no ADK content; paraphrased, no phrase quoted, no
   figures reproduced).
+- Ritika Nigam, Deepti Sehrawat and Pranav Bhagwat, "Did the user ask for this?
+  Securing AI agents against intent hijacking with Semantic governance
+  policies", Google Developers Blog, 2026-11-23 —
+  https://developers.googleblog.com/did-the-user-ask-for-this-securing-ai-agents-against-intent-hijacking-with-semantic-governance-policies/
+  (`app-and-plugins.md`, `review-checklist.md`, `behavioral-tests.md`; a policy
+  engine behind the gateway checks each proposed tool call against the user's
+  request by default, natural-language policies only where needed, dry run and
+  logged verdicts before enforcement, a denied call replaced by a denial message;
+  about the gateway layer, no ADK content; paraphrased, no phrase quoted,
+  no figures reproduced).
+- Chandu Thota and Brad Calder, "Built for trust and control: Powering the next
+  wave of AI agents across Google Workspace and Google Cloud", Google Cloud Blog,
+  2026-11-25 —
+  https://cloud.google.com/blog/products/identity-security/deploying-agents-safely-in-your-enterprise
+  (`app-and-plugins.md`, `review-checklist.md`; a gateway for LLM, MCP and A2A
+  traffic, one registered identity per agent bounded by IAM and quotas instead of
+  shared long-lived keys, Model Armor and audit logs as the screening and
+  evidence layers; about the platform layer, no ADK content; paraphrased, no
+  phrase quoted, no figures reproduced).
 
 ## Not included
 
@@ -383,4 +419,4 @@ every reference page, template and fixture here is original work. The course is
 credited as background reading only. (Snapshot consulted for the background
 reading credit only: `17924c4`, unchanged at the 2026-10-17, 2026-10-24,
 2026-10-29, 2026-11-02, 2026-11-04, 2026-11-05, 2026-11-08, 2026-11-10, 2026-11-14 and 2026-11-17 syncs;
-not opened at the 2026-11-21 sync.)
+not opened at the 2026-11-21 and 2026-11-28 syncs, where its head was still `17924c4`.)

@@ -13,10 +13,9 @@ root_agent = Agent(name="claims_agent", model=MODEL, ...)
 MODEL_NAME=gemini-flash-latest
 ```
 
-Two reasons. A dated id gets retired, and an agent that hardcodes one stops
-working on a day nobody wrote down. And an environment variable lets the same
-code run against a cheaper model in development and a stronger one in
-production, without a diff.
+Two reasons. A dated id gets retired, and an agent that hardcodes one stops working on a day nobody
+wrote down. And an environment variable lets the same code run against a cheaper model in
+development and a stronger one in production, without a diff.
 
 ## Grades
 
@@ -36,29 +35,27 @@ argument for an alias:
 | `LlmAgent.DEFAULT_MODEL`, 2.9.2 through 2.12.0 | `gemini-3.5-flash` |
 | `adk create` menu, 2.10.0 through 2.12.0 | `gemini-3.5-flash` (option 1), `gemini-3.8-flash` (option 2); 2.9.2 offered only the first |
 
-None of the three is deprecated and none is preferred here: this plugin's own
-scaffolding still writes `gemini-flash-latest`, because an alias is the thing
-that does not need revisiting. An agent that names `gemini-3.5-flash` is not out
-of date because the recipes moved on; recommend the alias, or the recipes' id if
-the team wants a dated one, and say whose recommendation each is.
+None of the three is deprecated and none is preferred here: this plugin's own scaffolding still
+writes `gemini-flash-latest`, because an alias is the thing that does not need revisiting. An agent
+that names `gemini-3.5-flash` is not out of date because the recipes moved on; recommend the alias,
+or the recipes' id if the team wants a dated one, and say whose recommendation each is.
 
 ## Where the "retiring" verdict comes from
 
-This is **the plugin's policy, not an ADK rule.** The source is
-`adk-recipes: AGENTS.md`, which says not to use `gemini-2.0-flash` or
-`gemini-2.5-flash` because both are deprecated. ADK itself has no such rule and
-still ships `gemini-2.5-flash` as the default for `JudgeModelOptions.judge_model`
-and `EnvironmentSimulationConfig.simulation_model`.
+This is **the plugin's policy, not an ADK rule.** The source is `adk-recipes: AGENTS.md`, which says
+not to use `gemini-2.0-flash` or `gemini-2.5-flash` because both are deprecated. ADK itself has no
+such rule and still ships `gemini-2.5-flash` as the default for `JudgeModelOptions.judge_model` and
+`EnvironmentSimulationConfig.simulation_model`.
 
-So the reviewer **warns**; it does not error. An error is reserved for an id that
-no longer resolves at all. Cite the source when you report one of these, so the
-user can weigh a recipes convention against their own.
+So the reviewer **warns**; it does not error. An error is reserved for an id that no longer resolves
+at all. Cite the source when you report one of these, so the user can weigh a recipes convention
+against their own.
 
 ## The judge model is the one people forget
 
-`JudgeModelOptions` defaults to **`gemini-2.5-flash`** with `num_samples: 5`. So
-an eval config that omits `judge_model_options` quietly runs a retiring judge
-five times per invocation — the cost is the bigger half of that sentence.
+`JudgeModelOptions` defaults to **`gemini-2.5-flash`** with `num_samples: 5`. So an eval config that
+omits `judge_model_options` quietly runs a retiring judge five times per invocation — the cost is
+the bigger half of that sentence.
 
 Always write it out:
 
@@ -69,20 +66,55 @@ Always write it out:
 The same applies to the user-simulator model and the environment-simulation
 model, which default the same way.
 
-**Gemini 4 and the default thinking budgets (2.15.0).** When a Gemini 4 model id
-meets a thinking config still at ADK's default token budget, 2.15.0 sends a
-thinking level instead: `HIGH` for the prompt optimizers, `MEDIUM` for the user
-simulators and Environment Simulation (`36ac021eb`), `LOW` for the
-`SemanticArgMatcher` behind `tool_parameter_match` (`fa7b20458`). A config you set
-is left alone, and other models keep the budget. Judge metrics send no thinking
-config at all (`judge_model_config` defaults to `None`), so nothing changes there.
+**Gemini 4 and the default thinking budgets (2.15.0).** When a Gemini 4 model id meets a thinking
+config still at ADK's default token budget, 2.15.0 sends a thinking level instead: `HIGH` for the
+prompt optimizers, `MEDIUM` for the user simulators and Environment Simulation (`36ac021eb`), `LOW`
+for the `SemanticArgMatcher` behind `tool_parameter_match` (`fa7b20458`). A config you set is left
+alone, and other models keep the budget. Judge metrics send no thinking config at all
+(`judge_model_config` defaults to `None`), so nothing changes there.
 
-**Gemini API version (2.15.0, `aa0f434a8`).** On the Gemini API (not Vertex AI),
-`Gemini` and `ApigeeLlm` now request `api_version='v1beta'` unless one is
-configured (the constructor's `api_version` or `GOOGLE_GENAI_API_VERSION`; the
-value `beta` counts as unset), because google-genai 3.0 defaults to `v1`. Vertex
-keeps the SDK default. A model or feature that answers on one version and not
-the other can change behaviour between 2.14.1 and 2.15.0 without a code change.
+**Gemini API version (2.15.0, `aa0f434a8`).** On the Gemini API (not Vertex AI), `Gemini` and
+`ApigeeLlm` now request `api_version='v1beta'` unless one is configured (the constructor's
+`api_version` or `GOOGLE_GENAI_API_VERSION`; the value `beta` counts as unset), because google-genai
+3.0 defaults to `v1`. Vertex keeps the SDK default. A model or feature that answers on one version
+and not the other can change behaviour between 2.14.1 and 2.15.0 without a code change. 2.15.1 still
+pins `google-genai>=2.34,<3`; main after 2.15.1 (`bee78e7ce`, `163bfc068`) allows `<4`, so a main
+install can resolve google-genai 3.x.
+
+## Claude and sampling settings (`AGT090`)
+
+`model="claude-..."` resolves to `Claude` (Claude on Vertex AI); `AnthropicLlm`
+(`google.adk.models.anthropic_llm`) talks to the Anthropic API. Both read
+`temperature`, `top_p` and `top_k` from `generate_content_config`, and what
+happens to them depends on ADK and on the `anthropic` SDK (not in the `eval`
+extra; a fresh install gets 2.x):
+
+- **2.15.0 and every older 2.x** pass them as keyword arguments, which only
+  anthropic 0.x accepts. With anthropic 1.0 or later every model call raises
+  `TypeError: AsyncMessages.create() got an unexpected keyword argument
+  'temperature'` (measured on 2.15.0 with anthropic 1.17.0, 2.0.0 and 2.14.0, on
+  2.9.2 and 2.14.1 with 1.17.0; a pinned `anthropic-version` header does not help).
+- **New in 2.15.1 (2026-11-24, `debf43da4`; main `1c384506e`).** When the
+  client speaks Claude API version 2026-10-21 or later, which removed sampling,
+  the settings are dropped with `UserWarning: Sampling parameters (temperature,
+  top_p, top_k) are ignored because Claude API version 2026-10-21 removed them.`;
+  otherwise they go out in `extra_body`. The version is the client's own
+  `anthropic-version` header when it has one (anthropic 2.x sends 2026-10-21 by
+  default, 0.x and 1.x send 2023-06-01), and the SDK major for `Claude` on
+  Vertex AI, which sends the version in the body.
+- **Thinking or effort on** (`thinking_config` with a non-zero budget, or
+  `AnthropicGenerateContentConfig(effort=...)`): every version already drops
+  them with `Sampling parameters (temperature, top_p, top_k) are ignored because
+  thinking/effort is enabled.`
+
+`AGT090` reports a sampling field on a Claude agent: error on a runner at
+2.15.0 or older, warning from 2.15.1 (the setting has no effect on anthropic
+2.x), info when thinking or effort is on. `LiteLlm(model="anthropic/...")` is a
+different adapter and is not checked. Steer a Claude agent with its instruction
+or `effort` instead; to keep sampling on 2.15.1, stay on anthropic below 2 or
+give `AnthropicLlm` a client with `default_headers={"anthropic-version":
+"2023-06-01"}`. A grid over `generate_content_config.temperature` on such an
+agent scores identical candidates (`/adk:eval-analyze` `improvement-loop.md`).
 
 ## Where ids hide
 
@@ -103,73 +135,71 @@ from the environment.
 
 ## An output cap is not a thinking budget
 
-On a thinking model, `max_output_tokens` is a ceiling on everything the model
-emits, thoughts included — "a ceiling, not a thinking-budget dial", in Google's
-own write-up. Lowering it does not make an easy turn think less (easy answers
-never come near the cap); it makes a hard turn stop mid-reasoning, so the reply
-is truncated or wrong, and nothing warns: ADK accepts
-`GenerateContentConfig(max_output_tokens=300)` silently on every version
-(measured on 2.9.2 and 2.13.0). `AGT084` (info) reports a cap below 1024 on an
-agent whose model id is in the plugin's thinking family — `gemini-2.5-*`, every
-`gemini-3*` and `gemini-4*` text model (`gemini-4-carbon`, the `long-horizon-harness`
-recipe's default root model, `gemini-4-argon`, and `gemini-4-hydrogen`, the
-`ambient-quality-agent` recipe's review model from v0.4.0), and the `-latest` aliases (adk-docs lists no thinking
-ids, so the family is this plugin's, from the Gemini thinking behaviour the
-article describes). A config that sets `thinking_budget=0` or
-`thinking_level=MINIMAL` is exempt; an id that only resolves at runtime is
-skipped. To spend less, set the thinking level (`types.ThinkingConfig(thinking_level=...)`)
-and bound the answer's length in the instruction.
+On a thinking model, `max_output_tokens` is a ceiling on everything the model emits, thoughts
+included — "a ceiling, not a thinking-budget dial", in Google's own write-up. Lowering it does not
+make an easy turn think less (easy answers never come near the cap); it makes a hard turn stop
+mid-reasoning, so the reply is truncated or wrong, and nothing warns: ADK accepts
+`GenerateContentConfig(max_output_tokens=300)` silently on every version (measured on 2.9.2 and
+2.13.0). `AGT084` (info) reports a cap below 1024 on an agent whose model id is in the plugin's
+thinking family — `gemini-2.5-*`, every `gemini-3*` and `gemini-4*` text model (`gemini-4-carbon`,
+the `long-horizon-harness` recipe's default root model, `gemini-4-argon`, and `gemini-4-hydrogen`,
+the `ambient-quality-agent` recipe's review model from v0.4.0), and the `-latest` aliases (adk-docs
+lists no thinking ids, so the family is this plugin's, from the Gemini thinking behaviour the
+article describes). A config that sets `thinking_budget=0` or `thinking_level=MINIMAL` is exempt; an
+id that only resolves at runtime is skipped. To spend less, set the thinking level
+(`types.ThinkingConfig(thinking_level=...)`) and bound the answer's length in the instruction.
 
-Two more cost habits from the same source. **Start with a fast model at a low
-thinking level** and measure cost per passing case before building a router
-(`/adk:agent-create` `workflow-graphs.md`, "Routing with a classifier"). And **a
-context cache belongs to one model**: an agent tree that switches models between
-turns forfeits the cache discount, so keep long, context-heavy turns on one model
-(`/adk:agent-create` `context-caching.md`). Off-peak capacity for batch work is a
-run setting, not a model choice: `RunConfig(service_tier=ServiceTier.DEFERRED)`
-(2.10+, Preview, `/adk:eval-run` `batch-and-gating.md`).
+Two more cost habits from the same source. **Start with a fast model at a low thinking level** and
+measure cost per passing case before building a router (`/adk:agent-create` `workflow-graphs.md`,
+"Routing with a classifier", which also notes main's `GeminiDecisionsClassifier`). And **a context
+cache belongs to one model**: an agent tree that switches models between turns forfeits the cache
+discount, so keep long, context-heavy turns on one model (`/adk:agent-create` `context-caching.md`).
+Off-peak capacity for batch work is a run setting, not a model choice:
+`RunConfig(service_tier=ServiceTier.DEFERRED)` (2.10+, Preview, `/adk:eval-run`
+`batch-and-gating.md`).
 
-**New in 2.14.0 (`d5ecb990f`, `f1f63d303`).** A `LiteLlm` tool call whose
-arguments cannot be used (a non-string key at any depth, a set or bytes from the
-Python-literal repair, an oversized integer, very deep nesting) is reported as
-`MALFORMED_FUNCTION_CALL` instead of raising out of response parsing or reaching
-the tool as that value; through 2.13.0 such a turn crashes the run or hands the
-tool a set. A `LiteLlm` stream that ends with buffered text but no finish reason
-(mostly a custom `llm_client`) is reported as `finish_reason` `OTHER` with a
-message that the response may be truncated; through 2.13.0 the cut-off text
-reads as a normal reply.
+**New in 2.14.0 (`d5ecb990f`, `f1f63d303`).** A `LiteLlm` tool call whose arguments cannot be used
+(a non-string key at any depth, a set or bytes from the Python-literal repair, an oversized integer,
+very deep nesting) is reported as `MALFORMED_FUNCTION_CALL` instead of raising out of response
+parsing or reaching the tool as that value; through 2.13.0 such a turn crashes the run or hands the
+tool a set. A `LiteLlm` stream that ends with buffered text but no finish reason (mostly a custom
+`llm_client`) is reported as `finish_reason` `OTHER` with a message that the response may be
+truncated; through 2.13.0 the cut-off text reads as a normal reply.
+
+**New in 2.15.1 (`6a4ba6adf`; main `7b07e7df7`).** `ApigeeLlm` drops a tool
+call whose arguments are not a JSON object (unparsable, an array, a string, a
+number, null), keeps the text and the other calls, logs `Discarded function
+calls whose arguments are not a JSON object: <names>`, and sets `finish_reason`
+and `error_code` to `MALFORMED_FUNCTION_CALL` unless the model was already cut
+short (`MAX_TOKENS`, a content filter). Through 2.15.0 such a call raised
+`ValueError` / `TypeError` without streaming and reached the tool as that value
+when streaming.
 
 ## Thinking output and judge metrics (`AGT087`)
 
-A thinking model's reasoning comes back as `thought=True` parts when
-`include_thoughts=True` is set in its `thinking_config`; a `PlanReActPlanner`
-marks its planning as thoughts, and a `RemoteA2aAgent` marks the remote agent's
-in-progress messages as thoughts. **Through 2.14.1 the judge metrics read those
-parts as part of the answer** (`llm_as_judge_utils.get_text_from_content` joins
-every text part), so the reasoning is graded with the reply and can pass or fail
-the case:
+A thinking model's reasoning comes back as `thought=True` parts when `include_thoughts=True` is set
+in its `thinking_config`; a `PlanReActPlanner` marks its planning as thoughts, and a
+`RemoteA2aAgent` marks the remote agent's in-progress messages as thoughts. **Through 2.14.1 the
+judge metrics read those parts as part of the answer** (`llm_as_judge_utils.get_text_from_content`
+joins every text part), so the reasoning is graded with the reply and can pass or fail the case:
 
 | Reads thoughts through 2.14.1 | Does not |
 |---|---|
 | `final_response_match_v2`, `rubric_based_final_response_quality_v1`, `rubric_based_tool_use_quality_v1`, the `rubric_based_multi_turn_trajectory_quality_v1` dialogue, `hallucinations_v1` (intermediate responses and context too), `per_turn_user_simulator_quality_v1`, `response_evaluation_score`, `safety_v1`, custom metrics that call `get_text_from_content` | `response_match_score` (skips them from 2.14.0, `571670d9f`; 2.13.0 included them), `multi_turn_task_success_v1`, `multi_turn_trajectory_quality_v1`, `multi_turn_tool_use_quality_v1` (structured content keeps the flag), `tool_trajectory_avg_score` |
 
-2.15.0 (`dd7161f7a`) skips thought parts everywhere, so scores move:
-a thought-only reply (a `PlanReActPlanner` turn without its final-answer marker)
-scores as empty, `hallucinations_v1` can drop, `safety_v1` sees only the visible
-answer. The fix for an eval run is `include_thoughts=False` (thinking still
-happens; only the parts stop coming back); a planner or a remote agent cannot opt
-out, so grade those with `response_match_score` or the Vertex `multi_turn_*`
-metrics, or upgrade to 2.15.0.
-`lint_agent.py` warns (`AGT087`) on a runner ≤ 2.14.1 when such an
-agent shares a project with a judge-metric config, and reports info when there is
-no config yet.
+2.15.0 (`dd7161f7a`) skips thought parts everywhere, so scores move: a thought-only reply (a
+`PlanReActPlanner` turn without its final-answer marker) scores as empty, `hallucinations_v1` can
+drop, `safety_v1` sees only the visible answer. The fix for an eval run is `include_thoughts=False`
+(thinking still happens; only the parts stop coming back); a planner or a remote agent cannot opt
+out, so grade those with `response_match_score` or the Vertex `multi_turn_*` metrics, or upgrade to
+2.15.0. `lint_agent.py` warns (`AGT087`) on a runner ≤ 2.14.1 when such an agent shares a project
+with a judge-metric config, and reports info when there is no config yet.
 
 ## When a literal is unavoidable
 
-Sometimes a specific version is the point — reproducing a result, or pinning
-behaviour during a migration. That is fine when it is deliberate: leave a comment
-saying why and when to revisit. The warning exists to catch the id that was
-typed once and forgotten.
+Sometimes a specific version is the point — reproducing a result, or pinning behaviour during a
+migration. That is fine when it is deliberate: leave a comment saying why and when to revisit. The
+warning exists to catch the id that was typed once and forgotten.
 
 ---
 
@@ -204,3 +234,9 @@ core/python/ambient-quality-agent/.env.example` (v0.4.0, `AQA_REVIEW_MODEL`) at 
 the id's source only (Gemini API through the Interactions API and AI Studio), "Gemini 4 Hydrogen: a
 faster model for general purpose robotics", Google Developers Blog, 2026-11-17,
 https://developers.googleblog.com/gemini-hydrogen-for-robotics/; adk-docs names none of the three ids.
+Claude sampling: `models/anthropic_llm.py` (`_build_anthropic_kwargs`, `_client_rejects_sampling`,
+`_SAMPLING_REMOVED_API_VERSION`; 2.15.1 `debf43da4`, main `1c384506e`, identical) and `models/registry.py`
+patterns, probed on 2.9.2, 2.14.1, 2.15.0 and 2.15.1 with anthropic 0.78.0, 0.125.0, 1.17.0, 2.0.0 and
+2.14.0 against a closed local port; `adk-docs: docs/agents/models/anthropic.md` (thinking and effort only).
+Apigee: `models/apigee_llm.py`, `models/_malformed_function_calls.py` (`6a4ba6adf`, tag `v2.15.1`).
+Pins: `pyproject.toml` at tag `v2.15.1` and at main `bee78e7ce` (`163bfc068`).

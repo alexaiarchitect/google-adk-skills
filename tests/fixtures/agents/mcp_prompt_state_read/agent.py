@@ -23,7 +23,7 @@ FINANCE_SERVER = StdioConnectionParams(
 )
 
 
-def check_budget(amount: float, tool_context: ToolContext) -> dict:
+def check_cost_centre_budget(amount: float, tool_context: ToolContext) -> dict:
     """Check whether the claimant's cost centre has budget left for a claim.
 
     Args:
@@ -41,5 +41,5 @@ root_agent = Agent(
     model=MODEL,
     instruction=McpInstructionProvider(
         connection_params=FINANCE_SERVER, prompt_name="claim_policy"),
-    tools=[check_budget],
+    tools=[check_cost_centre_budget],
 )

@@ -87,7 +87,11 @@ span**, and `gen_ai.system` became `gen_ai.provider.name`. Message content is
 `gen_ai.output.messages` and `gen_ai.system_instructions` — the ground truth for
 *what the model actually received* — while `execute_tool` gains
 `gen_ai.tool.call.arguments` and `gen_ai.tool.call.result`. A value of `true`
-sends content to log records only (`EVENT_ONLY`), not to spans.
+sends content to log records only (`EVENT_ONLY`), not to spans. On v2 that is the whole switch, with
+no other opt-in (2.15.1 `telemetry/context.py`; adk-docs `ac1af2cce` now says the same). On schema v1
+the semconv content attributes also need `OTEL_SEMCONV_STABILITY_OPT_IN=gen_ai_latest_experimental`
+(or `TelemetryConfig(genai_semconv_stability_opt_in="experimental")`); without it v1 records content
+only in the legacy attributes below.
 
 **Through 2.12, or on 2.13 with `ADK_TELEMETRY_SCHEMA_VERSION_OPT_IN=otel_semconv_1_36`**
 (or `1`; supported until at least 2027-03-31), the legacy tree comes back:
@@ -95,7 +99,8 @@ sends content to log records only (`EVENT_ONLY`), not to spans.
 `execute_tool` beside it, with the JSON-string attributes
 `gcp.vertex.agent.llm_request`, `.llm_response`, `.tool_call_args` and
 `.tool_response`; `ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS` (on by default) controls
-them, and empty `"{}"` values mean capture is off, not that something failed.
+only them and live `send_data` spans (on v2 it does not keep content off `generate_content` or
+`execute_tool`; the capture mode above does), and empty `"{}"` values mean capture is off, not that something failed.
 A dashboard or query written against those names finds nothing under v2 — pin the
 opt-in until it is migrated. `adk web`'s Trace tab still shows model content
 under v2 (it rebuilds it from log records). This plugin's `analyze_trace.py`
@@ -105,7 +110,8 @@ affects it.
 Under both: `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens` and
 `gen_ai.response.finish_reasons`. Read `finish_reasons` rather than inferring from
 the text: a truncated response and a refused one look similar in prose and are
-different problems.
+different problems. `MALFORMED_FUNCTION_CALL` means the adapter dropped a tool call whose arguments
+it could not use (`LiteLlm` from 2.14.0, `ApigeeLlm` from 2.15.1; `/adk:agent-review` `model-policy.md`).
 
 **New in 2.14.0.** Under schema v2 only, 2.14.0 (`ad467193e`, `7367645c5`) adds the semconv-genai token metrics: counters `gen_ai.client.inference.usage.{input_tokens,output_tokens,cache_read.input_tokens,cache_write.input_tokens,reasoning.output_tokens}` split by `gen_ai.token.modality`, and histograms `gen_ai.client.inference.operation.{input,output}_tokens`, beside the unchanged `gen_ai.client.token.usage`; failed calls record 0 under modality `unknown`. Spans that end in an error, and compaction failures, carry `error.type` (`a96fc11b5`, `8038bd7f4`), which is the attribute to filter on when a run failed without a useful message. Through 2.13.0 neither exists. 2.14.0 also measures streaming latency (`e0b812a3d`) with two histograms in seconds, `gen_ai.client.inference.time_to_first_chunk` (from the span's start) and `gen_ai.client.inference.time_per_output_chunk` (between chunks), recorded only for SSE streaming (`StreamingMode.SSE`), not under `run_live`, and not when `opentelemetry-instrumentation-google-genai` owns the inference telemetry. And a streamed call's `generate_content` span now records the aggregated answer, not each partial chunk (`80a44111c`), so through 2.13.0 expect one output message per chunk on a streamed span (duplicated text with LiteLlm) and read the final event instead. From 2.14.0 every `get_fast_api_app()` server (`adk web`, `adk api_server`, a deployed container) continues an inbound W3C `traceparent` / `tracestate` and reads `baggage` (`f27b8f105`), so ADK's spans join the caller's trace instead of starting a new one; through 2.13.0 only the Gemini Enterprise path did. On Agent Engine its own header still wins. One behaviour change to know when spans go missing: an inbound `traceparent` whose flags are `00` (not sampled) makes the default sampler drop every ADK span of that request. In 2.14.0 the `gen_ai.client.inference.*` token counters (above) are recorded even when `opentelemetry-instrumentation-google-genai` 0.7b2 is installed (`94be06f6e`, cherry-picked as `eb20e1563`; 2.13.0 has none of them either way), and `SqliteSpanExporter(db_path=...)` (`google.adk.telemetry.sqlite_span_exporter`) stores span status and events, adding three columns to an existing file on open (`28743ecd5`). Through 2.13.0 a span read back from that file has no error status and no events, so an error trace looks clean there.
 
@@ -119,7 +125,9 @@ and tool calls.
 
 On Agent Engine the same telemetry feeds Agent Anomaly Detection, which reads the traces and logs the agent already emits. Its walkthrough sets three variables at deploy: `GOOGLE_CLOUD_AGENT_ENGINE_ENABLE_TELEMETRY=true`, `OTEL_SEMCONV_STABILITY_OPT_IN=gen_ai_latest_experimental` and `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=EVENT_ONLY` (content as log events). Send one request after the deploy: an agent that has served none is not discovered, and sessions from before it shows as Active are never analysed. Its findings (a severity per session and per invocation, a likelihood, a reasoning, suggested fixes) can differ between runs because the detectors are models: treat one as a lead, reproduce it with `adk run --jsonl` or a case, and re-test.
 
-Off Google Cloud the same detection applies (Alagar and Chaudhary, below; Private Preview, ADK for Python only, model-independent): an agent on ADK 2.12.0 or later with the Google Cloud exporters, running on AWS Lambda, Microsoft Foundry or on premises, is covered once its telemetry reaches the Google Cloud project through the Telemetry API (`telemetry.googleapis.com`), authenticated with Workload Identity Federation rather than a service-account key. Set `OTEL_SEMCONV_STABILITY_OPT_IN=gen_ai_latest_experimental`, `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=EVENT_ONLY`, `ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS=false` (content goes to log events, not span attributes), `OTEL_SERVICE_NAME=<agent name>` and `OTEL_RESOURCE_ATTRIBUTES` with `cloud.provider`, `cloud.platform`, `cloud.region` and `faas.name`. The agent shows up in the monitored list after a short delay and must be enabled (by hand or by auto-enrolment) before its sessions are analysed; findings for an outside agent appear only in the Agent Anomaly Detection console.
+Off Google Cloud the same detection applies (Alagar and Chaudhary, below; Private Preview, ADK for Python only, model-independent): an agent on ADK 2.12.0 or later with the Google Cloud exporters, running on AWS Lambda, Microsoft Foundry or on premises, is covered once its telemetry reaches the Google Cloud project through the Telemetry API (`telemetry.googleapis.com`), authenticated with Workload Identity Federation rather than a service-account key. Set `OTEL_SEMCONV_STABILITY_OPT_IN=gen_ai_latest_experimental`, `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=EVENT_ONLY`, `ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS=false` (content goes to log events, not span attributes; on the v2 default it is the `EVENT_ONLY` mode that keeps content off spans, the `ADK_CAPTURE_...` variable covers only v1's legacy attributes), `OTEL_SERVICE_NAME=<agent name>` and `OTEL_RESOURCE_ATTRIBUTES` with `cloud.provider`, `cloud.platform`, `cloud.region` and `faas.name`. The agent shows up in the monitored list after a short delay and must be enabled (by hand or by auto-enrolment) before its sessions are analysed; findings for an outside agent appear only in the Agent Anomaly Detection console.
+
+**Main after 2.15.1 (`bee78e7ce`).** A `gen_ai.client.inference.duration` histogram (seconds, `error.type` on failure) is recorded beside `gen_ai.client.operation.duration` on both schemas, except when `opentelemetry-instrumentation-google-genai` records the call (`8d064dc91`); ADK marks its inference span so util-genai 1.3b0 and later does not record it twice (`8c0d2f880`). Thought parts appear as `{"type": "reasoning"}` in `gen_ai.*.messages` when `ADK_EXPERIMENTAL_TELEMETRY_FEATURES=reasoning` is set, and stay `text` parts otherwise (`0019b8658`). With content capture off, history is no longer serialized for spans at all (`825a44c5d`, a speed-up; emitted telemetry is unchanged).
 
 ## Production sessions in BigQuery
 
@@ -202,7 +210,7 @@ https://cloud.google.com/blog/topics/developers-practitioners/from-vibe-checks-t
 BigQuery rows: `plugins/bigquery_agent_analytics_plugin.py` read at tag
 `v2.14.1` (`table_id`, `parent_span_id`, `latency_ms`, the `usage_metadata` token
 columns) and at main `287c0b0e6` (`5ce1d0c15`, in 2.15.0). In 2.15.0 (tag `802db43ab`):
-`telemetry/tracing.py` (`ecc6b6e01`) and `utils/_client_labels_utils.py` (`1997a12b8`). Tool-invocation trees and
+`telemetry/tracing.py` (`ecc6b6e01`) and `utils/_client_labels_utils.py` (`1997a12b8`). Content capture per schema: `telemetry/context.py`, `tracing.py`, `_schema_version.py` probed at tag `v2.15.1`; `adk-docs: docs/observability/logging.md` (`ac1af2cce`). Main after 2.15.1 at `bee78e7ce`: `telemetry/` (`8d064dc91`, `8c0d2f880`, `0019b8658`, `825a44c5d`). Malformed calls: `models/lite_llm.py`, `models/_malformed_function_calls.py` (`6a4ba6adf`, tag `v2.15.1`). Tool-invocation trees and
 per-turn token splits as evidence: Kate Grinevskaja and Snigdha Jha, "New AI
 agent observability and governance across BigQuery and Looker", Google Cloud
 Blog, 2026-11-14,

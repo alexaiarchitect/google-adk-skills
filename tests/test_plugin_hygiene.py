@@ -346,7 +346,8 @@ def test_no_shipped_asset_is_gitignored():
         pytest.skip("not a git checkout")
     assets = sorted(
         str(p.relative_to(PLUGIN_ROOT))
-        for p in PLUGIN_ROOT.glob("skills/*/assets/**/*") if p.is_file()
+        for p in PLUGIN_ROOT.glob("skills/*/assets/**/*")
+        if p.is_file() and "__pycache__" not in p.parts
     )
     assert assets
     proc = subprocess.run(

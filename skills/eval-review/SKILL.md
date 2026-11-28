@@ -91,7 +91,7 @@ fail, a branch in the instruction with no case at all.
   (`EVS122`) stops the whole run after inference, so it is an error.
 - **A config that 2.14.x cannot load blocks the whole suite.** A `pass_at_k` /
   `pass_hat_k` rule in `cross_run_criteria` is new in 2.15.0 (`CFG078`, error on
-  2.14.0 and 2.14.1); `AGT086`-`AGT089` are in `validation-rules.md`.
+  2.14.0 and 2.14.1); `AGT086`-`AGT090` are in `validation-rules.md`.
 - **Two expected-call shapes score 0.0 through 2.14.1.** A call
   with no `args` key (`EVS123`, warn: write `"args": {}`) and a confirmation-gated
   tool expected without `adk_request_confirmation` under EXACT (`EVS124`, warn;

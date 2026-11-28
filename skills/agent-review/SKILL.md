@@ -60,7 +60,7 @@ are at `${CLAUDE_SKILL_DIR}/../<skill>/scripts/`.
 | # | Dimension | What goes wrong |
 |---|---|---|
 | 1 | loader and naming | nothing loadable exported; a name that is not an identifier, or is `user`; two agents in the tree with one name (`AGT015`); an app directory `adk` cannot load (`ENV015`) |
-| 2 | model policy | retiring `gemini-2.0-flash` / `gemini-2.5-flash` (a plugin policy, so a warning), preview ids, hardcoded dated ids; a `max_output_tokens` below 1024 on a thinking model (`AGT084`); thoughts graded by a judge metric (`AGT087`) |
+| 2 | model policy | retiring `gemini-2.0-flash` / `gemini-2.5-flash` (a plugin policy, so a warning), preview ids, hardcoded dated ids; a `max_output_tokens` below 1024 on a thinking model (`AGT084`); thoughts graded by a judge metric (`AGT087`); sampling settings on a Claude model (`AGT090`) |
 | 3 | agent configuration | sampling kwargs passed directly; `generate_content_config` carrying tools, system_instruction, response_schema or `http_options.base_url` (`AGT003`); `max_parallel_workers=` on an `LlmAgent` (`AGT085`) |
 | 4 | tool contracts | no docstring, no `Args:`, untyped parameters, raising instead of returning, no `status`; an `Enum` parameter used as a string (`AGT086`) |
 | 5 | state | `session.state[...] = ...` on a service-fetched session; an instruction `{key}` nothing writes or seeds (`AGT080`) |
@@ -101,7 +101,7 @@ are at `${CLAUDE_SKILL_DIR}/../<skill>/scripts/`.
   `AGT085` (`max_parallel_workers=` on an `LlmAgent`) is an error on every
   release through 2.14.1; 2.15.0 (or unprobed) narrows it to a value below 1 or
   no `parallel_worker=True`. Never flag `@node` / `Node`.
-- **Three 2.14.0 checks, one 2.15.0 check.** `AGT086` (error): an `Enum`-typed tool parameter
+- **Three 2.14.0 checks, one each for 2.15.0 and 2.15.1.** `AGT086` (error): an `Enum`-typed tool parameter
   compared or used as a string, which 2.14.0 breaks by passing members; fix with
   the member, `.value` or `enum.StrEnum`. `AGT087` (warn): thoughts
   (`include_thoughts=True`, a planner, a remote A2A agent) in a project graded by
@@ -111,6 +111,10 @@ are at `${CLAUDE_SKILL_DIR}/../<skill>/scripts/`.
   can send the agent on a detour; resolve or delete it. `AGT089` (info): an
   `McpInstructionProvider` without `arguments=`, which from 2.15.0 sends the
   prompt no arguments (none filled from state); pass them if the prompt declares any.
+  `AGT090`: `temperature` / `top_p` / `top_k` on a Claude model, an error on
+  2.15.0 or older (every call raises `TypeError` with anthropic 1.0+), a warning
+  from 2.15.1 (dropped on anthropic 2.x), info with thinking or effort on;
+  remove them and steer with the instruction (`model-policy.md`).
 - **Two infos that read like style notes and are not.** `AGT083`: the model
   picks a skill from its name and description alone, so two descriptions in the
   same words let the broader skill take the other's requests; suggest rewording
@@ -142,7 +146,7 @@ The 1.x-to-2.x drift table lives in the router skill:
 
 | Command | Does | Exit codes |
 |---|---|---|
-| `scripts/lint_agent.py <agent-dir> [--strict] [--no-backend] [--adk-version V] [--json]` | the static review, fourteen dimensions (streaming tools: `AGT081`, warn on a text model, info on a live one whose evals lack `live_model_config`); `--adk-version` stands in for the resolved runner in version-gated checks (`AGT066`, `AGT074`, `AGT082`, `AGT085`, `AGT086`, `AGT087`; without it the review is written for the 2.14 target, and `main` stands for a git-main build) | 0 clean, 1 findings, 2 no agent |
+| `scripts/lint_agent.py <agent-dir> [--strict] [--no-backend] [--adk-version V] [--json]` | the static review, fourteen dimensions (streaming tools: `AGT081`, warn on a text model, info on a live one whose evals lack `live_model_config`); `--adk-version` stands in for the resolved runner in version-gated checks (`AGT066`, `AGT074`, `AGT082`, `AGT085`, `AGT086`, `AGT087`, `AGT089`, `AGT090`; without it the review is written for the 2.15 target, and `main` stands for a git-main build) | 0 clean, 1 findings, 2 no agent |
 | `scripts/load_agent.py <agent-dir> [--json]` | imports it the way ADK does | 0 loaded, 1 did not load, 2 no runner |
 
 ## Completion checklist

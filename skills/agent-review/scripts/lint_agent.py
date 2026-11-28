@@ -17,7 +17,13 @@ Fourteen dimensions:
    `per_turn_user_simulator_quality_v1`, `response_evaluation_score`,
    `safety_v1`) (AGT087: warn through 2.14.1, where the judge reads the thoughts
    as part of the answer; info from 2.15.0 or unprobed, and info when the
-   project has no eval config yet)
+   project has no eval config yet); `temperature` / `top_p` / `top_k` in the
+   `generate_content_config` of a Claude model (`model="claude-..."`,
+   `Claude(...)`, `AnthropicLlm(...)`; not `LiteLlm`) (AGT090: error on 2.15.0
+   and older, where anthropic 1.0+ raises `TypeError` on every request; warn
+   from 2.15.1, on `main` or unprobed, where they are dropped with a
+   UserWarning on anthropic 2.x, `debf43da4`; info when thinking or effort is
+   also on, which drops them on every version)
 3. agent configuration — the kwargs that raise at construction, including
    `max_parallel_workers=` on an LlmAgent/Agent (AGT085: error through 2.14.1,
    where the field does not exist; from 2.15.0, on `main` or unprobed, an error
@@ -72,8 +78,8 @@ Report only. It never edits.
 
     lint_agent.py <agent-dir> [--format json|md] [--strict] [--adk-version V]
 
-Version-aware ids: AGT074, AGT082, AGT085, AGT086, AGT087, AGT089. Without
-`--adk-version` the review is written for the 2.15 target.
+Version-aware ids: AGT074, AGT082, AGT085, AGT086, AGT087, AGT089, AGT090.
+Without `--adk-version` the review is written for the 2.15 target.
 
 Exit codes: 0 clean, 1 findings, 2 no agent found.
 """
@@ -96,7 +102,7 @@ from adk_skills.tools_ast import (  # noqa: E402
     LLM_AGENT_CALLS, agent_tool_memory_findings, parallel_worker_findings, cache_suite_findings,
     compaction_suite_findings, enum_tool_arg_findings, extract_module,
     skill_lifecycle_findings, stale_marker_findings, state_placeholder_findings,
-    mcp_prompt_argument_findings,
+    mcp_prompt_argument_findings, claude_sampling_findings,
     streaming_tool_findings, thought_grading_findings,
 )
 
@@ -126,12 +132,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-backend", action="store_true", help="skip the .env checks")
     parser.add_argument("--adk-version",
                         help="the ADK release the agent runs on, when known (e.g. 2.9.2, "
-                             "2.13.0, 2.14.1, 2.15.0, main); AGT074 then says when SkillLifecycleConfig "
+                             "2.13.0, 2.14.1, 2.15.0, 2.15.1, main); AGT074 then says when SkillLifecycleConfig "
                              "does not exist yet, 2.13.0 or earlier turns AGT082 into a warning "
                              "and AGT086 into an info, and 2.15.0 or later (or main, or no "
                              "version: the 2.15 target) relaxes AGT085, turns AGT087 into an "
                              "info and enables AGT089; 2.14.1 or earlier keeps AGT085's error "
-                             "and AGT087's warning and silences AGT089")
+                             "and AGT087's warning and silences AGT089; AGT090 is an error "
+                             "on 2.15.0 or earlier and a warning from 2.15.1 (or main, or "
+                             "no version)")
     args = parser.parse_args(argv)
 
     target = Path(args.path)
@@ -234,6 +242,8 @@ def main(argv: list[str] | None = None) -> int:
     report.extend(stale_marker_findings(facts))
     # 4. tool contracts: MCP prompt arguments no longer come from session state from 2.15.0
     report.extend(mcp_prompt_argument_findings(facts, adk_version=args.adk_version))
+    # 2. models: Claude sampling settings raise (<= 2.15.0) or are dropped (2.15.1+)
+    report.extend(claude_sampling_findings(facts, adk_version=args.adk_version))
     # 13. state keys: a required placeholder nothing writes raises KeyError
     report.extend(state_placeholder_findings(facts, docs, layout.agent_dir))
     # 11. skills: lifecycle modes lean on an experimental flag for unload_skill
@@ -263,7 +273,9 @@ def main(argv: list[str] | None = None) -> int:
             report.add("ENV003", "warn", "environment",
                        "no GenAI backend configured for this agent",
                        fix="set GOOGLE_GENAI_USE_VERTEXAI=TRUE with GOOGLE_CLOUD_PROJECT and "
-                           "GOOGLE_CLOUD_LOCATION in the agent's .env, or GOOGLE_API_KEY")
+                           "GOOGLE_CLOUD_LOCATION in the agent's .env, or GOOGLE_API_KEY; an AnthropicLlm "
+                           "model reads ANTHROPIC_API_KEY, Claude on Vertex AI needs "
+                           "GOOGLE_CLOUD_PROJECT and GOOGLE_CLOUD_LOCATION")
         elif backend.missing:
             report.add("ENV004", "error", "environment",
                        f"backend is {backend.backend} but missing: {', '.join(backend.missing)}",

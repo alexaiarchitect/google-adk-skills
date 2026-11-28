@@ -33,7 +33,7 @@ from .tools_ast import (
     builtin_model_tools, cache_suite_findings, confirmation_gated_tools,
     compaction_suite_findings, enum_tool_arg_findings, extract_module,
     skill_lifecycle_findings, stale_marker_findings, thought_grading_findings, tool_resolver,
-    mcp_prompt_argument_findings,
+    mcp_prompt_argument_findings, claude_sampling_findings,
 )
 
 ALL_FOCUS = ("layout", "env", "agent", "evalsets", "configs", "results", "coverage", "ci")
@@ -484,7 +484,9 @@ class Discovery:
             report.add("ENV003", "warn", "environment",
                        "no GenAI backend configured for this agent",
                        fix="ADK reads the first `.env` from the agent directory up to the "
-                           "filesystem root; it " + BACKEND_REQUIREMENT,
+                           "filesystem root; it " + BACKEND_REQUIREMENT + "; an AnthropicLlm model reads "
+                           "ANTHROPIC_API_KEY, Claude on Vertex AI needs GOOGLE_CLOUD_PROJECT "
+                           "and GOOGLE_CLOUD_LOCATION",
                        source="skills/adk/references/environment.md")
         elif self.backend.missing:
             report.add("ENV004", "error", "environment",
@@ -525,6 +527,7 @@ class Discovery:
                                                    adk_version=self.adk_version))
             report.extend(stale_marker_findings(self.facts))
             report.extend(mcp_prompt_argument_findings(self.facts, adk_version=self.adk_version))
+            report.extend(claude_sampling_findings(self.facts, adk_version=self.adk_version))
 
     def _add_plugin_version_findings(self, report: GapReport) -> None:
         """AGT066: a plugin the project imports is newer than the runner."""
