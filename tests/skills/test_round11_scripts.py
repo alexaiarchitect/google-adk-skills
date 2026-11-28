@@ -34,9 +34,10 @@ def fake_adk(fixtures, monkeypatch):
 # -- validate_config.py: CFG078 ---------------------------------------------------
 
 @pytest.mark.parametrize("version, severities, code", [
-    (None, ["error", "error"], 1), ("2.13.0", ["warn", "warn"], 0),
+    (None, ["info"], 0), ("2.13.0", ["warn", "warn"], 0),
     ("2.14.0", ["error", "error"], 1), ("2.14.1", ["error", "error"], 1),
-    ("2.14.2", ["info"], 0), ("main", ["info"], 0),
+    ("2.14.9", ["error", "error"], 1),           # a 2.14.x release: still no pass-k
+    ("2.15.0", ["info"], 0), ("2.15.1", ["info"], 0), ("main", ["info"], 0),
 ])
 def test_validate_config_pass_k_fixture(run_script, fixtures, version, severities, code):
     result = run_script(VALIDATE, fixtures / "eval_configs/pass_k_criteria.json", "--json",
@@ -68,7 +69,7 @@ def test_validate_config_num_runs_beats_the_config(run_script, fixtures):
 
 def test_validate_config_help_lists_the_version_aware_ids(run_script):
     text = " ".join(run_script(VALIDATE, "--help").stdout.split())
-    for needle in ("CFG078", "CFG077", "CFG076", "--num-runs", "--adk-version", "2.14 target"):
+    for needle in ("CFG078", "CFG077", "CFG076", "--num-runs", "--adk-version", "2.15 target"):
         assert needle in text, needle
 
 
@@ -99,8 +100,8 @@ def test_lint_agt086(run_script, agent_dir, version, severities):
 
 
 @pytest.mark.parametrize("version, severity", [
-    (None, "warn"), ("2.13.0", "warn"), ("2.14.0", "warn"), ("2.14.1", "warn"), ("2.14.2", "info"),
-    ("main", "info"),
+    (None, "info"), ("2.13.0", "warn"), ("2.14.0", "warn"), ("2.14.1", "warn"), ("2.14.9", "warn"),
+    ("2.15.0", "info"), ("main", "info"),
 ])
 def test_lint_agt087(run_script, agent_dir, version, severity):
     result = run_script(LINT, agent_dir("thinking_judged"), "--json", "--no-backend",
@@ -125,13 +126,13 @@ def test_lint_help_lists_the_new_ids(run_script):
     text = " ".join(run_script(LINT, "--help").stdout.split())
     assert "Fourteen dimensions:" in text
     for needle in ("AGT086", "AGT087", "AGT088", "include_thoughts=True", "StrEnum",
-                   "2.14 target"):
+                   "2.15 target"):
         assert needle in text, needle
 
 
 @pytest.mark.parametrize("name, fid, severities", [
     ("enum_tool_args", "AGT086", ["error", "info"]),
-    ("thinking_judged", "AGT087", ["warn"]),
+    ("thinking_judged", "AGT087", ["info"]),     # unprobed: the 2.15 target has dd7161f7a
     ("stale_markers", "AGT088", ["info", "info", "info"]),
 ])
 def test_discover_surfaces_the_new_ids(run_script, agent_dir, name, fid, severities):

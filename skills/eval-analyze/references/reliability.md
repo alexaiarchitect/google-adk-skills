@@ -39,24 +39,24 @@ on the capability.
 ADK 2.14.0 repeats cases itself: `adk eval --num_runs N` (`run_evals.py
 --num-runs N`) or `multi_run_config.num_runs` writes one result file with a
 `repetition_index` per run, and `cross_run_criteria` (`pass_rate` with a
-`threshold`) gives the cross-run verdict. Main after 2.14.1 (`5c7a8297e`) adds
+`threshold`) gives the cross-run verdict. 2.15.0 (`5c7a8297e`) adds
 `pass_at_k` and `pass_hat_k` criteria; without a `threshold` they are
 **informational** — they never pass or fail a case.
 2.14.0 and 2.14.1 refuse them at load (`CFG078`), and 2.13.0 ignores `multi_run_config`
 altogether. `run_evals.py --runs N` repeats the whole call on every version and
 keeps one result file per run, which is what `pass_at_k.py` reads.
 
-**Persisted summaries, main after 2.14.1 only** (`287c0b0e6`). The result file
+**Persisted summaries, new in 2.15.0** (`287c0b0e6`). The result file
 carries `multi_run_case_summaries`: per case `num_runs`, `passed_runs`,
 `failed_runs`, `crashed_runs`, `pass_rate` and each cross-run criterion's value
 (`result-schema.md`), and `adk eval` prints a case-by-run table by default for
-more than one run (before, pass-k values appeared only with
-`--print_detailed_results`). On a main build read the pass rate there instead of
+more than one run, pass-k values included (`flaky  FAILED  FPFP  2/4 (50%)
+pass@2=0.83  pass^2=0.17`; before, they appeared only with
+`--print_detailed_results`). On 2.15.0 read the pass rate there instead of
 aggregating by hand. Every release through 2.14.1 writes no summary, so keep
 `run_evals.py --runs N` and `pass_at_k.py`, which also give pass@k at each k.
 
-**Set-level means, main after 2.14.1 only** (`b64b540c1`; checked at
-`13b6ae89c`). Under each eval set's pass/fail counts `adk eval` prints the mean
+**Set-level means, new in 2.15.0** (`b64b540c1`). Under each eval set's pass/fail counts `adk eval` prints the mean
 of every `cross_run_criteria` entry over the set's cases, in config order, only
 when `cross_run_criteria` is configured: `pass_rate: 0.75 (mean over 2 cases)`,
 `pass^2: 1.00 (mean over 1 of 2 cases)`, `pass_rate: n/a (no case had a value)`.
@@ -194,7 +194,7 @@ framing and the run-count guidance follow the LinkedIn Learning course
 *Evaluating AI Agents with Google ADK*, recommended as background reading. Multi-run summaries:
 `evaluation/eval_result.py` and `cli/cli_tools_click.py` at main `287c0b0e6`
 (measured); set-level means: `evaluation/_eval_case_result_multi_run_aggregator.py`
-and `cli/cli_eval.py` (`b64b540c1`) measured at main `13b6ae89c`. Adversarial denominators: Nakul Javali, "How Agent Anomaly Detection
+and `cli/cli_eval.py` (`b64b540c1`) measured at main `13b6ae89c`; the default table and means re-measured on the 2.15.0 wheel (`802db43ab`). Adversarial denominators: Nakul Javali, "How Agent Anomaly Detection
 scores on benchmarks we didn't write", Google Developers Blog, 2026-11-12,
 https://developers.googleblog.com/how-agent-anomaly-detection-scores-on-benchmarks-we-didnt-write/
 (paraphrased; no figures reproduced; the article reports its rates without the

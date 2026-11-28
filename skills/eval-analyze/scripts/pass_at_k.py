@@ -8,22 +8,22 @@ question is not "does it work" but "how often, and where is it fragile".
 that at least one of k attempts succeeds. The gap between them is **fragility** -
 how much the agent depends on being lucky or on retrying.
 
-ADK has no pass@k of its own. `adk eval` runs each case once, and
+Through 2.14.1 ADK has no pass@k of its own. `adk eval` runs each case once, and
 `AgentEvaluator(num_runs=N)` averages scores across runs, which hides exactly the
 variance this measures. So produce the runs with `/adk:eval-run --runs N`, which
 keeps each run's results separate, then aggregate here. ADK 2.14.0 adds
 `multi_run_config` (`num_runs`, `cross_run_scoring`, `pass_rate` criteria) and
 `adk eval --num_runs`, read by `adk eval` only (2.13.0 and earlier ignore the
-key); `pass_at_k` / `pass_hat_k` criteria come only on main after 2.14.1
-(`5c7a8297e`, CFG078). This script works on every version. A result file that
-carries ADK's `multi_run_case_summaries` (main after 2.14.1, `287c0b0e6`) gives
+key); `pass_at_k` / `pass_hat_k` criteria come in 2.15.0 (`5c7a8297e`,
+CFG078). This script works on every version. A result file that
+carries ADK's `multi_run_case_summaries` (2.15.0 and later, `287c0b0e6`) gives
 each case's counts directly: passed over decided runs, so pass@1 is ADK's
 `pass_rate`, with crashed and not-evaluated runs and the cross-run criteria
-listed under the table; without it (every release) nothing changes.
+listed under the table; without it (every release through 2.14.1) nothing changes.
 
 Under the whole-suite line it prints the mean of each cross-run criterion over
-the eval set's cases, the lines `adk eval` prints for `cross_run_criteria` on
-main after 2.14.1 (`b64b540c1`) and never persists (`pass_rate: 0.75 (mean over
+the eval set's cases, the lines `adk eval` 2.15.0 and later print for
+`cross_run_criteria` (`b64b540c1`) and never persist (`pass_rate: 0.75 (mean over
 2 cases)`, `pass^3: 0.41 (mean over 11 of 12 cases)`, `pass_rate: n/a (no case
 had a value)`): from ADK's per-case `cross_run_results` when one result file
 carries them, otherwise computed by this plugin from the result files (pass

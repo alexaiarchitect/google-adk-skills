@@ -171,36 +171,36 @@ cases:
 - Assertion types in use: `contains_product {field, value}`, `price_under
   {value}`, `tool_called {tool}`, `no_hallucination {forbidden}`,
   `mentions_price {value}`, `mentions_field {field}`, `response_not_empty`,
-  `response_min_length {value}`, `graceful_no_results`, `skill_covers {topic}`.
-- **No threshold key and no runner.** The 80% target is prose in the skill's
-  `SKILL.md`; the repository's CI only checks that the file exists.
+  `response_min_length {value}`, `graceful_no_results`, `skill_covers {topic}`;
+  the recipes' scorer also accepts `regex_match`, `json_valid` and `status_code`.
+- **A static scorer, not a runner** (`9472726a7`). CI's `tools/run_plugin_eval.py` never calls the skill or a model: it counts rubric lines carrying MUST, SHOULD, SHALL or CANNOT (any case, 15+ characters) and assertions of those 13 types, and fails a file below its optional top-level `threshold` (default and floor 0.80). `tools/validate_plugin_scaffolding.py` checks the plugin layout (`plugin.json`, per-skill `SKILL.md`, `EVAL.yaml`, `README.md`, `.env.example`, `pyproject.toml`, `uv.lock`, `Makefile`, setup and cleanup scripts). Neither shows whether the skill behaves.
 
 `/adk:eval-review`'s `validate_eval_yaml.py` checks this shape (findings
-`EVY001`–`EVY010`: parse errors, missing `cases`, `id` or `prompt`, duplicate ids, empty rubrics, rubric lines without MUST/SHOULD, unknown assertion types or missing fields, and a `tool_called` the `SKILL.md` never mentions) and never runs the cases. If you want the same
+`EVY001`–`EVY012`: parse errors, missing `cases`, `id` or `prompt`, duplicate ids, empty rubrics, rubric lines without a modal word or under 15 characters, unknown assertion types or missing fields, a `tool_called` the `SKILL.md` never mentions, and a `threshold` outside (0, 1] or below 0.80) and never runs the cases. If you want the same
 behaviours gated in an ADK project, translate each case: `prompt` becomes the
 user turn, `tool_called` an expected tool use, the MUST sentences per-case
 rubrics, and the threshold a decision you write into `eval_config.json`.
 
 ## Expected calls a release scores 0.0
 
-Two shapes pass on main after 2.14.1 but fail `tool_trajectory_avg_score` on
+Two shapes pass on 2.15.0 and later but fail `tool_trajectory_avg_score` on
 every release through 2.14.1 (measured on 2.14.1):
 
 - **A call with no arguments: always write `"args": {}`.** An expected call
   written `{"name": "get_current_time"}` loads with `args = None`, and through
   2.14.1 that is not equal to the `{}` an actual no-argument call can carry
   (the OpenAI and Interactions integrations record `{}`), so the case scores
-  0.0 under EXACT, IN_ORDER and ANY_ORDER alike. Main (`6e448cf59`) treats the
+  0.0 under EXACT, IN_ORDER and ANY_ORDER alike. 2.15.0 (`6e448cf59`) treats the
   two as equal. `EVS123` flags the missing key; adding it is safe everywhere.
 - **A confirmation-gated tool** (`require_confirmation=True`, or a tool calling
   `tool_context.request_confirmation`). Through 2.14.1 the run records the
   framework call `adk_request_confirmation` right after the gated call, so an
   expectation that lists only the gated call scores 0.0 under EXACT (the
   default) and `tool_call_count_v1` counts both. Either use IN_ORDER or
-  ANY_ORDER, which tolerate the extra call, or, to keep EXACT on a release,
+  ANY_ORDER, which tolerate the extra call, or, to keep EXACT on 2.14.x,
   copy the recorded `adk_request_confirmation` call (name and `args`, with its
   `originalFunctionCall` and `toolConfirmation`) from a run into the
-  expectation right after the gated call. Main (`825a3747e`) drops
+  expectation right after the gated call. 2.15.0 (`825a3747e`) drops
   `adk_request_confirmation` and `adk_request_credential` from both sides, so
   that listed entry is ignored there, not unmatched (`EVS124`).
 
@@ -235,7 +235,7 @@ the skip-on-existing behaviour);
 (`InvocationEvent.model_config`, `extra="ignore"` since 2.10); `adk-python/src/google/adk/evaluation/
 gcs_eval_sets_manager.py` and `gcs_eval_set_results_manager.py` (GCS storage).
 `adk-recipes: plugins/retail/skills/*/EVAL.yaml`,
-`docs/recipe-handbook/plugins.md` (`05811bba`); Ippolito and Saadati, "Three
+`docs/recipe-handbook/plugins.md` (`05811bba`); `tools/run_plugin_eval.py` and `tools/validate_plugin_scaffolding.py` read at `9472726a7`; Ippolito and Saadati, "Three
 layers, one repo: a tour of google/adk-recipes", Google Developers Blog,
 2026-10-15,
 https://developers.googleblog.com/three-layers-one-repo-a-tour-of-googleadk-recipes/.
@@ -243,4 +243,4 @@ Background reading: the LinkedIn Learning course "Evaluating AI Agents with
 Google ADK", which covers the dev-UI evaluation workflow.
 No-argument and confirmation calls: `evaluation/trajectory_evaluator.py` and
 `evaluation/eval_case.py` (`get_all_tool_calls`), measured on 2.14.1 and main
-`287c0b0e6` (`6e448cf59`, `825a3747e`).
+`287c0b0e6` (`6e448cf59`, `825a3747e`, both in 2.15.0).

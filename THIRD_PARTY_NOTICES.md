@@ -14,16 +14,21 @@ tree it came from.
     Licensed under the Apache License, Version 2.0
     https://github.com/google/adk-python
 
-Snapshot: release **2.14.1** (PyPI upload 2026-11-12; tag `v2.14.1` = `ae1265b13`,
-`v2.14.0` plus the Agent Engine tracing fix `87e53990a` and the release commit;
-`git diff v2.14.0 v2.14.1 -- src` touches only `cli/api_server.py` and
-`version.py`) and `main` at `13b6ae89c` (2026-11-17), 29 commits after the
-previous snapshot `287c0b0e6` (2026-11-14), with no release among them (no tag
-after `v2.14.1`; `main`'s `version.py` still reads 2.14.1). Every main-only sha the
-references cite was re-checked with `git merge-base --is-ancestor <sha> v2.14.1`
-(none is in the tag) and described under "Coming after 2.14.1 (unreleased main,
-checked at `13b6ae89c`)"; behaviour was measured against the installed 2.14.1
-wheel and that main checkout. `287c0b0e6` was 42 commits after `efc7717bf`
+Snapshot (sync of 2026-11-21): release **2.15.0** (released 2026-11-19; tag
+`v2.15.0` = `802db43ab`, on a release branch forked from `main` at `ecc6b6e01`
+and merged back by `e636d5889`; 175 commits after `v2.14.1`) and `main` at
+`2b90353cd` (2026-11-20), 38 commits after the previous snapshot `13b6ae89c`
+(2026-11-17), 13 of them after the fork; `main`'s `version.py` reads 2.15.0.
+Every sha the references cite was classified with `git merge-base --is-ancestor
+<sha> v2.15.0`: all of them are in the tag, so what the pages used to describe as
+coming on main is now labelled "New in 2.15.0"; the few
+facts only on `main` (`9efe12527`, `f04b5fe42`, `5523aa733`, `740eacc9d`) are
+labelled "main after 2.15.0 (`2b90353cd`)". Behaviour was measured against the
+installed 2.15.0 and 2.14.1 wheels and that main checkout. Before that: release
+**2.14.1** (PyPI upload 2026-11-12; tag `v2.14.1` = `ae1265b13`, `v2.14.0` plus
+the Agent Engine tracing fix `87e53990a` and the release commit) and `main` at
+`13b6ae89c` (2026-11-17), 29 commits after `287c0b0e6` (2026-11-14), with no
+release among them. `287c0b0e6` was 42 commits after `efc7717bf`
 (2026-11-10), the release merge `1ae967e33` among them. Before that: release **2.14.0** (PyPI upload 2026-11-07; tag
 `v2.14.0` = `93814c347`, on a release branch forked from `main` at `1f49e2894`
 with ten release-only commits, five of them cherry-picks) and `main` at
@@ -33,7 +38,7 @@ among them. `1cb926d5b` was 29 commits after `175682204`
 (2026-11-05), the release merge `5c4fa9285` among them (so `main`'s `version.py`
 also reads 2.14.0). Every sha the references cite was classified with
 `git merge-base --is-ancestor <sha> v2.14.0`: those in the tag are described as
-2.14.0 behaviour, the rest as main-only. Behaviour was measured against the installed
+2.14.0 behaviour, the rest as then only on main. Behaviour was measured against the installed
 `google-adk[eval]` 2.9.2, 2.13.0 and 2.14.0 wheels and a main checkout. Before that,
 `175682204` was 31 commits after `70e1cbde7` (2026-11-04), none of them in a
 release at the time; before
@@ -41,7 +46,7 @@ that `70e1cbde7` was 32 commits after `ee8720162` (2026-11-02), none in a releas
 either; before that `ee8720162` was 63 commits after `dfd534a88` (2026-10-29; local checkout
 `3b74a99bd`), none in a release either; before that `dfd534a88` was 87
 commits after `12c7bed76` (2026-10-24), none in a release either (all of them are in 2.14.0 except the ten
-main-only commits the pages name). The `v2.13.0` release tag is
+commits then only on main that the pages name). The `v2.13.0` release tag is
 `d68ca857` (2026-10-23), which sits on a release branch: it is the merge-base
 `a221ccd8` plus twelve release-only commits (ten of them cherry-picks of later
 `main` commits), and `main` carries 49 commits after that merge-base. Behaviour
@@ -60,9 +65,12 @@ references. No source files are redistributed.
     Licensed under the Apache License, Version 2.0
     https://github.com/google/adk-docs
 
-Snapshot: `7b8fdde56` (2026-11-17; four commits since `9c7037a5a`: an Arize
+Snapshot: `416a74dbd` (2026-11-21 sync; twelve commits since `7b8fdde56`: the
+CLI and API references regenerated for 2.14.1 and 2.15.0, Go, Kotlin and Java
+pages, and `71d96088c`, which scopes `DatabaseSessionService`'s two-tier locking
+to Python (`state-and-memory.md`); previously `7b8fdde56` (2026-11-17; an Arize
 evaluation-guide link, Go and Kotlin snippets, and the Preview label removed from
-deferred scheduling, none of it stated by this plugin; previously `9c7037a5a` (2026-11-13), before that `ba6f5f826` (2026-11-09), before that `1b75e2de3`, before that `222adf7ee`, before that `dd6f16c0f`, before that
+deferred scheduling, none of it stated by this plugin), before that `9c7037a5a` (2026-11-13), before that `ba6f5f826` (2026-11-09), before that `1b75e2de3`, before that `222adf7ee`, before that `dd6f16c0f`, before that
 `5f1b1b5b3`, before that `49c928f1e`, before that `cc53b6c14`, before that
 `923938a4`). The 15 commits since `ba6f5f826` remove Experimental labels from
 features now stable in Python, fix broken snippets and stale claims on the
@@ -107,10 +115,14 @@ Used as a source for the condensed reference pages, including
     Licensed under the Apache License, Version 2.0
     https://github.com/google/adk-recipes
 
-Snapshot: `ead8d7f74` (2026-11-17; two commits since `e05958ea5`:
-`ambient-quality-agent` v0.4.0, whose review model is now `gemini-4-hydrogen`
-(`model-policy.md`), and unpinned `long-horizon-harness` sandbox dependencies;
-previously `e05958ea5` (2026-11-13), before that `a93b9cc9c` (2026-11-09), before that `64f61c6ac`, before that `5eee5c911`, before that `dc11493fa`, before that
+Snapshot: `9472726a7` (2026-11-21 sync; one commit since `ead8d7f74`: proposal
+triage, issue routing and plugin CI, including `tools/run_plugin_eval.py`, a
+static `EVAL.yaml` scorer with 13 assertion types and a `threshold` floored at
+0.80, and `tools/validate_plugin_scaffolding.py`, a plugin-layout check, both
+described in `managing-evalsets.md` and `layouts.md`; previously `ead8d7f74`
+(2026-11-17; `ambient-quality-agent` v0.4.0, whose review model is now
+`gemini-4-hydrogen` (`model-policy.md`), and unpinned `long-horizon-harness`
+sandbox dependencies), before that `e05958ea5` (2026-11-13), before that `a93b9cc9c` (2026-11-09), before that `64f61c6ac`, before that `5eee5c911`, before that `dc11493fa`, before that
 `584a7e634`, before that `665f7b2a1`, before that `a6d62a409`, before that
 `05811bba`). Since `a93b9cc9c`, five commits: two new `contrib/python` ADK 2.0
 workflows (`code-security-fixer`, `evolutionary-llm-optimizer`), a deep-search
@@ -146,11 +158,11 @@ file is redistributed or derived from.
 
 ## Background reading
 
-Thirty-six Google-authored articles (one co-written with CopilotKit) informed the context-caching,
+Thirty-eight Google-authored articles (one co-written with CopilotKit) informed the context-caching,
 eval-engineering, shadow-rollout, merge-gates, behavioural-tests, skills,
 context-engineering, layouts, improvement-loop, user-simulation, case-taxonomy,
 state-and-memory, workflows, maturity, rubric-authoring, live-agents,
-workflow-graphs, app-and-plugins, model-policy, review-rule, calibration and CLI
+workflow-graphs, app-and-plugins, eval-ready-architecture, model-policy, review-rule, calibration and CLI
 guidance, plus the environment, evidence, reliability, diagnosis and tool-crosscheck notes. Nothing is reproduced from them: the references
 paraphrase their ideas in this plugin's own words, cite them by title and URL in
 their `Sources:` footers, and quote no more than a short phrase.
@@ -341,6 +353,24 @@ their `Sources:` footers, and quote no more than a short phrase.
   service, prompts per hour measured from gateway logs over a week, busiest hour
   first; no ADK content, credited for the measurement advice; paraphrased, no
   phrase quoted, no figures reproduced).
+- Gopi Subburaja Alagar and Arvind Chaudhary, "Agent Anomaly Detection:
+  Safeguarding agents across other clouds", Google Developers Blog, 2026-11-20 —
+  https://developers.googleblog.com/agent-anomaly-detection-safeguarding-agents-across-other-clouds/
+  (`evidence.md`, `app-and-plugins.md`, `behavioral-tests.md`, `maturity.md`;
+  detection for ADK for Python agents on other clouds or on premises once their
+  telemetry reaches the Google Cloud project, Workload Identity Federation, the
+  telemetry variables, enabling a discovered agent, rate-limiting listing tools,
+  checking refund arguments against pasted override text as a guard and a test
+  shape; paraphrased, no phrase quoted, no figures reproduced).
+- Deepti Sehrawat, "Check what your AI agents do before they do it, with
+  Semantic governance policies", Google Developers Blog, 2026-11-20 —
+  https://developers.googleblog.com/check-what-your-ai-agents-do-before-they-do-it-with-semantic-governance-policies/
+  (`app-and-plugins.md`, `eval-ready-architecture.md`; dry-run a policy and read
+  its verdicts before enforcing, a description on every tool, the facts a policy
+  needs in the system instruction, specific limits in the tool descriptions'
+  terms, unevaluated text-only and streamed responses, varying verdicts, a
+  custom denial message; no ADK content; paraphrased, no phrase quoted, no
+  figures reproduced).
 
 ## Not included
 
@@ -352,4 +382,5 @@ evalset, checklist or prose from that repository is included in this plugin;
 every reference page, template and fixture here is original work. The course is
 credited as background reading only. (Snapshot consulted for the background
 reading credit only: `17924c4`, unchanged at the 2026-10-17, 2026-10-24,
-2026-10-29, 2026-11-02, 2026-11-04, 2026-11-05, 2026-11-08, 2026-11-10, 2026-11-14 and 2026-11-17 syncs.)
+2026-10-29, 2026-11-02, 2026-11-04, 2026-11-05, 2026-11-08, 2026-11-10, 2026-11-14 and 2026-11-17 syncs;
+not opened at the 2026-11-21 sync.)

@@ -34,8 +34,8 @@ def _validate(run_script, path, version, *extra):
 
 @pytest.mark.parametrize("version, severities, code", [
     ("2.13.0", ["error"], 1), ("2.14.0", ["error"], 1), ("2.14.1", ["error"], 1),
-    ("2.14.2", ["info"], 0),
-    ("main", ["info"], 0), (None, ["error"], 1),
+    ("2.14.9", ["error"], 1),                     # a 2.14.x release, not a marker
+    ("2.15.0", ["info"], 0), ("main", ["info"], 0), (None, ["info"], 0),
 ])
 def test_good_fixture(run_script, fixtures, version, severities, code):
     result = _validate(run_script, fixtures / "eval_configs/tool_parameter_match.json", version)
@@ -47,8 +47,8 @@ def test_good_fixture(run_script, fixtures, version, severities, code):
 
 
 @pytest.mark.parametrize("version, severities", [
-    ("2.13.0", ["error"]), ("2.14.0", ["error"]), ("2.14.1", ["error"]), ("2.14.2", ["error"] * 3),
-    ("main", ["error"] * 3), (None, ["error"]),
+    ("2.13.0", ["error"]), ("2.14.0", ["error"]), ("2.14.1", ["error"]), ("2.14.9", ["error"]),
+    ("2.15.0", ["error"] * 3), ("main", ["error"] * 3), (None, ["error"] * 3),
 ])
 def test_bad_fixture(run_script, fixtures, version, severities):
     result = _validate(run_script, fixtures / "eval_configs/tool_parameter_match_bad.json",
@@ -106,8 +106,8 @@ def test_custom_matcher_follows_the_agent(run_script, fixtures, tmp_path, regist
 # -- discover.py --------------------------------------------------------------------
 
 @pytest.mark.parametrize("fixture, severities", [
-    ("tool_parameter_match.json", ["error"]),
-    ("tool_parameter_match_bad.json", ["error"]),
+    ("tool_parameter_match.json", ["info"]),           # unprobed: the 2.15 target
+    ("tool_parameter_match_bad.json", ["error"] * 3),
 ])
 def test_discover_reports_cfg079_unprobed(run_script, fixtures, tmp_path, fixture, severities):
     project = tmp_path / "claims_agent"
@@ -124,10 +124,10 @@ def test_discover_reports_cfg079_unprobed(run_script, fixtures, tmp_path, fixtur
 
 def test_metric_info_describes_the_metric(run_script):
     text = run_script(METRIC_INFO, "tool_parameter_match").stdout
-    assert "Main after 2.14.1 only" in text and "not found in registry." in text
+    assert "ADK 2.15.0 and later" in text and "not found in registry." in text
     assert "ToolParameterMatchCriterion" in text and "ANY_ORDER" in text
     payload = json.loads(run_script(METRIC_INFO, "tool_parameter_match", "--json").stdout)
-    assert payload["since"] == "2.14.2" and payload["cost"] == "free"
+    assert payload["since"] == "2.15.0" and payload["cost"] == "free"
     assert payload["reference_kind"] == "trajectory"
     assert payload["extra_fields"] == ["match_type", "args_matcher"]
 

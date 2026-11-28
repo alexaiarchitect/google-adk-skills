@@ -69,6 +69,21 @@ Always write it out:
 The same applies to the user-simulator model and the environment-simulation
 model, which default the same way.
 
+**Gemini 4 and the default thinking budgets (2.15.0).** When a Gemini 4 model id
+meets a thinking config still at ADK's default token budget, 2.15.0 sends a
+thinking level instead: `HIGH` for the prompt optimizers, `MEDIUM` for the user
+simulators and Environment Simulation (`36ac021eb`), `LOW` for the
+`SemanticArgMatcher` behind `tool_parameter_match` (`fa7b20458`). A config you set
+is left alone, and other models keep the budget. Judge metrics send no thinking
+config at all (`judge_model_config` defaults to `None`), so nothing changes there.
+
+**Gemini API version (2.15.0, `aa0f434a8`).** On the Gemini API (not Vertex AI),
+`Gemini` and `ApigeeLlm` now request `api_version='v1beta'` unless one is
+configured (the constructor's `api_version` or `GOOGLE_GENAI_API_VERSION`; the
+value `beta` counts as unset), because google-genai 3.0 defaults to `v1`. Vertex
+keeps the SDK default. A model or feature that answers on one version and not
+the other can change behaviour between 2.14.1 and 2.15.0 without a code change.
+
 ## Where ids hide
 
 - the agent's `model=`, directly or through a wrapper such as `Gemini(model=...)`
@@ -138,14 +153,14 @@ the case:
 |---|---|
 | `final_response_match_v2`, `rubric_based_final_response_quality_v1`, `rubric_based_tool_use_quality_v1`, the `rubric_based_multi_turn_trajectory_quality_v1` dialogue, `hallucinations_v1` (intermediate responses and context too), `per_turn_user_simulator_quality_v1`, `response_evaluation_score`, `safety_v1`, custom metrics that call `get_text_from_content` | `response_match_score` (skips them from 2.14.0, `571670d9f`; 2.13.0 included them), `multi_turn_task_success_v1`, `multi_turn_trajectory_quality_v1`, `multi_turn_tool_use_quality_v1` (structured content keeps the flag), `tool_trajectory_avg_score` |
 
-Main after 2.14.1 (`dd7161f7a`) skips thought parts everywhere, so scores move:
+2.15.0 (`dd7161f7a`) skips thought parts everywhere, so scores move:
 a thought-only reply (a `PlanReActPlanner` turn without its final-answer marker)
 scores as empty, `hallucinations_v1` can drop, `safety_v1` sees only the visible
 answer. The fix for an eval run is `include_thoughts=False` (thinking still
 happens; only the parts stop coming back); a planner or a remote agent cannot opt
 out, so grade those with `response_match_score` or the Vertex `multi_turn_*`
-metrics, or pin a build with `dd7161f7a` (its `version.py` also reads 2.14.1).
-`lint_agent.py` warns (`AGT087`) on a runner ≤ 2.14.1 or unprobed when such an
+metrics, or upgrade to 2.15.0.
+`lint_agent.py` warns (`AGT087`) on a runner ≤ 2.14.1 when such an
 agent shares a project with a judge-metric config, and reports info when there is
 no config yet.
 
@@ -178,7 +193,11 @@ https://developers.googleblog.com/cost-per-task-using-cheap-classifiers-to-route
 `models/lite_llm.py` (`d5ecb990f`, `f1f63d303`, both in 2.14.0). Thoughts and judges:
 `evaluation/llm_as_judge_utils.py`, `evaluation/response_evaluator.py` (measured on
 2.9.2, 2.13.0 and 2.14.0 with a thought part), `planners/plan_re_act_planner.py`,
-`a2a/agent/_remote_a2a_agent.py`; the fix `dd7161f7a` read on main `efc7717bf`.
+`a2a/agent/_remote_a2a_agent.py`; the fix `dd7161f7a` read on main `efc7717bf`, in 2.15.0.
+Gemini 4 thinking levels: `utils/model_name_utils.py` (`_with_gemini_4_thinking_level`),
+`optimization/`, `evaluation/simulation/`, `tools/environment_simulation/environment_simulation_engine.py`
+(`36ac021eb`) and `tools/tool_args_matcher/_semantic_arg_matcher.py` (`fa7b20458`);
+API version: `models/google_llm.py` and `models/apigee_llm.py` (`aa0f434a8`); all read at tag `v2.15.0` (`802db43ab`).
 Gemini 4 ids: `adk-recipes: core/python/long-horizon-harness` (`4509af199`, `LHA_ROOT_MODEL`
 and `horizon/models/registry.py`) at `e05958ea5`; `gemini-4-hydrogen`: `adk-recipes:
 core/python/ambient-quality-agent/.env.example` (v0.4.0, `AQA_REVIEW_MODEL`) at `ead8d7f74`, and as

@@ -22,20 +22,20 @@ An `eval_set_id` or `app_name` that starts with a drive letter (`c:...`) is
 EVS076: an error on 2.13+ (ADK raises when it saves the results), a warning
 below or when the version is unknown. A multi-turn case whose invocations carry
 different rubric lists (case-level plus the invocation's own, kept by `type` the
-way the judge keeps them) is EVS121: a warning through 2.14.1 or when the
-version is unknown, since the judge then drops an earlier turn's verdicts; info
-on a newer runner (`--adk-version main`: main's version.py also reads 2.14.1). With a config, only the rubric types its rubric-based metrics
+way the judge keeps them) is EVS121: a warning through 2.14.1, since the judge
+then drops an earlier turn's verdicts; info from 2.15.0 (`e4f6c3a9c`), on
+`main`, or when the version is unknown (the 2.15 target). With a config, only the rubric types its rubric-based metrics
 read count. Invocation rubrics get the same shape checks as case-level ones
 (EVS080-085), and a `rubric_id` repeated across the case/invocation merge is
 EVS122.
 
 An expected tool call with no `args` key (or `args: null`) is EVS123: a
-warning through 2.14.1 or unprobed, where `tool_trajectory_avg_score` scores it
-0.0 against a recorded `{}`; info on a newer runner, with `ignore_args`, or when
+warning through 2.14.1, where `tool_trajectory_avg_score` scores it 0.0 against
+a recorded `{}`; info from 2.15.0 or unprobed, with `ignore_args`, or when
 `custom_metrics` replaces the metric. EVS124: an expected `adk_request_confirmation`
 / `adk_request_credential` (info on every version), and an expected
 `require_confirmation=True` tool without the confirmation call (warn through
-2.14.1 or unprobed under EXACT, the default; info otherwise).
+2.14.1 under EXACT, the default; info otherwise, including 2.15.0 and unprobed).
 
 Exit codes: 0 clean, 1 findings, 2 bad target.
 """

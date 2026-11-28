@@ -15,20 +15,22 @@ Fourteen dimensions:
    `RemoteA2aAgent`) while an eval config grades it with an LLM judge
    (`final_response_match_v2`, `rubric_based_*`, `hallucinations_v1`,
    `per_turn_user_simulator_quality_v1`, `response_evaluation_score`,
-   `safety_v1`) (AGT087: warn through 2.14.1 or unprobed, where the judge reads
-   the thoughts as part of the answer; info with a newer `--adk-version`, and
-   info when the project has no eval config yet)
+   `safety_v1`) (AGT087: warn through 2.14.1, where the judge reads the thoughts
+   as part of the answer; info from 2.15.0 or unprobed, and info when the
+   project has no eval config yet)
 3. agent configuration — the kwargs that raise at construction, including
-   `max_parallel_workers=` on an LlmAgent/Agent (AGT085: error through 2.14.1 or
-   unprobed, where the field does not exist; with an `--adk-version` newer than
-   2.14.1 or `main`, an error only for a value below 1 or a missing
-   `parallel_worker=True`)
+   `max_parallel_workers=` on an LlmAgent/Agent (AGT085: error through 2.14.1,
+   where the field does not exist; from 2.15.0, on `main` or unprobed, an error
+   only for a value below 1 or a missing `parallel_worker=True`)
 4. tool contracts — docstrings, type hints, return shapes, raising versus
    returning; an Enum-annotated parameter used as a string (AGT086: compared
    with a string literal, looked up in a string-keyed dict, matched against
    string cases, `json.dumps`-ed or given a str method on a plain `Enum`: error
    from 2.14.0 or unprobed, where the tool receives the member; info on 2.13.0
-   and earlier; `str()` / an f-string of any non-StrEnum member: info)
+   and earlier; `str()` / an f-string of any non-StrEnum member: info); an
+   `McpInstructionProvider(...)` without `arguments=` (AGT089 info from 2.15.0
+   or unprobed, where the provider no longer fills prompt arguments from
+   `session.state`, `889ddd313`; nothing on 2.14.1 or earlier)
 5. state — writes that never persist
 6. App wiring — plugins, caching, resumability reach a run through an App;
    a cached prefix that changes per request (AGT060), a large uncached
@@ -70,8 +72,8 @@ Report only. It never edits.
 
     lint_agent.py <agent-dir> [--format json|md] [--strict] [--adk-version V]
 
-Version-aware ids: AGT074, AGT082, AGT085, AGT086, AGT087. Without
-`--adk-version` the review is written for the 2.14 target.
+Version-aware ids: AGT074, AGT082, AGT085, AGT086, AGT087, AGT089. Without
+`--adk-version` the review is written for the 2.15 target.
 
 Exit codes: 0 clean, 1 findings, 2 no agent found.
 """
@@ -94,6 +96,7 @@ from adk_skills.tools_ast import (  # noqa: E402
     LLM_AGENT_CALLS, agent_tool_memory_findings, parallel_worker_findings, cache_suite_findings,
     compaction_suite_findings, enum_tool_arg_findings, extract_module,
     skill_lifecycle_findings, stale_marker_findings, state_placeholder_findings,
+    mcp_prompt_argument_findings,
     streaming_tool_findings, thought_grading_findings,
 )
 
@@ -123,10 +126,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-backend", action="store_true", help="skip the .env checks")
     parser.add_argument("--adk-version",
                         help="the ADK release the agent runs on, when known (e.g. 2.9.2, "
-                             "2.13.0, 2.14.0, main); AGT074 then says when SkillLifecycleConfig "
+                             "2.13.0, 2.14.1, 2.15.0, main); AGT074 then says when SkillLifecycleConfig "
                              "does not exist yet, 2.13.0 or earlier turns AGT082 into a warning "
-                             "and AGT086 into an info, and a version newer than 2.14.1 (or "
-                             "main) relaxes AGT085 and turns AGT087 into an info")
+                             "and AGT086 into an info, and 2.15.0 or later (or main, or no "
+                             "version: the 2.15 target) relaxes AGT085, turns AGT087 into an "
+                             "info and enables AGT089; 2.14.1 or earlier keeps AGT085's error "
+                             "and AGT087's warning and silences AGT089")
     args = parser.parse_args(argv)
 
     target = Path(args.path)
@@ -227,6 +232,8 @@ def main(argv: list[str] | None = None) -> int:
     report.extend(agent_tool_memory_findings(facts, adk_version=args.adk_version))
     # 12. context: stale task markers in instructions and loaded skills
     report.extend(stale_marker_findings(facts))
+    # 4. tool contracts: MCP prompt arguments no longer come from session state from 2.15.0
+    report.extend(mcp_prompt_argument_findings(facts, adk_version=args.adk_version))
     # 13. state keys: a required placeholder nothing writes raises KeyError
     report.extend(state_placeholder_findings(facts, docs, layout.agent_dir))
     # 11. skills: lifecycle modes lean on an experimental flag for unload_skill

@@ -422,7 +422,7 @@ def _version_tuple(version: str) -> tuple[int, ...]:
 
 
 def version_is_supported(version: str | None) -> bool:
-    """This plugin targets ADK 2.x: 2.9 through 2.14 are all supported."""
+    """This plugin targets ADK 2.x: 2.9 through 2.15 are all supported."""
     if not version:
         return False
     return version.split(".", 1)[0] == ADK_TARGET.split(".", 1)[0]
@@ -441,7 +441,7 @@ def version_at_least(version: str | None, minimum: str = ADK_TARGET) -> bool:
 
 
 def version_is_parsable(version: str | None) -> bool:
-    """`2.14`, `2.14.0`: a plain release number. `main`, `2.15.0.dev1` or a
+    """`2.15`, `2.15.0`: a plain release number. `main`, `2.16.0.dev1` or a
     git sha are not, and the version-aware checks take those as newer than
     any release this plugin has measured."""
     return bool(version) and bool(re.match(r"^\d+\.\d+(?:\.\d+)?$", str(version).strip()))

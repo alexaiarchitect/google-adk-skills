@@ -68,7 +68,7 @@ show a cache hit**, even with a pre-created `cached_content` on
 alongside it; session caching waits for turn 2). If the suite has no multi-turn
 case, it cannot tell you whether caching works.
 
-**Main after 2.14.1** (`3256db08c`; checked at `13b6ae89c`): with an App `context_cache_config`, a
+**New in 2.15.0** (`3256db08c`): with an App `context_cache_config`, a
 pre-created `cached_content` is attached on turn 1 as the seed (system instruction, tools and
 `tool_config` are stripped from those requests, so the cache must already hold them), recorded with
 `created_at=None` and never deleted by ADK, and rolled over to a session cache on expiry, after
@@ -94,8 +94,8 @@ last run of user messages. Any byte that changes there makes a new cache:
   `DYNAMIC_INSTRUCTION_ROUTING` feature off they are appended to `system_instruction`, so the prefix
   changes with every load; on, they go into one labelled user-role content before the latest user
   turn, and `system_instruction` and tools stay stable. The feature is in every 2.x release since
-  2.6.0, EXPERIMENTAL and off (`ADK_ENABLE_DYNAMIC_INSTRUCTION_ROUTING=1` turns it on); main after
-  2.14.1 turns it on by default (`c6586f19a`; `ADK_DISABLE_DYNAMIC_INSTRUCTION_ROUTING=1` turns it
+  2.6.0, EXPERIMENTAL and off (`ADK_ENABLE_DYNAMIC_INSTRUCTION_ROUTING=1` turns it on); 2.15.0
+  turns it on by default (`c6586f19a`; `ADK_DISABLE_DYNAMIC_INSTRUCTION_ROUTING=1` turns it
   off). When on it warns once: `[EXPERIMENTAL] feature DYNAMIC_INSTRUCTION_ROUTING is enabled.`
 
 The rule the harness article puts in one line — dynamic variables belong at the
@@ -170,6 +170,8 @@ or `ADK_EXPERIMENTAL_TELEMETRY=true`.
 summarizes one session's hit ratio, refresh count and cached tokens; the
 upstream `cache_analysis` sample drives it.
 
+**When the model refuses explicit caching (2.15.0, `43e959ee4`).** If cache creation fails because the model does not support explicit caching, ADK logs once `Model %s does not support explicit context caching; ContextCacheConfig has no effect for this model and requests will be sent without an explicit cache.`, remembers that (cache scope, model) pair for the rest of the process and stops trying; `cached_tokens` then shows only implicit caching. Its docstring says the config has no effect on Gemini 4. Through 2.14.1 every turn sent the failing creation request and logged a raw error. A suite comparing cache on and off on such a model measures nothing: check the log first.
+
 ## Proving the gain, the eval-driven way
 
 1. Make sure the suite has a **multi-turn** case long enough to reuse the
@@ -238,7 +240,7 @@ previous-request token count), `telemetry/_token_usage.py` and
 experimental-telemetry switches), `utils/cache_performance_analyzer.py`,
 `evaluation/eval_metrics.py` (`TokenUsageDetails`),
 `contributing/samples/context_management/cache_analysis` and `static_instruction`;
-read on installed 2.9.2 and 2.11.0 wheels. `adk-docs: docs/context/caching.md`. Main after 2.14.1, measured at `13b6ae89c`: the `cached_content` seed (`3256db08c`, `agents/context_cache_config.py`, `agents/llm_agent.py`, `models/gemini_context_cache_manager.py`) and `DYNAMIC_INSTRUCTION_ROUTING` (`c6586f19a`; `features/_feature_registry.py`, `flows/llm_flows/prompt/_dynamic_instructions.py`), the latter also on 2.6.0, 2.9.2, 2.13.0 and 2.14.1.
+read on installed 2.9.2 and 2.11.0 wheels. `adk-docs: docs/context/caching.md`. In 2.15.0 (measured at main `13b6ae89c`, confirmed in tag `802db43ab`; `43e959ee4` in `models/gemini_context_cache_manager.py` read there): the `cached_content` seed (`3256db08c`, `agents/context_cache_config.py`, `agents/llm_agent.py`, `models/gemini_context_cache_manager.py`) and `DYNAMIC_INSTRUCTION_ROUTING` (`c6586f19a`; `features/_feature_registry.py`, `flows/llm_flows/prompt/_dynamic_instructions.py`), the latter also on 2.6.0, 2.9.2, 2.13.0 and 2.14.1.
 The decision framework, the prefix-ordering rule, the 0.25x / 1.0x billing shape
 and the three measured scenarios are from Balaji Subramaniam, "How to slash token
 costs with context caching in agent harnesses", Google Cloud on Medium,

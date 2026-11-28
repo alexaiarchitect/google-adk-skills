@@ -37,7 +37,7 @@ def test_summarize_prints_adks_means_under_the_counts(run_script, fixtures):
     table = text.index("| case | status | runs |")
     assert section < counts < first < second < table
     assert "report-only, the exit code does not change" in text
-    assert "does not persist them" in text
+    assert "do not persist them" in text
     assert text.count(READING) == 1
     assert result.returncode == 1          # edge_receipt_missing FAILED in ADK's verdict
 
@@ -96,7 +96,7 @@ def test_pass_at_k_computes_the_means_itself(run_script, fixtures):
     result = run_script(PASS_AT_K, fixtures / "eval_history", "--evalset", "reliability")
     text = result.stdout
     assert ("Mean over the eval set's 2 case(s), per criterion (computed by this plugin from "
-            "5 result files; ADK main prints the same line; report-only, the exit code does "
+            "5 result files; ADK 2.15.0 and later print the same line; report-only, the exit code does "
             "not change):") in text
     for line in ("- pass_rate: 0.70 (mean over 2 cases)", "- pass@3: 0.95 (mean over 2 cases)",
                  "- pass@5: 1.00 (mean over 2 cases)", "- pass^3: 0.50 (mean over 2 cases)",
@@ -111,7 +111,7 @@ def test_pass_at_k_json_means_at_the_k_asked(run_script, fixtures):
                          "--k", "1,2", "--json").json()
     means = payload["cross_run_means"]
     assert means["source"] == "plugin"
-    assert means["label"] == ("computed by this plugin from 5 result files; ADK main prints "
+    assert means["label"] == ("computed by this plugin from 5 result files; ADK 2.15.0 and later print "
                               "the same line")
     assert [m["line"] for m in means["criteria"]] == [
         "pass_rate: 0.70 (mean over 2 cases)", "pass@2: 0.85 (mean over 2 cases)",
@@ -175,7 +175,7 @@ def test_validate_config_semantic_variants(run_script, tmp_path, matcher_at):
 
 # -- run_evals.py -------------------------------------------------------------------------------
 
-SENTENCE = ("On main after 2.14.1 (`b64b540c1`) `adk eval` also prints each cross-run "
+SENTENCE = ("From 2.15.0 (`b64b540c1`) `adk eval` also prints each cross-run "
             "criterion's mean over the eval set (report-only) when cross_run_criteria is "
             "configured")
 
@@ -188,7 +188,7 @@ def test_dry_run_note_mentions_the_means(run_script, agent_dir):
 
 def test_help_mentions_the_means(run_script):
     text = " ".join(run_script(RUN, "--help").stdout.split())
-    assert ("On main after 2.14.1 adk eval also prints each cross-run criterion's mean over "
+    assert ("From 2.15.0 adk eval also prints each cross-run criterion's mean over "
             "the eval set (report-only) when cross_run_criteria is configured") in text
 
 

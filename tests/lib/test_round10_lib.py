@@ -67,8 +67,9 @@ def test_trajectory_rubrics_are_not_per_invocation():
     assert PER_INVOCATION_RUBRIC_TYPES == ("FINAL_RESPONSE_QUALITY", "TOOL_USE_QUALITY")
 
 
-@pytest.mark.parametrize("version", [None, "2.13.0", "2.9.2", "2.14.0"])
-def test_fixture_warns_through_213_and_unprobed(version):
+@pytest.mark.parametrize("version", ["2.13.0", "2.9.2", "2.14.0", "2.14.1", "2.14.9"])
+def test_fixture_warns_through_2141(version):
+    # Any 2.14.x patch (2.14.2, the old marker, is no special value now) is still broken.
     findings = validate_evalset(load_evalset(PER_INVOCATION), adk_version=version).findings
     [finding] = _ids(findings, "EVS121")
     assert finding.severity == "warn"
@@ -79,12 +80,12 @@ def test_fixture_warns_through_213_and_unprobed(version):
     assert not [f for f in findings if f.severity in ("error", "warn") and f.id != "EVS121"]
 
 
-@pytest.mark.parametrize("version", ["2.14.2", "2.15.0", "main"])
-def test_fixture_is_info_on_a_newer_runner(version):
+@pytest.mark.parametrize("version", ["2.15.0", "2.15.1", "main", None])
+def test_fixture_is_info_from_2150_and_unprobed(version):
     [finding] = _ids(validate_evalset(load_evalset(PER_INVOCATION), adk_version=version).findings,
                      "EVS121")
     assert finding.severity == "info"
-    assert version in finding.message
+    assert (version or "written for the 2.15 target") in finding.message
 
 
 def test_identical_lists_are_silent(tmp_path):
@@ -247,7 +248,7 @@ def test_recipes_long_horizon_harness():
         from adk_skills.eval_config import load_config
         types = load_config(config_path).rubric_types()
     journey = validate_evalset(load_evalset(RECIPE_EVALSETS / "daily_news_bot_journey.evalset.json"),
-                               rubric_types=types).findings
+                               rubric_types=types, adk_version="2.14.1").findings
     [hit] = _ids(journey, "EVS121")
     assert "build_daily_news_bot_with_agents_cli" in hit.locator and hit.severity == "warn"
     recall = validate_evalset(load_evalset(RECIPE_EVALSETS / "memory_recall.evalset.json"),
@@ -270,7 +271,7 @@ from google.adk.workflow import node
 """
 
 
-@pytest.mark.parametrize("version", [None, "2.13.0", "2.9.2", "2.14.0"])
+@pytest.mark.parametrize("version", ["2.13.0", "2.9.2", "2.14.0", "2.14.1", "2.14.9"])
 @pytest.mark.parametrize("kwargs", ["parallel_worker=True, max_parallel_workers=2",
                                     "parallel_worker=True, max_parallel_workers=None",
                                     "max_parallel_workers=WORKERS"])
@@ -295,7 +296,7 @@ root_agent = Agent(name="review_claim", instruction="Review it.", {kwargs})
     ("parallel_worker=False, max_parallel_workers=2",
      "max_parallel_workers can only be set when parallel_worker is True"),
 ])
-@pytest.mark.parametrize("version", ["2.14.2", "main"])
+@pytest.mark.parametrize("version", ["2.15.0", "main", None])
 def test_newer_runner_errors(tmp_path, kwargs, expected, version):
     facts = _agent(tmp_path, HEADER + f"""
 ZERO = 0
@@ -313,7 +314,8 @@ def test_newer_runner_valid_is_silent(tmp_path, kwargs):
     facts = _agent(tmp_path, HEADER + f"""
 root_agent = Agent(name="review_claim", instruction="Review it.", {kwargs})
 """)
-    assert parallel_worker_findings(facts, adk_version="2.14.2") == []
+    assert parallel_worker_findings(facts, adk_version="2.15.0") == []
+    assert parallel_worker_findings(facts, adk_version=None) == []
 
 
 @pytest.mark.parametrize("version", [None, "2.13.0", "2.14.0"])

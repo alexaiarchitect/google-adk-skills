@@ -130,11 +130,11 @@ graph read `nodeInfo.path` in traces; a node may set its output once.
   A2A is stable from 2.14.0 (2.13.0 warns `[EXPERIMENTAL]`), and
   `adk generate_agent_card` writes the card.
 - **Throttle a parallel worker on a function node, not an agent.**
-  `max_parallel_workers` on an `LlmAgent` exists only on main after 2.14.1, and
+  `max_parallel_workers` on an `LlmAgent` is new in 2.15.0, and
   every release through 2.14.1 refuses it at construction (`AGT085`); `parallel_worker=True`
   alone is fine, and `@node(parallel_worker=True, max_parallel_workers=N)` caps a
   function node since 2.4.0.
-- **Target ADK 2.14 (`google-adk[eval]>=2.14,<3`).** On 2.13.0 an `AgentTool`'s
+- **Target ADK 2.15 (`google-adk[eval]>=2.15,<3`).** On 2.13.0 an `AgentTool`'s
   `load_memory` searches a fresh, empty store (`AGT082`); 2.14.0 shares the
   parent's ([context-engineering.md](references/context-engineering.md)).
 - **An `Enum`-typed tool parameter receives the member from 2.14.0.** Compare

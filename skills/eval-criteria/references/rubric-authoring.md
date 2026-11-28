@@ -164,9 +164,9 @@ earlier turn's verdicts on rubrics the last turn lacks are dropped with a "not
 found" warning and the case can pass with a failing rubric (adk-recipes'
 `long-horizon-harness` `daily_news_bot_journey` evalset is one). Give every turn the
 same list or move the rubrics to the case; `validate_evalset.py` warns
-(`EVS121`, still a warning through 2.14.1: measured on 2.14.0, the case passes at 1.0). **Coming
-after 2.14.1 (unreleased main, checked at `13b6ae89c`; `e4f6c3a9c`):** each turn is
-scored against its own list, and `EVS121` drops to info on a newer runner.
+(`EVS121`, still a warning through 2.14.1: measured on 2.14.0, the case passes at 1.0). **New
+in 2.15.0 (`e4f6c3a9c`):** each turn is
+scored against its own list, and `EVS121` drops to info on 2.15.0.
 
 ## `text_property`: required before 2.12, optional from 2.12
 
@@ -196,7 +196,7 @@ about the agent's mind, and tool names the agent does not have.
 Sources: `adk-docs: docs/evaluate/criteria.md`;
 `adk-python: evaluation/rubric_based_evaluator.py`, `evaluation/eval_rubrics.py`
 (`RubricContent`, validated on installed 2.9.2, 2.11.0 and 2.12.0; the `None`
-default is commit `7d8c950`, in `v2.12.0`), `evaluation/llm_as_judge.py` (per-turn rubric parsing measured on 2.9.2, 2.13.0, 2.14.0 and main `175682204`; fix `e4f6c3a9c`, main-only at `287c0b0e6`; the recipe case is `adk-recipes: core/python/long-horizon-harness/tests/eval/evalsets/` at `5eee5c911`),
+default is commit `7d8c950`, in `v2.12.0`), `evaluation/llm_as_judge.py` (per-turn rubric parsing measured on 2.9.2, 2.13.0, 2.14.0 and main `175682204`; fix `e4f6c3a9c`, in 2.15.0 (`802db43ab`); the recipe case is `adk-recipes: core/python/long-horizon-harness/tests/eval/evalsets/` at `5eee5c911`),
 `evaluation/rubric_based_multi_turn_trajectory_evaluator.py` (the `TypeError`
 measured on 2.13.0; fix `047815043`, in 2.14.0). Atomic expectations:
 Samborski, "Behind the scenes, two months later: How we ship Google Agent Skills

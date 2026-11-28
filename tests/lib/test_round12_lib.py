@@ -19,8 +19,10 @@ from adk_skills.results import parse_result
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 GOOD = FIXTURES / "eval_configs/tool_parameter_match.json"
 BAD = FIXTURES / "eval_configs/tool_parameter_match_bad.json"
-RELEASES = [None, "2.9.2", "2.13.0", "2.14.0", "2.14", "2.14.1"]
-NEWER = ["2.14.2", "main", "2.15.0.dev1"]
+# Any 2.14.x patch ("2.14.9"; 2.14.2 is no marker any more) lacks the metric. An
+# unprobed runner is the 2.15 target, which registers it.
+RELEASES = ["2.9.2", "2.13.0", "2.14.0", "2.14", "2.14.1", "2.14.9"]
+NEWER = ["2.15.0", "2.15.1", "main", "2.16.0.dev1", None]
 
 
 def _ids(findings, fid):
@@ -46,7 +48,7 @@ def test_catalog_entry():
     assert spec.value_range == (0.0, 1.0) and spec.cost == "free"
     assert spec.reference_kind == "trajectory" and spec.reference_based
     assert not spec.user_sim_compatible and not spec.informational
-    assert spec.since == TOOL_PARAMETER_MATCH_SINCE == "2.14.2"
+    assert spec.since == TOOL_PARAMETER_MATCH_SINCE == "2.15.0"
     assert "04ba41209" in spec.when
     assert "tool_parameter_match" in DETERMINISTIC_METRICS
     assert suggest("tool_parameter_matches") == "tool_parameter_match"
@@ -61,8 +63,8 @@ def test_the_six_builtin_matchers():
 # -- CFG079: the severity matrix on both fixtures ------------------------------------
 
 @pytest.mark.parametrize("version, expected", [
-    ("2.13.0", ["error"]), ("2.14.0", ["error"]), ("2.14.1", ["error"]), ("2.14.2", ["info"]),
-    (None, ["error"]),
+    ("2.13.0", ["error"]), ("2.14.0", ["error"]), ("2.14.1", ["error"]), ("2.14.9", ["error"]),
+    ("2.15.0", ["info"]), ("main", ["info"]), (None, ["info"]),
 ])
 def test_good_fixture_matrix(version, expected):
     findings = validate_config(load_config(GOOD), adk_version=version).findings
@@ -72,8 +74,8 @@ def test_good_fixture_matrix(version, expected):
 
 
 @pytest.mark.parametrize("version, expected", [
-    ("2.13.0", ["error"]), ("2.14.0", ["error"]), ("2.14.1", ["error"]), ("2.14.2", ["error"] * 3),
-    (None, ["error"]),
+    ("2.13.0", ["error"]), ("2.14.0", ["error"]), ("2.14.1", ["error"]), ("2.14.9", ["error"]),
+    ("2.15.0", ["error"] * 3), ("main", ["error"] * 3), (None, ["error"] * 3),
 ])
 def test_bad_fixture_matrix(version, expected):
     findings = validate_config(load_config(BAD), adk_version=version).findings
@@ -84,7 +86,7 @@ def test_bad_fixture_matrix(version, expected):
 
 
 def test_bad_fixture_locators_on_a_newer_runner():
-    findings = _ids(validate_config(load_config(BAD), adk_version="2.14.2").findings, "CFG079")
+    findings = _ids(validate_config(load_config(BAD), adk_version="2.15.0").findings, "CFG079")
     base = "criteria.tool_parameter_match"
     assert [f.locator for f in findings] == [
         f"{base}.match_type",
@@ -94,19 +96,18 @@ def test_bad_fixture_locators_on_a_newer_runner():
     for finding in findings:
         assert "expects a criterion of type `ToolParameterMatchCriterion`" in finding.message
         assert "silently reads NOT_EVALUATED" in finding.message
-        assert "287c0b0e6" in finding.source
+        assert "v2.15.0" in finding.source and "04ba41209" in finding.source
 
 
 @pytest.mark.parametrize("version", RELEASES)
-def test_releases_and_unprobed_are_one_error(version):
+def test_releases_through_2141_are_one_error(version):
     [finding] = _tpm({"threshold": 0.8, "match_type": "bogus"}, version)
     assert finding.severity == "error"
     assert "not registered on any released ADK through 2.14.1" in finding.message
     assert "`tool_parameter_match not found in registry.`" in finding.message
     assert "NOT_EVALUATED" in finding.message and "`04ba41209`" in finding.message
-    assert "tool_trajectory_avg_score" in finding.fix and "main build" in finding.fix
-    expected = ("runner not probed" if version is None else f"runner {version}")
-    assert expected in finding.message
+    assert "tool_trajectory_avg_score" in finding.fix and "upgrade to 2.15.0" in finding.fix
+    assert f"runner {version}" in finding.message
 
 
 @pytest.mark.parametrize("version", NEWER)

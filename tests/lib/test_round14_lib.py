@@ -1,5 +1,5 @@
 """Round 14 (2026-11-17): the mean of each cross-run criterion over an eval set
-(`adk eval` prints it on main after 2.14.1, `b64b540c1`, and never persists it),
+(`adk eval` 2.15.0 and later print it, `b64b540c1`, and never persist it),
 `cost_tier` for a `semantic` argument matcher, and the cache-floor wording."""
 
 from __future__ import annotations
@@ -136,7 +136,7 @@ def test_plugin_means_from_its_own_counts():
         "pass@5: 1.00 (mean over 2 cases)", "pass^3: 0.50 (mean over 2 cases)",
         "pass^5: 0.50 (mean over 2 cases)"]
     assert report.cross_run_means_label() == (
-        "computed by this plugin from 5 result files; ADK main prints the same line")
+        "computed by this plugin from 5 result files; ADK 2.15.0 and later print the same line")
     payload = report.to_dict()["cross_run_means"]
     assert payload["source"] == "plugin"
     assert payload["criteria"][0]["line"] == "pass_rate: 0.70 (mean over 2 cases)"
@@ -158,7 +158,7 @@ def test_one_file_with_adks_results_uses_them():
     assert report.cross_run_means_source == "adk"
     assert [s.line for s in report.cross_run_means()] == [
         "pass_rate: 0.83 (mean over 2 of 3 cases)", "pass^2: 0.33 (mean over 1 of 3 cases)"]
-    assert "does not persist them" in report.cross_run_means_label()
+    assert "do not persist them" in report.cross_run_means_label()
     # The plugin's own values would count the run-once case too.
     by_id = {c.eval_id: c for c in report.cases}
     assert by_id["edge_receipt_missing"].decided == 1

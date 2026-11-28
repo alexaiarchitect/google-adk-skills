@@ -2,8 +2,8 @@
 
 Seventeen metrics ship with ADK 2.10 through 2.14.1 (thirteen in 2.9, plus the
 four efficiency metrics); an eighteenth, ``tool_parameter_match``, is catalogued
-with ``since="2.14.2"`` because only main after 2.14.1 (``04ba41209``) registers
-it. Choosing among them is the decision that shapes an eval suite's cost,
+with ``since="2.15.0"`` because 2.15.0 (``04ba41209``) is the first release that
+registers it. Choosing among them is the decision that shapes an eval suite's cost,
 speed and what it can actually prove, so the facts that drive that choice live
 here in one table:
 
@@ -77,8 +77,8 @@ class MetricSpec:
     #: Reports a value and never passes or fails a case (`EvalStatus`
     #: ``INFORMATIONAL`` = 4). Always on, and impossible to configure.
     informational: bool = False
-    #: First ADK release that registers the metric, when it is not 2.9. "2.14.2"
-    #: marks a metric only main after 2.14.1 registers (no release has it yet).
+    #: First ADK release that registers the metric, when it is not 2.9
+    #: ("2.10" for the efficiency metrics, "2.15.0" for tool_parameter_match).
     since: str | None = None
     #: `MetricInfo.requires_threshold`: False for the efficiency metrics, which
     #: reject a threshold outright.
@@ -129,8 +129,8 @@ METRIC_CATALOG: dict[str, MetricSpec] = {
         reference_based=True, reference_kind="trajectory", requires_rubrics=False, needs_judge=False, needs_vertex=False,
         user_sim_compatible=False, default_threshold=0.8, ci_tier="pr",
         extra_fields=("match_type", "args_matcher"),
-        since="2.14.2",
-        when="Main after 2.14.1 only (04ba41209): no release through 2.14.1 registers it, "
+        since="2.15.0",
+        when="2.15.0 and later (04ba41209): no release through 2.14.1 registers it, "
              "so there it reads NOT_EVALUATED. Pairs expected calls with actual calls by "
              "name (match_type EXACT, IN_ORDER - the default - or ANY_ORDER); an unpaired "
              "expected call scores 0, extra actual calls are not penalised. Use it beside "
@@ -371,7 +371,7 @@ def _is_semantic(matcher: Any) -> bool:
 
 def semantic_matcher_paths(criteria: Mapping[str, Any] | None) -> list[str]:
     """Where `tool_parameter_match` asks a model to compare argument values
-    (main after 2.14.1, `04ba41209`): `match_type: semantic`, or a `semantic`
+    (2.15.0 and later, `04ba41209`): `match_type: semantic`, or a `semantic`
     matcher as `args_matcher.default_matcher` or any
     `args_matcher.per_arg_matchers.<arg>`. Paths are relative to `criteria`;
     empty when nothing is semantic."""

@@ -3196,7 +3196,7 @@ def agent_tool_memory_findings(facts: ModuleFacts, *,
     `load_memory` / `preload_memory` in the wrapped agent (or anywhere in its
     sub-agent tree) search an empty store. 2.14.0 (4e0ac64e3) passes the
     parent's memory service down. Warn on a runner through 2.13.0; info from
-    2.14.0, on an unparsable version, or unprobed (the 2.14 target).
+    2.14.0, on an unparsable version, or unprobed (the 2.15 target).
     """
     by_var = {a.var: a for a in facts.agents if a.var}
     by_name: dict[str, AgentSpec] = {}
@@ -3216,7 +3216,7 @@ def agent_tool_memory_findings(facts: ModuleFacts, *,
 
     newer = runner_at_least(adk_version, "2.14", unprobed=True)
     runner = (f"runner {adk_version}" if adk_version is not None
-              else "runner not probed, so written for the 2.14 target")
+              else "runner not probed, so written for the 2.15 target")
 
     findings: list[Finding] = []
     reported: set[tuple[int, int]] = set()
@@ -3269,11 +3269,11 @@ def agent_tool_memory_findings(facts: ModuleFacts, *,
 
 _SRC_PARALLEL_WORKERS = (
     "adk-python v2.14.1 (`ae1265b13`): agents/llm_agent.py (LlmAgent, extra=\"forbid\": no "
-    "max_parallel_workers field); main `5e4f0e18c`: agents/llm_agent.py "
+    "max_parallel_workers field); v2.15.0 `5e4f0e18c`: agents/llm_agent.py "
     "(max_parallel_workers = Field(default=None, ge=1), _validate_parallel_worker_config), "
     "docs/guides/workflow/parallel_worker"
 )
-#: The main-after-2.14.1 commit that adds `LlmAgent.max_parallel_workers`.
+#: The 2.15.0 commit that adds `LlmAgent.max_parallel_workers`.
 PARALLEL_WORKERS_COMMIT = "5e4f0e18c"
 
 
@@ -3281,15 +3281,16 @@ def parallel_worker_findings(facts: ModuleFacts, *,
                              adk_version: str | None = None) -> list[Finding]:
     """AGT085: `max_parallel_workers=` on an `LlmAgent` / `Agent`.
 
-    Every released ADK through 2.14.1 has no such field and `LlmAgent` forbids
-    extra inputs, so construction raises whatever the value (even None). Main
-    after 2.14.1 (`5e4f0e18c`) adds it with `ge=1`, and only together with
+    Every release through 2.14.1 has no such field and `LlmAgent` forbids
+    extra inputs, so construction raises whatever the value (even None). 2.15.0
+    and later (`5e4f0e18c`) add it with `ge=1`, and only together with
     `parallel_worker=True`. `@node(...)` / `Node(...)` accept the kwarg since
     2.4.0 (`199d95481`) and are not agents here, so they are never flagged.
-    Main's version.py also reads 2.14.1, so a git-main runner is treated as the
-    release: pass `--adk-version main` for one.
+    An unprobed runner is the 2.15 target, which has the field, so it takes the
+    newer branch (as the 2.14.0 fixes did when the target moved to 2.14); main's
+    version.py reads 2.15.0 too.
     """
-    newer = runner_at_least(adk_version, "2.14.2", unprobed=False)
+    newer = runner_at_least(adk_version, "2.15.0", unprobed=True)
 
     findings: list[Finding] = []
     for agent in facts.agents:
@@ -3300,13 +3301,13 @@ def parallel_worker_findings(facts: ModuleFacts, *,
         if not newer:
             findings.append(Finding(
                 id="AGT085", severity="error", area="agent",
-                message=f"{who}: `max_parallel_workers` is not an LlmAgent field on any "
-                        "released ADK: 2.14.1 (like 2.14.0, 2.13.0 and 2.9.2) raises `ValidationError: "
-                        "Extra inputs are not permitted` at construction; main after 2.14.1 "
-                        f"(`{PARALLEL_WORKERS_COMMIT}`) adds it (>= 1, only with "
-                        "`parallel_worker=True`; a main checkout also reports 2.14.1, so pass `--adk-version main` for one)",
+                message=f"{who}: `max_parallel_workers` is not an LlmAgent field through "
+                        "ADK 2.14.1: 2.14.1 (like 2.14.0, 2.13.0 and 2.9.2) raises `ValidationError: "
+                        "Extra inputs are not permitted` at construction; 2.15.0 and later "
+                        f"(`{PARALLEL_WORKERS_COMMIT}`) add it (>= 1, only with "
+                        f"`parallel_worker=True`; runner {adk_version})",
                 path=agent.file, locator=locator,
-                fix=f"remove the kwarg until a release includes `{PARALLEL_WORKERS_COMMIT}`: "
+                fix=f"upgrade to 2.15.0 (`{PARALLEL_WORKERS_COMMIT}`) or remove the kwarg: "
                     "through 2.14.1 an `LlmAgent` parallel worker cannot be throttled "
                     "(`parallel_worker=True` alone is fine); `@node(parallel_worker=True, "
                     "max_parallel_workers=N)` on a function node has accepted the cap since "
@@ -3330,7 +3331,7 @@ def parallel_worker_findings(facts: ModuleFacts, *,
         findings.append(Finding(
             id="AGT085", severity="error", area="agent",
             message=f"{who}: {'; '.join(problems)} (ValidationError at construction on ADK "
-                    f"main after 2.14.1, `{PARALLEL_WORKERS_COMMIT}`; runner {adk_version})",
+                    f"2.15.0 and later, `{PARALLEL_WORKERS_COMMIT}`; runner {adk_version or 'not probed, so written for the 2.15 target'})",
             path=agent.file, locator=locator,
             fix="set `parallel_worker=True` and a whole number of at least 1, or pass "
                 "`max_parallel_workers=None` (unbounded) / drop it",
@@ -3770,7 +3771,7 @@ def enum_tool_arg_findings(facts: ModuleFacts, *, adk_version: str | None = None
         return []
     members_now = runner_at_least(adk_version, "2.14", unprobed=True) or bool(arg_validation)
     runner = (f"runner {adk_version}" if adk_version is not None
-              else "runner not probed, so written for the 2.14 target")
+              else "runner not probed, so written for the 2.15 target")
     findings: list[Finding] = []
     for tool in tools:
         tree = trees.get(tool.file or "")
@@ -3835,7 +3836,7 @@ def enum_tool_arg_findings(facts: ModuleFacts, *, adk_version: str | None = None
 
 
 #: Judge metrics that read the response through `get_text_from_content`,
-#: thought parts included, through 2.14.1 (`dd7161f7a` on main skips them).
+#: thought parts included, through 2.14.1 (`dd7161f7a`, in 2.15.0, skips them).
 THOUGHT_GRADED_METRICS = (
     "final_response_match_v2", "rubric_based_final_response_quality_v1",
     "rubric_based_tool_use_quality_v1", "rubric_based_multi_turn_trajectory_quality_v1",
@@ -3844,7 +3845,7 @@ THOUGHT_GRADED_METRICS = (
 )
 THOUGHTS_COMMIT = "dd7161f7a"
 _SRC_THOUGHTS = ("adk-python v2.14.1 (`ae1265b13`): evaluation/llm_as_judge_utils.py (get_text_from_content "
-                 "joins every text part, thought=True included); main dd7161f7a (after 2.14.1) skips "
+                 "joins every text part, thought=True included); v2.15.0 dd7161f7a skips "
                  "thought parts; response_match_score skips them since 571670d9f (2.14.0)")
 
 
@@ -3876,12 +3877,12 @@ def thought_grading_findings(facts: ModuleFacts, configs: Iterable[Any] | None, 
 
     `include_thoughts=True`, a `PlanReActPlanner` or a `RemoteA2aAgent` child
     puts `thought=True` parts in the agent's response. Through 2.14.1 the judge
-    metrics in THOUGHT_GRADED_METRICS read them as part of the answer; main
-    after 2.14.1 (`dd7161f7a`) skips them. `configs` are the project's eval
+    metrics in THOUGHT_GRADED_METRICS read them as part of the answer; 2.15.0
+    and later (`dd7161f7a`) skip them. `configs` are the project's eval
     configs (LoadedConfig objects or config dicts); None means they were not
-    looked for, an empty list that there are none. Warn through 2.14.1 and
-    unprobed, info on a newer or unparsable runner; info naming the metrics
-    when the project has no eval config.
+    looked for, an empty list that there are none. Warn through 2.14.1; info
+    from 2.15.0, on an unparsable runner, or unprobed (the 2.15 target has the
+    fix); info naming the metrics when the project has no eval config.
     """
     trees = _parse_files(facts.files)
     sources = _thought_sources(trees)
@@ -3905,15 +3906,15 @@ def thought_grading_findings(facts: ModuleFacts, configs: Iterable[Any] | None, 
         metrics = [m for m in THOUGHT_GRADED_METRICS if m in criteria]
         if metrics:
             graded.append((str(getattr(config, "path", "") or "eval config"), metrics))
-    fixed = runner_at_least(adk_version, "2.14.2", unprobed=False)
+    fixed = runner_at_least(adk_version, "2.15.0", unprobed=True)
     runner = (f"runner {adk_version}" if adk_version is not None
-              else "runner not probed, so written for the 2.14 target")
+              else "runner not probed, so written for the 2.15 target")
     unaffected = ("`response_match_score` (skips thoughts from 2.14.0) and the Vertex "
                   "`multi_turn_task_success_v1` / `multi_turn_trajectory_quality_v1` / "
                   "`multi_turn_tool_use_quality_v1` are unaffected")
     fix = ("set `include_thoughts=False` for eval runs (a PlanReActPlanner or a remote A2A "
            "agent cannot opt out: grade those with response_match_score or the Vertex "
-           f"multi_turn_* metrics), or pin a build with `{THOUGHTS_COMMIT}`")
+           f"multi_turn_* metrics), or upgrade to 2.15.0 (`{THOUGHTS_COMMIT}`)")
     if not graded:
         if any_config:
             return []
@@ -3922,7 +3923,7 @@ def thought_grading_findings(facts: ModuleFacts, configs: Iterable[Any] | None, 
             message=f"{what} ({where}) and no eval config yet: through ADK 2.14.1 the judge "
                     f"metrics ({', '.join(THOUGHT_GRADED_METRICS)}) read the model's thoughts "
                     "as part of the answer, so its reasoning is graded with the reply (fixed "
-                    f"on main after 2.14.1, `{THOUGHTS_COMMIT}`); {unaffected}",
+                    f"in 2.15.0, `{THOUGHTS_COMMIT}`); {unaffected}",
             path=first[1], locator=f"line {first[2]}",
             fix="when you add a config with one of those metrics, " + fix,
             source=_SRC_THOUGHTS,
@@ -3935,9 +3936,8 @@ def thought_grading_findings(facts: ModuleFacts, configs: Iterable[Any] | None, 
                 id="AGT087", severity="info", area="agent",
                 message=f"{what} ({where}) and {Path(path).name} grades with {names}: through "
                         "ADK 2.14.1 these judges read the model's thoughts as part of the "
-                        f"answer; main after 2.14.1 (`{THOUGHTS_COMMIT}`) skips thought parts; "
-                        f"{runner} is newer than any release this plugin has measured, so "
-                        "check it carries that fix",
+                        f"answer; 2.15.0 and later (`{THOUGHTS_COMMIT}`) skip thought parts, "
+                        f"so nothing is graded twice ({runner})",
                 path=first[1], locator=f"line {first[2]}",
                 fix="nothing to change on a runner with the fix; on 2.14.1 or earlier, "
                     + fix,
@@ -3949,7 +3949,7 @@ def thought_grading_findings(facts: ModuleFacts, configs: Iterable[Any] | None, 
             message=f"{what} ({where}) and {Path(path).name} grades with {names}: through ADK "
                     "2.14.1 the judge reads the model's thoughts as part of the answer, so its "
                     "reasoning is graded with the reply and can pass or fail the case (fixed "
-                    f"on main after 2.14.1, `{THOUGHTS_COMMIT}`; {runner}; a main checkout also reports 2.14.1, so pass `--adk-version main` for one); {unaffected}",
+                    f"in 2.15.0, `{THOUGHTS_COMMIT}`; {runner}); {unaffected}",
             path=first[1], locator=f"line {first[2]}",
             fix=fix,
             source=_SRC_THOUGHTS,
@@ -4077,3 +4077,63 @@ def confirmation_gated_tools(facts: ModuleFacts | None) -> set[str]:
             if name:
                 names.add(name)
     return names
+
+
+# ---------------------------------------------------------------------------
+# round 15 (ADK 2.15.0): MCP prompt arguments no longer come from session state
+# ---------------------------------------------------------------------------
+
+#: `889ddd313` (2.15.0, breaking): `McpInstructionProvider` stops filling the
+#: prompt's declared arguments from `context.state`; only the new keyword-only
+#: `arguments=` (a mapping, or a callable over `ReadonlyContext`) reaches the
+#: server, and nothing is sent by default.
+MCP_PROMPT_ARGUMENTS_COMMIT = "889ddd313"
+MCP_PROMPT_ARGUMENTS_SINCE = "2.15.0"
+_SRC_MCP_PROMPT_ARGUMENTS = (f"adk-python `{MCP_PROMPT_ARGUMENTS_COMMIT}` "
+                             "(`agents/mcp_instruction_provider.py`)")
+MCP_PROMPT_ARGUMENTS_MESSAGE = (
+    "`McpInstructionProvider` without `arguments=`: from ADK 2.15.0 the provider no longer "
+    "fills prompt arguments from `session.state` (`889ddd313`); a prompt that declares "
+    "arguments gets none, and ADK raises nothing — the MCP server decides. Pass "
+    "`arguments=` (a mapping, or a callable over `ReadonlyContext`) when the prompt "
+    "declares any.")
+MCP_PROMPT_ARGUMENTS_FIX = (
+    "Add `arguments={...}` or `arguments=lambda ctx: {...}` naming the prompt's declared "
+    "arguments; prompts without arguments need nothing.")
+
+
+def mcp_prompt_argument_findings(facts: ModuleFacts, *,
+                                 adk_version: str | None = None) -> list[Finding]:
+    """AGT089 (info): `McpInstructionProvider(...)` built without `arguments=`.
+
+    2.9.2 through 2.14.1 list the prompt and fill every declared argument from
+    `context.state`, so nothing fires there. From 2.15.0 (`889ddd313`), on an
+    unparsable version or unprobed (the 2.15 target) the provider sends no
+    arguments unless `arguments=` is passed, and ADK raises nothing: whether a
+    prompt that declares arguments fails or renders without them is the MCP
+    server's call. A `**kwargs` splat may carry `arguments`, so it is left
+    alone. Always an info, also when the module reads `.state[`: the projects
+    measured in round 15 use prompts without arguments, which are unaffected.
+    """
+    if not runner_at_least(adk_version, MCP_PROMPT_ARGUMENTS_SINCE, unprobed=True):
+        return []
+    findings: list[Finding] = []
+    for file, tree in _parse_files(facts.files).items():
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            func = node.func
+            name = func.id if isinstance(func, ast.Name) else \
+                func.attr if isinstance(func, ast.Attribute) else None
+            if name != "McpInstructionProvider":
+                continue
+            if any(kw.arg in ("arguments", None) for kw in node.keywords):
+                continue
+            findings.append(Finding(
+                id="AGT089", severity="info", area="tools",
+                message=MCP_PROMPT_ARGUMENTS_MESSAGE,
+                path=file, locator=f"line {node.lineno}",
+                fix=MCP_PROMPT_ARGUMENTS_FIX,
+                source=_SRC_MCP_PROMPT_ARGUMENTS,
+            ))
+    return sorted(findings, key=lambda f: (f.path or "", int((f.locator or "line 0").split()[-1])))

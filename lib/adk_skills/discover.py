@@ -33,6 +33,7 @@ from .tools_ast import (
     builtin_model_tools, cache_suite_findings, confirmation_gated_tools,
     compaction_suite_findings, enum_tool_arg_findings, extract_module,
     skill_lifecycle_findings, stale_marker_findings, thought_grading_findings, tool_resolver,
+    mcp_prompt_argument_findings,
 )
 
 ALL_FOCUS = ("layout", "env", "agent", "evalsets", "configs", "results", "coverage", "ci")
@@ -523,6 +524,7 @@ class Discovery:
             report.extend(thought_grading_findings(self.facts, configs,
                                                    adk_version=self.adk_version))
             report.extend(stale_marker_findings(self.facts))
+            report.extend(mcp_prompt_argument_findings(self.facts, adk_version=self.adk_version))
 
     def _add_plugin_version_findings(self, report: GapReport) -> None:
         """AGT066: a plugin the project imports is newer than the runner."""

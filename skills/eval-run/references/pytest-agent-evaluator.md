@@ -126,8 +126,8 @@ generates this.
 
 ## Requirements
 
-- `pip install "google-adk[eval]==2.14.*" pytest pytest-asyncio` — the extra
-  pins `google-cloud-aiplatform[evaluation]>=2.2,<3` on 2.12.0 through 2.14.1 (the
+- `pip install "google-adk[eval]==2.15.*" pytest pytest-asyncio` — the extra
+  pins `google-cloud-aiplatform[evaluation]>=2.2,<3` on 2.12.0 through 2.15.0 (the
   `[eval]` extra is unchanged between them; `>=1.148,<2` on
   2.11.0, no upper bound on 2.9.2); there is no separate `agentplatform`
   package to add. See `/adk:eval-criteria`'s `vertex-requirements.md`

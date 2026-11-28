@@ -89,9 +89,10 @@ problem, not an agent one (`AGT087`; `/adk:agent-review` `model-policy.md`).
 With several runs per case (`--runs N`, or `--num_runs N` on 2.14.0), read
 pass@k as capability and pass^k as reliability (`reliability.md`): high pass@k
 with low pass^k is a flaky case, not a wrong one. An **informational** criterion
-— an efficiency metric, or on main a pass-k rule with no `threshold` — never
-fails a case, whatever its value; its number shows only in the summary's
-informational table or with `--print_detailed_results`.
+— an efficiency metric, or on 2.15.0 a pass-k rule with no `threshold` — never
+fails a case, whatever its value; its number shows in the summary's
+informational table (on 2.15.0 the per-case multi-run table) or with
+`--print_detailed_results`.
 
 **Detours.** A trajectory with extra steps and tokens that no part of the prompt
 asked for — a lookup of an old ticket, an edit to code outside the task — often
@@ -126,8 +127,8 @@ was right by luck, next time the real value will be different.
 
 Sources: this plugin's `lib/adk_skills/trajectory.py`;
 `adk-python: evaluation/trajectory_evaluator.py`, `evaluation/hallucinations_v1.py`,
-`evaluation/llm_as_judge_utils.py` (thought parts read through 2.14.1, skipped on
-main `dd7161f7a`), `docs/guides/evaluation/eval_config/index.md` at `efc7717bf`
+`evaluation/llm_as_judge_utils.py` (thought parts read through 2.14.1, skipped from
+2.15.0, `dd7161f7a`), `docs/guides/evaluation/eval_config/index.md` at `efc7717bf`
 (pass@k and pass^k). Detours: Sam Saccone and Madhuri Garikapati, "Agent
 Distraction", Google Developers Blog, 2026-11-06,
 https://developers.googleblog.com/agent-distraction/ (paraphrased; no figures

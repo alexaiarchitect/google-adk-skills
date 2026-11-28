@@ -37,7 +37,7 @@ An object carries the threshold plus whatever that metric supports:
 |---|---|---|
 | `BaseCriterion` | simple metrics | `include_intermediate_responses_in_final` — **and nothing else**, in particular no `judge_model_options` |
 | `ToolTrajectoryCriterion` | `tool_trajectory_avg_score` | `match_type`, `ignore_args` |
-| `ToolParameterMatchCriterion` | `tool_parameter_match`, **main after 2.14.1 only** (`04ba41209`; not registered in 2.14.0 or 2.14.1, which read it NOT_EVALUATED; `CFG079`) | `match_type` (default `IN_ORDER`, pairs calls by name alone), `args_matcher` (a `ToolArgsMatcher`; `metric-catalog.md`) |
+| `ToolParameterMatchCriterion` | `tool_parameter_match`, **new in 2.15.0** (`04ba41209`; not registered in 2.14.0 or 2.14.1, which read it NOT_EVALUATED; `CFG079`) | `match_type` (default `IN_ORDER`, pairs calls by name alone), `args_matcher` (a `ToolArgsMatcher`; `metric-catalog.md`) |
 | `LlmAsAJudgeCriterion` | `final_response_match_v2` | `judge_model_options` |
 | `RubricsBasedCriterion` | the three rubric metrics | `judge_model_options`, `rubrics` |
 | `HallucinationsCriterion` | `hallucinations_v1` | `judge_model_options`, `evaluate_intermediate_nl_responses` |
@@ -180,33 +180,36 @@ four at a time.
 |---|---|---|---|
 | `pass_rate` | 2.14.0 | `threshold` (0–1) required | share of runs that passed, against the threshold |
 | a counting `custom_methods` name (`uses_scores: false`) | 2.14.0 | `threshold` required | your rule |
-| `pass_at_k` | main after 2.14.1 (`5c7a8297e`) | `k` ≥ 1 required; `threshold` optional | **capability**: the chance that at least one of k runs passes, 1 − C(n−c, k)/C(n, k) |
-| `pass_hat_k` | main after 2.14.1 | same | **reliability**: the chance that all k pass, C(c, k)/C(n, k) |
+| `pass_at_k` | 2.15.0 (`5c7a8297e`) | `k` ≥ 1 required; `threshold` optional | **capability**: the chance that at least one of k runs passes, 1 − C(n−c, k)/C(n, k) |
+| `pass_hat_k` | 2.15.0 | same | **reliability**: the chance that all k pass, C(c, k)/C(n, k) |
 
 At k = 1 both equal `pass_rate`. A `pass_hat_k` well below `pass_at_k` marks a case
-the agent can pass but not consistently: flaky rather than wrong. On main a pass-k
-rule without a `threshold` is **informational** — printed only with
-`--print_detailed_results`, never passing or failing the case — and `k` larger than
+the agent can pass but not consistently: flaky rather than wrong. On 2.15.0 a pass-k
+rule without a `threshold` is **informational** — printed in the default summary
+(per-case `pass@2=0.83  pass^2=0.17`), never passing or failing the case — and `k` larger than
 the effective run count (`--num_runs`, else `num_runs`) loads but `adk eval` stops
 with a usage error before inference. **On 2.14.0 and 2.14.1 a pass-k entry fails the whole
 config load**: `{"method": "pass_at_k", "k": 3}` gives `threshold Field required`
 plus `k Extra inputs are not permitted`; with no `k` it is `Unknown method:
 'pass_at_k'`. A plain `"pass_rate"` in `cross_run_scoring` is refused because it
 needs a threshold of its own. `validate_config.py` reports pass-k rules as
-`CFG078`: warn through 2.13.0 (ignored), error on 2.14.0, 2.14.1 and unprobed, and on a
-newer runner error for a missing, < 1 or too-large `k`, info without a threshold.
-On a release, compute pass@k from repeated runs (`run_evals.py --runs N`, then
+`CFG078`: warn through 2.13.0 (ignored), error on 2.14.0 and 2.14.1, and on 2.15.0
+or unprobed error for a missing, < 1 or too-large `k`, info without a threshold.
+On 2.14.x, compute pass@k from repeated runs (`run_evals.py --runs N`, then
 `pass_at_k.py`).
-Main after 2.14.1 (`b64b540c1`) also prints each entry's mean over the set's cases under the
-set's counts (`pass_rate: 0.75 (mean over 2 cases)`), report-only and not persisted (`/adk:eval-analyze` `reliability.md`).
+2.15.0 (`b64b540c1`) also prints each entry's mean over the set's cases under the
+set's counts (`pass_rate: 0.75 (mean over 2 cases)`), report-only, not persisted as a set-level field (`/adk:eval-analyze` `reliability.md`).
 
 2.14.0 also ships `google.adk.tools.tool_args_matcher` (`ToolArgsMatcher` with
 `default_matcher`, `per_arg_matchers`, `allow_extra_args`; matchers `exact`,
 `casefold`, `numeric` with a `tolerance`, `contains`, `ignore` and an LLM
 `semantic` one). Only `EnvironmentSimulation` injection configs use it
-(`args_matcher`, which needs `match_args`; `/adk:eval-simulation`); no released
+(`args_matcher`, which needs `match_args`; `/adk:eval-simulation`); no 2.14.x
 criterion does, so `tool_trajectory_avg_score` still compares arguments exactly;
-main adds `tool_parameter_match` (`04ba41209`), which scores arguments with it. Four scores
+2.15.0 adds `tool_parameter_match` (`04ba41209`), which scores arguments with it.
+Its `semantic` matcher, left on its default thinking config, sends
+`thinking_level=LOW` to a Gemini 4 model instead of the 512-token budget
+(`fa7b20458`, 2.15.0); other models keep the budget, a config you set is untouched. Four scores
 change in 2.14.0 without a shape change (`token_usage_v1`, `response_match_score`,
 `final_response_match_v2`, the multi-turn trajectory judge), and an unanswered
 rubric leaves its sample unscored (`d1f2add4f`): `metric-catalog.md`.
@@ -223,11 +226,11 @@ Sources: `adk-python: evaluation/eval_config.py` (the
 (`criterion_type.model_validate(...)`, the subclass re-validation),
 `evaluation/eval_rubrics.py`, `evaluation/custom_metric_evaluator.py`,
 `evaluation/rubric_based_evaluator.py`; `ToolParameterMatchCriterion` and
-`evaluation/_tool_parameter_match_evaluator.py` read at main `efc7717bf` (`04ba41209`); `MultiRunConfig`, `parallelism` and
+`evaluation/_tool_parameter_match_evaluator.py` read at main `efc7717bf` (`04ba41209`, in 2.15.0; registry measured on the 2.15.0 wheel); `SemanticArgMatcher._request_config` (`fa7b20458`) read at `802db43ab`; `MultiRunConfig`, `parallelism` and
 `tools/tool_args_matcher/` read and measured on the 2.14.0 wheel (tag `93814c347`;
 `7f3517e43`, `e9e8f6156`, `ed76f94`; no module under `evaluation/` imports the matcher),
 the 2.13.0 drop measured on 2.9.2 and 2.13.0; `PassKMultiRunCriterion` on main
-`efc7717bf` (`5c7a8297e`, `c44adfd68`), measured from source;
+`efc7717bf` (`5c7a8297e`, `c44adfd68`, in 2.15.0), the default summary measured on the 2.15.0 wheel;
 `adk-python: docs/guides/evaluation/eval_config/index.md` at `efc7717bf` (pass@k and
 pass^k, "ignore these keys for now");
 `adk-docs: docs/evaluate/criteria.md`, `docs/evaluate/custom_metrics.md`.

@@ -112,8 +112,8 @@ Never `adk eval` alone in CI. A project with no pytest gate gets one from
   flag does not exist and a `parallelism` config key is dropped (`CFG077`), so
   split the evalset to go easier on a quota.
 - **`--print-detailed-results`** passes `--print_detailed_results` on every
-  version (alias `--detailed`); on main it also shows informational pass-k
-  values. `--storage file:///abs/dir` needs 2.14.0.
+  version (alias `--detailed`); 2.15.0 prints the multi-run table and the
+  informational pass-k values without it. `--storage file:///abs/dir` needs 2.14.0.
 - **An empty suite fails on 2.10+, and used to pass.** `AgentEvaluator.evaluate`
   and `evaluate_eval_set` raise `ValueError` when there are no eval cases, no
   `*.test.json` under the directory, or `num_runs < 1`. On 2.9.2 all three passed
@@ -142,7 +142,7 @@ Never `adk eval` alone in CI. A project with no pytest gate gets one from
 - **Run the cheap tier first.** There is no point paying a judge to score an
   agent that called the wrong tool.
 - **Resolve the runner honestly.** `$ADK_PYTHON`, a project venv, an `adk` on
-  PATH, then `uv run --with "google-adk[eval]==2.14.*"` (the 2.14 target). If none works, say so and
+  PATH, then `uv run --with "google-adk[eval]==2.15.*"` (the 2.15 target). If none works, say so and
   give the install command.
 - **Recording conformance needs a running dev server** on 127.0.0.1:8000 started
   with the recordings plugin; the script checks the port and prints the command.

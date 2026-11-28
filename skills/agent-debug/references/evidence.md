@@ -107,39 +107,7 @@ Under both: `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens` and
 the text: a truncated response and a refused one look similar in prose and are
 different problems.
 
-**New in 2.14.0.** Under schema v2 only, 2.14.0
-(`ad467193e`, `7367645c5`) adds the semconv-genai token metrics: counters
-`gen_ai.client.inference.usage.{input_tokens,output_tokens,cache_read.input_tokens,cache_write.input_tokens,reasoning.output_tokens}`
-split by `gen_ai.token.modality`, and histograms
-`gen_ai.client.inference.operation.{input,output}_tokens`, beside the unchanged
-`gen_ai.client.token.usage`; failed calls record 0 under modality `unknown`.
-Spans that end in an error, and compaction failures, carry `error.type`
-(`a96fc11b5`, `8038bd7f4`), which is the attribute to filter on when a run
-failed without a useful message. Through 2.13.0 neither exists. 2.14.0 also
-measures streaming latency (`e0b812a3d`) with two histograms in
-seconds, `gen_ai.client.inference.time_to_first_chunk` (from the span's start) and
-`gen_ai.client.inference.time_per_output_chunk` (between chunks), recorded only
-for SSE streaming (`StreamingMode.SSE`), not under `run_live`, and not when
-`opentelemetry-instrumentation-google-genai` owns the inference telemetry. And a
-streamed call's `generate_content` span now records the aggregated answer, not
-each partial chunk (`80a44111c`), so through 2.13.0 expect one output message per
-chunk on a streamed span (duplicated text with LiteLlm) and read the final event
-instead.
-From 2.14.0 every `get_fast_api_app()` server
-(`adk web`, `adk api_server`, a deployed container) continues an inbound W3C
-`traceparent` / `tracestate` and reads `baggage` (`f27b8f105`), so ADK's spans
-join the caller's trace instead of starting a new one; through 2.13.0 only the
-Gemini Enterprise path did. On Agent Engine its own header still wins. One
-behaviour change to know when spans go missing: an inbound `traceparent` whose
-flags are `00` (not sampled) makes the default sampler drop every ADK span of
-that request.
-In 2.14.0 the `gen_ai.client.inference.*` token counters (above) are recorded
-even when `opentelemetry-instrumentation-google-genai` 0.7b2 is installed
-(`94be06f6e`, cherry-picked as `eb20e1563`; 2.13.0 has none of them either way),
-and `SqliteSpanExporter(db_path=...)` (`google.adk.telemetry.sqlite_span_exporter`)
-stores span status and events, adding three columns to an existing file on
-open (`28743ecd5`). Through 2.13.0 a span read back from that file has no
-error status and no events, so an error trace looks clean there.
+**New in 2.14.0.** Under schema v2 only, 2.14.0 (`ad467193e`, `7367645c5`) adds the semconv-genai token metrics: counters `gen_ai.client.inference.usage.{input_tokens,output_tokens,cache_read.input_tokens,cache_write.input_tokens,reasoning.output_tokens}` split by `gen_ai.token.modality`, and histograms `gen_ai.client.inference.operation.{input,output}_tokens`, beside the unchanged `gen_ai.client.token.usage`; failed calls record 0 under modality `unknown`. Spans that end in an error, and compaction failures, carry `error.type` (`a96fc11b5`, `8038bd7f4`), which is the attribute to filter on when a run failed without a useful message. Through 2.13.0 neither exists. 2.14.0 also measures streaming latency (`e0b812a3d`) with two histograms in seconds, `gen_ai.client.inference.time_to_first_chunk` (from the span's start) and `gen_ai.client.inference.time_per_output_chunk` (between chunks), recorded only for SSE streaming (`StreamingMode.SSE`), not under `run_live`, and not when `opentelemetry-instrumentation-google-genai` owns the inference telemetry. And a streamed call's `generate_content` span now records the aggregated answer, not each partial chunk (`80a44111c`), so through 2.13.0 expect one output message per chunk on a streamed span (duplicated text with LiteLlm) and read the final event instead. From 2.14.0 every `get_fast_api_app()` server (`adk web`, `adk api_server`, a deployed container) continues an inbound W3C `traceparent` / `tracestate` and reads `baggage` (`f27b8f105`), so ADK's spans join the caller's trace instead of starting a new one; through 2.13.0 only the Gemini Enterprise path did. On Agent Engine its own header still wins. One behaviour change to know when spans go missing: an inbound `traceparent` whose flags are `00` (not sampled) makes the default sampler drop every ADK span of that request. In 2.14.0 the `gen_ai.client.inference.*` token counters (above) are recorded even when `opentelemetry-instrumentation-google-genai` 0.7b2 is installed (`94be06f6e`, cherry-picked as `eb20e1563`; 2.13.0 has none of them either way), and `SqliteSpanExporter(db_path=...)` (`google.adk.telemetry.sqlite_span_exporter`) stores span status and events, adding three columns to an existing file on open (`28743ecd5`). Through 2.13.0 a span read back from that file has no error status and no events, so an error trace looks clean there.
 
 Export with `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` (install `google-adk[otel]` on
 2.13+ for the OTLP exporter), or `adk web --otel_to_cloud` for Cloud Trace.
@@ -147,16 +115,11 @@ Third-party sinks read the same spans; ADK's docs link CoreWeave's Agent Lens
 (from the Weave integration page), which groups an agent's conversations, turns
 and tool calls.
 
-On Agent Engine the same telemetry feeds Agent Anomaly Detection, which reads the
-traces and logs the agent already emits. Its walkthrough sets three variables at
-deploy: `GOOGLE_CLOUD_AGENT_ENGINE_ENABLE_TELEMETRY=true`,
-`OTEL_SEMCONV_STABILITY_OPT_IN=gen_ai_latest_experimental` and
-`OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=EVENT_ONLY` (content as log
-events). Send one request after the deploy: an agent that has served none is not
-discovered, and sessions from before it shows as Active are never analysed. Its
-findings (a severity per session and per invocation, a likelihood, a reasoning,
-suggested fixes) can differ between runs because the detectors are models: treat
-one as a lead, reproduce it with `adk run --jsonl` or a case, and re-test.
+**New in 2.15.0.** LLM spans carry `gen_ai.response.model` from the response's `model_version` when the model reports one (`ecc6b6e01`), beside `gen_ai.request.model`, so an alias such as `gemini-flash-latest` can be traced to the version that answered: read it before blaming a regression on a prompt change. The `google-adk` token in the `x-goog-api-client` and `user-agent` headers gains `+cloud_run` (when `K_SERVICE` or `CLOUD_RUN_JOB` is set; Cloud Functions 2nd gen and Knative report it too) or `+k8s` (`KUBERNETES_SERVICE_HOST`), beside Agent Engine's `+remote_reasoning_engine` (`1997a12b8`); only whether the variables are set is sent, and only to Google APIs.
+
+On Agent Engine the same telemetry feeds Agent Anomaly Detection, which reads the traces and logs the agent already emits. Its walkthrough sets three variables at deploy: `GOOGLE_CLOUD_AGENT_ENGINE_ENABLE_TELEMETRY=true`, `OTEL_SEMCONV_STABILITY_OPT_IN=gen_ai_latest_experimental` and `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=EVENT_ONLY` (content as log events). Send one request after the deploy: an agent that has served none is not discovered, and sessions from before it shows as Active are never analysed. Its findings (a severity per session and per invocation, a likelihood, a reasoning, suggested fixes) can differ between runs because the detectors are models: treat one as a lead, reproduce it with `adk run --jsonl` or a case, and re-test.
+
+Off Google Cloud the same detection applies (Alagar and Chaudhary, below; Private Preview, ADK for Python only, model-independent): an agent on ADK 2.12.0 or later with the Google Cloud exporters, running on AWS Lambda, Microsoft Foundry or on premises, is covered once its telemetry reaches the Google Cloud project through the Telemetry API (`telemetry.googleapis.com`), authenticated with Workload Identity Federation rather than a service-account key. Set `OTEL_SEMCONV_STABILITY_OPT_IN=gen_ai_latest_experimental`, `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=EVENT_ONLY`, `ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS=false` (content goes to log events, not span attributes), `OTEL_SERVICE_NAME=<agent name>` and `OTEL_RESOURCE_ATTRIBUTES` with `cloud.provider`, `cloud.platform`, `cloud.region` and `faas.name`. The agent shows up in the monitored list after a short delay and must be enabled (by hand or by auto-enrolment) before its sessions are analysed; findings for an outside agent appear only in the Agent Anomaly Detection console.
 
 ## Production sessions in BigQuery
 
@@ -168,8 +131,8 @@ suspect session as its full tool-invocation tree (which call came from which
 model turn, with which arguments and response), then split tokens per turn:
 prompt, cached, thought and output apart. A turn whose thought tokens dwarf its
 answer points at the thinking budget (`AGT084`); a stable prefix with no cached
-tokens points at the cache; a turn that grows every time points at history. On
-main after 2.14.1, rows from a nested `AgentTool` run carry `parent_session_id`
+tokens points at the cache; a turn that grows every time points at history. From
+2.15.0, rows from a nested `AgentTool` run carry `parent_session_id`
 and `parent_invocation_id` under `attributes.adk` (`5ce1d0c15`). Which content
 gets logged is a decision, not a default to accept (`/adk:agent-create`
 `app-and-plugins.md`); the eval views over the same table are in
@@ -238,7 +201,8 @@ continuous evaluation: engineering reliable AI agents", Google Cloud blog,
 https://cloud.google.com/blog/topics/developers-practitioners/from-vibe-checks-to-continuous-evaluation-engineering-reliable-ai-agents.
 BigQuery rows: `plugins/bigquery_agent_analytics_plugin.py` read at tag
 `v2.14.1` (`table_id`, `parent_span_id`, `latency_ms`, the `usage_metadata` token
-columns) and at main `287c0b0e6` (`5ce1d0c15`). Tool-invocation trees and
+columns) and at main `287c0b0e6` (`5ce1d0c15`, in 2.15.0). In 2.15.0 (tag `802db43ab`):
+`telemetry/tracing.py` (`ecc6b6e01`) and `utils/_client_labels_utils.py` (`1997a12b8`). Tool-invocation trees and
 per-turn token splits as evidence: Kate Grinevskaja and Snigdha Jha, "New AI
 agent observability and governance across BigQuery and Looker", Google Cloud
 Blog, 2026-11-14,
@@ -248,3 +212,8 @@ Achuth Narayan Rajagopal and Derek Luan, "Securing Your Agents: A Hands-On Guide
 to Agent Anomaly Detection", Google Developers Blog, 2026-11-16,
 https://developers.googleblog.com/securing-your-agents-a-hands-on-guide-to-agent-anomaly-detection/
 (paraphrased; the variable names are as the article sets them, not measured here).
+Off-Google runtimes: Gopi Subburaja Alagar and Arvind Chaudhary, "Agent Anomaly
+Detection: Safeguarding agents across other clouds", Google Developers Blog,
+2026-11-20,
+https://developers.googleblog.com/agent-anomaly-detection-safeguarding-agents-across-other-clouds/
+(paraphrased; the variable names are as the article sets them, not measured here; no figures reproduced).

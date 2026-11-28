@@ -4,17 +4,19 @@ An LLM agent is not deterministic, so one green run is one sample, not a result.
 The question a suite should answer is not "does it work" but "how often does it
 work, and where is it fragile".
 
-ADK has no pass@k of its own: `adk eval` runs each case once, and
-`AgentEvaluator(num_runs=N)` *averages* metric scores across runs, which hides
-the variance this module is looking for. So the plugin runs the same eval set
-several times with a single run each, and aggregates here. A result file that
-carries ADK's own `multi_run_case_summaries` (main after 2.14.1, `287c0b0e6`)
+Through 2.14.1 ADK has no pass@k of its own: `adk eval` runs each case once
+unless `multi_run_config` says otherwise, and `AgentEvaluator(num_runs=N)`
+*averages* metric scores across runs, which hides the variance this module is
+looking for (2.15.0 adds `pass_at_k` / `pass_hat_k` cross-run criteria). So the
+plugin can run the same eval set several times with a single run each, and
+aggregates here on every version. A result file that carries ADK's own
+`multi_run_case_summaries` (2.15.0 and later, `287c0b0e6`)
 supplies a case's counts instead: passed over decided runs, ADK's `pass_rate`,
 with crashed and not-evaluated runs reported apart.
 
 `PassKReport.cross_run_means` gives the mean of pass rate, pass@k and pass^k over
-the eval set's cases, the lines `adk eval` prints for `cross_run_criteria` on
-main after 2.14.1 (`b64b540c1`), computed here from the plugin's own per-case
+the eval set's cases, the lines `adk eval` 2.15.0 and later print for
+`cross_run_criteria` (`b64b540c1`), computed here from the plugin's own per-case
 counts so they read the same on every version. Report-only.
 
 `pass@k` is the probability that at least one of *k* independent attempts passes,
@@ -123,7 +125,7 @@ class CaseReliability:
     def cross_run_values(self, ks: Iterable[int]) -> list[dict[str, Any]]:
         """This case's pass rate, pass@k and pass^k (k > 1) over its decided
         runs, with ADK's names and ADK's None when fewer than k runs were
-        decided (`_multi_run_aggregation_methods.py`, main after 2.14.1)."""
+        decided (`_multi_run_aggregation_methods.py`, 2.15.0 and later)."""
         decided, passed = self.decided, min(self.passes, self.decided)
         k_values = [k for k in ks if k > 1]
         out = [{"name": "pass_rate", "value": passed / decided if decided else None}]
@@ -220,7 +222,7 @@ class PassKReport:
 
     def cross_run_means(self) -> list[CrossRunCriterionSummary]:
         """The mean of each cross-run criterion over the cases: the lines `adk
-        eval` prints for `cross_run_criteria` on main after 2.14.1 (`b64b540c1`).
+        eval` prints for `cross_run_criteria` from 2.15.0 (`b64b540c1`).
         From ADK's own per-case results when one file carries them; otherwise
         pass rate, pass@k and pass^k (each k > 1 asked for) from this report's
         counts. Report-only."""
@@ -231,10 +233,10 @@ class PassKReport:
 
     def cross_run_means_label(self) -> str:
         if self.cross_run_means_source == "adk":
-            return ("from ADK's per-case `cross_run_results`; `adk eval` on main prints "
-                    "these lines and does not persist them")
+            return ("from ADK's per-case `cross_run_results`; `adk eval` 2.15.0 and later "
+                    "print these lines and do not persist them")
         files = f"{self.runs} result file{'s' if self.runs != 1 else ''}"
-        return f"computed by this plugin from {files}; ADK main prints the same line"
+        return f"computed by this plugin from {files}; ADK 2.15.0 and later print the same line"
 
     def cross_run_means_lines(self) -> list[str]:
         means = self.cross_run_means()
@@ -304,7 +306,7 @@ class PassKReport:
         summarized = [case for case in self.cases if case.from_adk_summary]
         if summarized:
             lines.append(
-                "ADK's multi-run summary (`multi_run_case_summaries`, main after 2.14.1) "
+                "ADK's multi-run summary (`multi_run_case_summaries`, 2.15.0 and later) "
                 "supplied the counts for " + ", ".join(f"`{c.eval_id}`" for c in summarized)
                 + ": passed over decided runs, so pass@1 is ADK's pass rate; crashed and "
                 "not-evaluated runs are left out of it.")

@@ -53,19 +53,19 @@ repeats within one file, each entry is labelled "run k/N" (`repeat`, `repeats`)
 and `RunResult.case_groups()` returns the runs of each case together, so a
 comparison can take the per-case mean instead of letting the last run win.
 
-One shape from main after 2.14.1 (`287c0b0e6`, no release yet) is read when
+One shape from ADK 2.15.0 (`287c0b0e6`) is read when
 present: `multi_run_case_summaries`, ADK's own per-case verdict across the runs
 (`MultiRunCaseSummary`: `eval_set_id`, `eval_id`, `final_eval_status`,
 `num_runs`, `passed_runs`, `failed_runs`, `crashed_runs`, `not_evaluated_runs`,
 `pass_rate` over the decided runs, `overall_eval_metric_results`,
 `metric_methods`, `cross_run_results` of `MethodResult` `name` / `value` /
-`threshold` / `status` / `note`, `max_crashed_runs`). Main writes it `null` for
+`threshold` / `status` / `note`, `max_crashed_runs`). 2.15.0 writes it `null` for
 a single run; `null` or absent leaves `RunResult.multi_run_summaries` None and
 everything else unchanged. When it is there, the analyzers prefer it to their
 own aggregation of the repeated entries.
 
 The mean of each cross-run criterion over the eval set's cases, which `adk eval`
-prints under the set's pass/fail counts on main after 2.14.1 (`b64b540c1`), is
+prints under the set's pass/fail counts from 2.15.0 (`b64b540c1`), is
 printed only, never persisted: `summarize_cross_run_criteria` recomputes it from
 the per-case `cross_run_results`, and `format_cross_run_criterion` renders ADK's
 line.
@@ -302,7 +302,7 @@ class CaseResult:
 
 @dataclass
 class MethodResult:
-    """How one rule judged the runs of a case (`MethodResult`, main after 2.14.1):
+    """How one rule judged the runs of a case (`MethodResult`, 2.15.0 and later):
     a cross-run criterion, or the method a metric was judged with."""
     name: str
     value: float | None
@@ -317,7 +317,7 @@ class MethodResult:
 @dataclass
 class MultiRunSummary:
     """ADK's persisted verdict for one case across its runs
-    (`MultiRunCaseSummary`, main after 2.14.1, `287c0b0e6`)."""
+    (`MultiRunCaseSummary`, 2.15.0 and later, `287c0b0e6`)."""
     eval_id: str
     status: str
     eval_set_id: str = ""
@@ -373,7 +373,7 @@ def cross_run_means_reading(means: Iterable[CrossRunCriterionSummary]) -> str | 
 @dataclass
 class CrossRunCriterionSummary:
     """One cross-run criterion's mean over an eval set's cases, as `adk eval`
-    prints it on main after 2.14.1 (`CrossRunCriterionSummary`, `b64b540c1`)."""
+    prints it from 2.15.0 (`CrossRunCriterionSummary`, `b64b540c1`)."""
     name: str
     mean: float | None
     num_cases_with_value: int
@@ -405,7 +405,7 @@ def _cross_run_entries(case: Any) -> list[tuple[str, float | None]]:
 
 def summarize_cross_run_criteria(cases: Iterable[Any]) -> list[CrossRunCriterionSummary]:
     """The mean of each cross-run criterion over one eval set's cases, in config
-    order, the way `adk eval` computes it on main after 2.14.1 (`b64b540c1`).
+    order, the way `adk eval` 2.15.0 and later compute it (`b64b540c1`).
 
     The i-th cross-run result of every case is the same criterion, so results are
     grouped by (position, name). A `None` value (fewer decided runs than the
@@ -468,8 +468,8 @@ class RunResult:
     timestamp: float | None = None
     cases: list[CaseResult] = field(default_factory=list)
     error: str | None = None
-    #: `multi_run_case_summaries` (main after 2.14.1); None when the file has
-    #: none (every release, and main's single runs, which write `null`).
+    #: `multi_run_case_summaries` (2.15.0 and later); None when the file has
+    #: none (every release through 2.14.1, and single runs, which write `null`).
     multi_run_summaries: list[MultiRunSummary] | None = None
 
     def multi_run_summary(self, eval_id: str) -> MultiRunSummary | None:

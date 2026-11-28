@@ -4,10 +4,11 @@
 google/adk-recipes ships installable skills under `plugins/<plugin>/skills/`,
 each with an `EVAL.yaml`: a list of cases, each a prompt, LLM-judge rubric lines
 phrased MUST / MUST NOT / SHOULD, and optional deterministic assertions
-(`tool_called`, `price_under`, `no_hallucination`, ...). It is not an ADK
-evalset, no ADK command runs it, and no file declares a pass threshold (the
-recipes state an 80% target in the skill's prose). This checks the files
-statically and never runs anything:
+(`tool_called`, `price_under`, `no_hallucination`, ... 13 types). It is not an
+ADK evalset and no ADK command runs it; adk-recipes `9472726a7` scores it
+statically with `tools/run_plugin_eval.py` (modal rubric lines, known assertion
+types, an optional `threshold` floored at 0.80). This checks the files the same
+way and never runs anything:
 
     EVY001  error  the YAML cannot be parsed
     EVY002  error  no `cases` list, or an empty one
@@ -15,10 +16,17 @@ statically and never runs anything:
     EVY004  error  a case without a `prompt`
     EVY005  error  a duplicate `id`
     EVY006  error  an empty `rubric` and no assertions (warn when assertions exist)
-    EVY007  warn   a rubric line without MUST or SHOULD
-    EVY008  error  an unknown assertion type (or `assertions` not a list)
+    EVY007  warn   a rubric line without MUST, SHOULD, SHALL or CANNOT (any case)
+    EVY008  error  an assertion type run_plugin_eval.py does not know (or
+                   `assertions` not a list); known: contains_product, price_under,
+                   tool_called, no_hallucination, mentions_price, mentions_field,
+                   response_not_empty, response_min_length, graceful_no_results,
+                   skill_covers, regex_match, json_valid, status_code
     EVY009  error  an assertion missing the field its type needs
     EVY010  info   `tool_called` names a tool the sibling SKILL.md never mentions
+    EVY011  error  a `threshold` that is not a number in (0, 1] or a percentage
+                   (warn below 0.80, which the scorer floors to 0.80)
+    EVY012  info   a modal rubric line shorter than 15 characters
 
     validate_eval_yaml.py [path] [--json] [--strict]
 

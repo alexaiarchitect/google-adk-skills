@@ -64,7 +64,7 @@ root_agent = Agent(name="claims_agent", model=MODEL, instruction=..., tools=[too
 
 An eval case that expects a skill to activate expects the call
 `load_skill` with `{"skill_name": "claim-policy"}`. The argument is
-`skill_name`, not `name`. **Coming after 2.14.1** (main `287c0b0e6`, `c41bc42fb`):
+`skill_name`, not `name`. **New in 2.15.0** (`c41bc42fb`):
 the `load_skill` result gains `resources`, the skill's bundled paths
 (`references/...`, `assets/...`, `scripts/...`; omitted when there are none), so
 the model can find L3 files without `SKILL.md` listing each one.
@@ -107,9 +107,9 @@ are reachable only through `search_skills` in either mode.
 | `default_mode` | `PERSISTENT` | `PERSISTENT` stays active; `BOUNDED` also counts against the cap; `EPHEMERAL` is released when the turn that loaded it ends (under `run_live` it behaves as persistent) |
 | `max_active_skills` | 5 | how many `BOUNDED` skills may be active per agent; loading past it releases the least recently loaded; below 1 raises `ValueError` |
 | `skill_overrides` | `{}` | per-skill modes, by name |
-| `revalidate_skills` | `False` | re-check active skills against their source each request; costs a lookup per skill per turn and invalidates the prompt cache when one changed; on main after 2.14.1 a changed skill is rewritten into the environment at its next script run, not the next request |
+| `revalidate_skills` | `False` | re-check active skills against their source each request; costs a lookup per skill per turn and invalidates the prompt cache when one changed; from 2.15.0 a changed skill is rewritten into the environment at its next script run, not the next request |
 
-**The environment copy, main after 2.14.1** (`d94b5e214`, `5f2f2279c`; checked at `13b6ae89c`). `run_skill_script` keeps the written skill's digest in `.adk_skill_hash` in the skill's folder and reads it on every script run: with `revalidate_skills` a differing digest rewrites the skill before the script runs (a failed write fails the run); without it the copy is kept unless the script is missing. Request building no longer writes skills, so a file read straight from the environment stays the old version until that skill's next script run (`load_skill_resource` is unaffected), and each environment gets one extra rewrite after the upgrade.
+**The environment copy, new in 2.15.0** (`d94b5e214`, `5f2f2279c`). `run_skill_script` keeps the written skill's digest in `.adk_skill_hash` in the skill's folder and reads it on every script run: with `revalidate_skills` a differing digest rewrites the skill before the script runs (a failed write fails the run); without it the copy is kept unless the script is missing. Request building no longer writes skills, so a file read straight from the environment stays the old version until that skill's next script run (`load_skill_resource` is unaffected), and each environment gets one extra rewrite after the upgrade.
 
 **The experimental flag is narrower than it sounds.** `ADK_ENABLE_SKILL_LIFECYCLE=1`
 (experimental, off by default) gates exactly three things: the `unload_skill`
@@ -242,4 +242,4 @@ artifact caps; `save_output_artifacts` is commit `beaef0d`, in `v2.12.0`),
 `skills/models.py`, `skills/_utils.py`, `features/_feature_registry.py`
 (`SKILL_LIFECYCLE`), `contributing/samples/environment_and_skills/`; every
 signature, tool schema and validation error above measured on the installed
-2.12.0 wheel, with 2.9.2 and 2.11.0 compared for the constructor. The `resources` key: `tools/skill_toolset.py` (`LoadSkillTool`) at main `287c0b0e6`; `.adk_skill_hash` (`_SKILL_HASH_MARKER_FILE`) measured at main `13b6ae89c`.
+2.12.0 wheel, with 2.9.2 and 2.11.0 compared for the constructor. The `resources` key: `tools/skill_toolset.py` (`LoadSkillTool`) at main `287c0b0e6`; `.adk_skill_hash` (`_SKILL_HASH_MARKER_FILE`) measured at main `13b6ae89c`; `c41bc42fb`, `d94b5e214` and `5f2f2279c` are all in tag `v2.15.0` (`802db43ab`).

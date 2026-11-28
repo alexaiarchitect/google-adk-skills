@@ -185,9 +185,9 @@ for a different code, needs updating. Live usage reports reach `token_usage_v1`
 2.13.0 saves audio only, so size the artifact store and treat the frames as user
 data. 2.14.1 adds only the Agent Engine tracing fix (`87e53990a`).
 
-### Coming after 2.14.1 (unreleased main, checked at `13b6ae89c`)
+### New in 2.15.0 (`802db43ab`)
 
-On a barge-in with `save_live_blob=True`, main yields `interrupted` before saving
+On a barge-in with `save_live_blob=True`, 2.15.0 yields `interrupted` before saving
 the model's cached audio (`907414b7e`); through 2.14.1 the save comes first, and
 with a network artifact store such as `GcsArtifactService` each save is an
 upload, so a client keeps playing queued audio over the user. `turn_complete`
@@ -224,7 +224,7 @@ https://developers.googleblog.com/step-by-step-guide-build-a-voice-agent-that-ne
 (the one quoted line is theirs). `live/` (`e4a824f24`, `50ab3b5e9`) and the
 `/run_live` close codes (`3b227d6`) in 2.14.0; `live/_live_llm_flow.py` (`907414b7e`)
 and `flows/llm_flows/tools/_live_caller.py`, `_functions.py` (`e5dd820da`,
-`1a0ddabf1`) main-only at `287c0b0e6`; image frames: `adk-docs:
+`1a0ddabf1`) read at main `287c0b0e6`, all in tag `v2.15.0`; image frames: `adk-docs:
 docs/live/configuration.md` (`b8958e47d`). Worked example: `adk-recipes`
 `core/python/adk-voice-agent/{README.md,AGENTS.md,docs/architecture.md}` at
 `584a7e634` (Apache-2.0; described, not copied).

@@ -27,14 +27,14 @@ For each failing case it reports:
   `multi_run_config.num_runs` or `adk eval --num_runs` above 1) are labelled "run k/N", by
   `repetition_index` when the file carries it.
 * ADK's own **multi-run summary** when the file carries one
-  (`multi_run_case_summaries`, main after 2.14.1, `287c0b0e6`): per case the
+  (`multi_run_case_summaries`, 2.15.0 and later, `287c0b0e6`): per case the
   final status, the runs strip (P passed, F failed, C crashed, - neither),
   passed over decided runs with the pass rate, and each cross-run criterion.
   It is preferred to the per-run counts: the exit code follows its final
-  statuses. A `null` or absent field (every release; main's single runs)
+  statuses. A `null` or absent field (every release through 2.14.1; single runs)
   changes nothing. Under the set's pass/fail counts across runs it prints the
   mean of each cross-run criterion over the set's cases, the lines `adk eval`
-  prints on main after 2.14.1 (`b64b540c1`) but never persists
+  2.15.0 and later print (`b64b540c1`) but never persist
   (`pass_rate: 0.75 (mean over 2 cases)`, `pass^2: 1.00 (mean over 1 of 2
   cases)`, `pass_rate: n/a (no case had a value)`). Report-only: the exit code
   does not change. For files without the summary, `pass_at_k.py` prints the
@@ -241,7 +241,7 @@ def _fmt(value) -> str:
 
 
 def multi_run_section(run: RunResult, eval_ids: set[str]) -> list[str]:
-    """ADK's own per-case verdict across runs (main after 2.14.1), when the
+    """ADK's own per-case verdict across runs (2.15.0 and later), when the
     file carries `multi_run_case_summaries`; nothing otherwise."""
     summaries = [s for s in run.multi_run_summaries or [] if s.eval_id in eval_ids]
     if not summaries:
@@ -257,8 +257,8 @@ def multi_run_section(run: RunResult, eval_ids: set[str]) -> list[str]:
     if means:
         lines.append("")
         lines.append("Mean of each cross-run criterion over the eval set's cases (from ADK's "
-                     "per-case `cross_run_results`; `adk eval` on main prints these lines and "
-                     "does not persist them; report-only, the exit code does not change):")
+                     "per-case `cross_run_results`; `adk eval` 2.15.0 and later print these lines and "
+                     "do not persist them; report-only, the exit code does not change):")
         lines.extend(f"- {m.line}" for m in means)
         reading = cross_run_means_reading(means)
         if reading:
@@ -297,7 +297,7 @@ def render(run: RunResult, cases: list[dict], *, filtered: bool = False) -> str:
                  f"{run.not_evaluated} never scored** of {len(run.cases)} case(s).")
     if run.multi_run_summaries:
         lines.append("The file holds ADK's multi-run summary (`multi_run_case_summaries`, "
-                     "main after 2.14.1): the counts above are per run, and the verdict per "
+                     "2.15.0 and later): the counts above are per run, and the verdict per "
                      "case is the one under \"Across runs\".")
     elif run.repeated:
         groups = run.case_groups()

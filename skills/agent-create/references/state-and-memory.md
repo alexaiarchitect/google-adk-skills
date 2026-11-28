@@ -23,16 +23,17 @@ from 2.14.0 that 2.13.0 cannot read (`0894c03`): a rollback after sessions were
 written on 2.14.0 strands them, so roll forward or migrate. Thought parts are
 kept out of memory (`de34d8d` and siblings).
 
-**Coming after 2.14.1 (unreleased main, checked at `13b6ae89c`).** Through 2.14.1,
+**New in 2.15.0 (`802db43ab`).** Through 2.14.1,
 `DatabaseSessionService` and `RedisSessionService` can lose an `app:` or `user:`
 write when two sessions of the same app or user write at once: each saves its own
-copy of the shared row and the last one wins. Main serialises those writes
+copy of the shared row and the last one wins. 2.15.0 serialises those writes
 (`6b2d45523`: row locks on PostgreSQL and MySQL, a watched transaction on Redis),
 isolates what `InMemorySessionService.append_event` stores (`a0339b776`), and
-gives SQLite a 30 s busy timeout (`d09599e48`). Until a release has them, keep
+gives SQLite a 30 s busy timeout (`d09599e48`). While you run 2.14.x, keep
 counters and lists that many sessions update out of `app:`/`user:` state (a table
 your tool owns), and do not read a lost key in a concurrent load test as an agent
-bug.
+bug. The adk-docs session page now scopes `DatabaseSessionService`'s two-tier
+locking (in-process plus database) to Python (`71d96088c`).
 
 ## Write through the framework
 
@@ -132,7 +133,7 @@ module global or a tool's attributes. Before choosing where sessions live, measu
 the prompt rate rather than guess it: prompts per hour from the gateway logs over
 a week, the busiest hour first.
 
-**Session writes on main after 2.14.1** (checked at `13b6ae89c`).
+**Session writes, new in 2.15.0.**
 `BufferedSessionService` (`google.adk.sessions`, experimental, `e1deb17f5`) wraps
 another service, returns from `append_event` at once and writes the events in
 the background, in order per session; a failed write surfaces as
@@ -203,9 +204,10 @@ https://developers.googleblog.com/agents-are-sessions-not-requests-size-gke-node
 Buffered writes: `sessions/_buffered_session_service.py`,
 `sessions/base_session_service.py`, `errors/` and `features/_feature_registry.py`
 (`BUFFERED_SESSION_SERVICE`) at main `13b6ae89c` (`e1deb17f5`, `f4fab7885`,
-`b7c9c40f8`).
+`b7c9c40f8`, all in tag `v2.15.0`, `802db43ab`).
 Concurrent `app:`/`user:` writes: `sessions/database_session_service.py` and
-`integrations/redis/` at main `175682204` (`6b2d45523`), still main-only at `287c0b0e6`
-with `a0339b776` and `d09599e48`. `sessions/vertex_ai_session_service.py` (the
+`integrations/redis/` at main `175682204` (`6b2d45523`), in 2.15.0
+with `a0339b776` and `d09599e48`; adk-docs `docs/sessions/session/index.md` at `416a74dbd`
+(`71d96088c`: the two-tier locking described as Python-only). `sessions/vertex_ai_session_service.py` (the
 `ValueError` measured on 2.14.0, `968cd86`); Firestore payloads `0894c03` from the
 2.14.0 CHANGELOG.

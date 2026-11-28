@@ -201,7 +201,7 @@ through 2.13.0 do not budget live runs on it.
 
 Check the harness before the agent. `per_turn_user_simulator_quality_v1` scores whether the simulated user behaved as instructed; if it did not, the agent's failure may be a reasonable response to an unreasonable user.
 
-**Versions.** The user-simulation and evaluation classes are stable from 2.14.0 (`1112606c2`; 2.13.0 prints `[EXPERIMENTAL]`). Through 2.14.1 `per_turn_user_simulator_quality_v1` makes one judge call at a time whatever `parallelism_limit` says, and reads an agent's thought parts as part of its reply (`AGT087`); main after 2.14.1 honours the limit (`656696c4d`, default 1 stays serial) and skips thoughts (`dd7161f7a`). For case-level concurrency use the top-level `parallelism` (2.14.0+).
+**Versions.** The user-simulation and evaluation classes are stable from 2.14.0 (`1112606c2`; 2.13.0 prints `[EXPERIMENTAL]`). Through 2.14.1 `per_turn_user_simulator_quality_v1` makes one judge call at a time whatever `parallelism_limit` says, and reads an agent's thought parts as part of its reply (`AGT087`); 2.15.0 honours the limit (`656696c4d`, default 1 stays serial) and skips thoughts (`dd7161f7a`). For case-level concurrency use the top-level `parallelism` (2.14.0+). From 2.15.0 a Gemini 4 user-simulator model (`llm_backed` and the audio simulator) left on its default thinking config is sent `thinking_level=MEDIUM` instead of the 10240-token budget (`36ac021eb`); a config you set is untouched, other models keep the budget, and the judge metrics send no thinking config at all (default judge `gemini-2.5-flash`).
 
 ---
 
@@ -229,4 +229,5 @@ https://developers.googleblog.com/step-by-step-guide-build-a-voice-agent-that-ne
 Deterministic spoken checks: `adk-recipes: core/python/adk-voice-agent/{docs/evals.md,AGENTS.md,tests/eval/,tests/unit/}`
 at `584a7e634` (Apache-2.0; layout described, graders not copied); live usage:
 `evaluation/evaluation_generator.py` (`8cd3b12c8`, in 2.14.0); `656696c4d`, `dd7161f7a`
-read on main `efc7717bf`.
+read on main `efc7717bf` (both in 2.15.0); `36ac021eb` (`utils/model_name_utils.py`,
+`llm_backed_user_simulator.py`) and `JudgeModelOptions` read at `802db43ab`.

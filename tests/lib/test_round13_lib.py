@@ -1,11 +1,15 @@
 """Rules for sync round 13 (ADK 2.14.1, adk-python main 287c0b0e6, 2026-11-14).
 
 2.14.1 ships only the Agent Engine tracing fix (`87e53990a`), so every
-main-only gate moves from "2.14.1" to "2.14.2" and a 2.14.1 runner behaves
+main-only gate moves from 2.14.1 to the 2.14.2 marker and a 2.14.1 runner behaves
 like 2.14.0. New: EVS123 (an expected call without `args`, `6e448cf59`),
 EVS124 (ADK's confirmation / credential calls in a trajectory, `825a3747e`),
 AGT003 for `http_options.base_url`, AGT084 for Gemini 4 ids, and
-`multi_run_case_summaries` in result files (`287c0b0e6`)."""
+`multi_run_case_summaries` in result files (`287c0b0e6`).
+
+Round 15: 2.15.0 shipped every one of those gates, so the marker is "2.15.0",
+an unprobed runner (the 2.15 target) takes the fixed branch, and any 2.14.x
+patch (2.14.2 included; "2.14.9" below) is a release that still lacks them."""
 
 import json
 import textwrap
@@ -36,8 +40,8 @@ CONFIRMATION = EVALSETS / "confirmation_calls.evalset.json"
 CONFIRMATION_AGENT = FIXTURES / "agents" / "confirmation_agent"
 MULTI_RUN = (FIXTURES / "results" / "multi_run_summaries"
              / "app_multi_run_1790500000.evalset_result.json")
-STILL_BROKEN = [None, "2.13.0", "2.14.0", "2.14.1"]
-NEWER = ["2.14.2", "main", "2.15.0.dev1"]
+STILL_BROKEN = ["2.13.0", "2.14.0", "2.14.1", "2.14.9"]
+NEWER = ["2.15.0", "main", "2.16.0.dev1", None]
 
 
 def _ids(findings, fid):
@@ -70,10 +74,10 @@ def _cfg(doc):
 
 # -- the marker ---------------------------------------------------------------------
 
-def test_every_main_only_gate_is_2_14_2():
-    assert PASS_K_SINCE == TOOL_PARAMETER_MATCH_SINCE == TRAJECTORY_FIXES_SINCE == "2.14.2"
-    assert METRIC_CATALOG["tool_parameter_match"].since == "2.14.2"
-    assert "Main after 2.14.1 only" in METRIC_CATALOG["tool_parameter_match"].when
+def test_every_former_main_only_gate_is_2_15_0():
+    assert PASS_K_SINCE == TOOL_PARAMETER_MATCH_SINCE == TRAJECTORY_FIXES_SINCE == "2.15.0"
+    assert METRIC_CATALOG["tool_parameter_match"].since == "2.15.0"
+    assert "2.15.0 and later" in METRIC_CATALOG["tool_parameter_match"].when
 
 
 def _matrix(version):
@@ -97,28 +101,28 @@ def _matrix(version):
 
 
 def test_round_11_and_12_fixtures_on_2_14_1_equal_2_14_0():
-    assert _matrix("2.14.1") == _matrix("2.14.0")
-    assert _matrix("2.14.2") == _matrix("main")
-    assert _matrix("2.14.1") != _matrix("2.14.2")
+    assert _matrix("2.14.1") == _matrix("2.14.0") == _matrix("2.14.9")
+    assert _matrix("2.15.0") == _matrix("main") == _matrix(None)
+    assert _matrix("2.14.1") != _matrix("2.15.0")
 
 
-@pytest.mark.parametrize("version", ["2.14.1", None])
+@pytest.mark.parametrize("version", ["2.14.1", "2.14.9"])
 def test_still_broken_messages_name_2_14_1(version):
     facts = extract_module(FIXTURES / "agents" / "parallel_workers_broken")
     [error] = parallel_worker_findings(facts, adk_version=version)
-    assert "released ADK: 2.14.1 (like 2.14.0, 2.13.0 and 2.9.2)" in error.message
-    assert "main after 2.14.1" in error.message and "2.14.0 " not in error.fix
-    assert "--adk-version main" in error.message
+    assert "through ADK 2.14.1: 2.14.1 (like 2.14.0, 2.13.0 and 2.9.2)" in error.message
+    assert "2.15.0 and later" in error.message and "upgrade to 2.15.0" in error.fix
+    assert "--adk-version main" not in error.message
     assert "v2.14.1 (`ae1265b13`)" in error.source
     report = validate_evalset(load_evalset(EVALSETS / "per_invocation_rubrics.evalset.json"),
                               adk_version=version)
     [warn] = _ids(report.findings, "EVS121")
-    assert "through ADK 2.14.1" in warn.message and "main after 2.14.1" in warn.message
+    assert "through ADK 2.14.1" in warn.message and "fixed in 2.15.0" in warn.message
     report = validate_config(load_config(FIXTURES / "eval_configs/tool_parameter_match.json"),
                              adk_version=version)
     [cfg] = _ids(report.findings, "CFG079")
     assert "released ADK through 2.14.1" in cfg.message
-    assert "also reads 2.14.1" in cfg.fix
+    assert "also reads 2.14.1" not in cfg.fix and "upgrade to 2.15.0" in cfg.fix
 
 
 # -- EVS123 ---------------------------------------------------------------------------
@@ -134,7 +138,7 @@ def test_evs123_warns_through_2_14_1(version):
     assert "(`args: null`)" in second.message and "(`args: null`)" not in first.message
     assert ("`tool_trajectory_avg_score` compares `args` with `==`: a call the agent records "
             "as `{}` scores 0.0 against `None` under EXACT, IN_ORDER and ANY_ORDER through "
-            "2.14.1 (fixed on main after 2.14.1, `6e448cf59`") in first.message
+            "2.14.1 (fixed in 2.15.0, `6e448cf59`") in first.message
     assert first.fix.startswith("write `\"args\": {}`")
     assert "6e448cf59" in first.source and "ae1265b13" in first.source
 
@@ -144,7 +148,8 @@ def test_evs123_is_info_on_a_newer_runner(version):
     findings = _ids(validate_evalset(load_evalset(NO_ARGS), adk_version=version).findings,
                     "EVS123")
     assert [f.severity for f in findings] == ["info", "info"]
-    assert all(version in f.message and "check it carries that fix" in f.message
+    assert all((version or "written for the 2.15 target") in f.message
+               and "2.15.0 and later (`6e448cf59`) score a missing `args`" in f.message
                for f in findings)
 
 
@@ -198,7 +203,8 @@ def test_evs123_one_finding_per_case_and_camel_case():
                                                "userContent": {"parts": [{"text": "q"}]},
                                                "intermediateData": {"toolUses": [
                                                    {"name": "get_balance"}]}}]}]}
-    assert _sev(validate_evalset(_evalset(camel)).findings, "EVS123") == ["warn"]
+    assert _sev(validate_evalset(_evalset(camel), adk_version="2.14.1").findings,
+                "EVS123") == ["warn"]
 
 
 def test_evs123_ignores_framework_calls():
@@ -217,7 +223,7 @@ def test_evs124_expected_framework_call_is_info_everywhere(version, name):
     assert finding.severity == "info"
     assert f"expected call to `{name}`, which ADK emits itself" in finding.message
     assert ("through 2.14.1 the framework call is part of the trajectory and listing it is "
-            "what makes EXACT pass; main after 2.14.1 (`825a3747e`) drops it on both sides, "
+            "what makes EXACT pass; 2.15.0 and later (`825a3747e`) drop it on both sides, "
             "so the entry is ignored, never unmatched") in finding.message
 
 
@@ -269,7 +275,7 @@ def test_evs124_fixture_warns_through_2_14_1(version):
     assert missing.locator == "eval_cases[1].conversation[0].intermediate_data.tool_uses"
     assert ("through 2.14.1 the recorded trajectory contains `adk_request_confirmation` "
             "right after the gated call, so an expectation without it scores 0.0 under EXACT "
-            "and `tool_call_count_v1` counts it; main after 2.14.1 ignores the call"
+            "and `tool_call_count_v1` counts it; 2.15.0 and later ignore the call"
             ) in missing.message
     assert "IN_ORDER or ANY_ORDER" in missing.fix
     assert "825a3747e" in missing.source

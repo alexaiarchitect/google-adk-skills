@@ -42,12 +42,12 @@ def describe(name: str) -> str:
             "automatically on every 2.10 eval run.",
             "",
         ])
-    elif spec.since == "2.14.2":
+    elif spec.since == "2.15.0":
         lines.extend([
-            "**Main after 2.14.1 only.** No released ADK through 2.14.1 registers it: "
+            "**ADK 2.15.0 and later.** No release through 2.14.1 registers it: "
             "`adk eval` logs `" + spec.name + " not found in registry.` and the metric reads "
-            "NOT_EVALUATED (validate_config.py reports CFG079). It needs a runner built "
-            "from main.",
+            "NOT_EVALUATED (validate_config.py reports CFG079). Upgrade the runner to "
+            "2.15.0 (`google-adk[eval]==2.15.*`).",
             "",
         ])
     lines.extend([

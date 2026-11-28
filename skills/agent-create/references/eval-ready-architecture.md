@@ -96,7 +96,11 @@ def check_cost_centre_funds(req: FundsRequest) -> dict[str, Any]:
 
 Most trajectory failures trace back to an ambiguous tool description rather than
 to broken logic. Two tools whose descriptions overlap will be confused, and no
-amount of instruction tuning fixes that reliably.
+amount of instruction tuning fixes that reliably. Descriptions are also what a
+policy layer reads: Google's semantic governance policies (Sehrawat, below) deny
+calls to a tool with no description, and judge a call only by the conversation,
+the instructions, the tool descriptions and the policies, so state limits in the
+description in the same terms a policy will use.
 
 ## 4. Returns are dicts with a status
 
@@ -143,3 +147,8 @@ measured on 2.9.2, 2.13.0 and 2.14.0; `_enum_members_to_values` for
 `adk-docs: docs/tools-custom/function-tools.md`, `docs/agents/llm-agents.md`,
 `docs/apps/index.md`. The eval-ready framing follows the LinkedIn Learning course
 *Evaluating AI Agents with Google ADK*, recommended as background reading.
+Descriptions as a policy surface: Deepti Sehrawat, "Check what your AI agents do
+before they do it, with Semantic governance policies", Google Developers Blog,
+2026-11-20,
+https://developers.googleblog.com/check-what-your-ai-agents-do-before-they-do-it-with-semantic-governance-policies/
+(no ADK content; paraphrased).

@@ -1,6 +1,7 @@
 """Scripts for sync round 13 (ADK 2.14.1, adk-python main 287c0b0e6, 2026-11-14):
 EVS123 / EVS124 in validate_evalset.py and discover.py across runner versions,
-the 2.14.2 marker in lint_agent.py / validate_config.py, AGT003 and AGT084 in
+the version marker (2.14.2 then, 2.15.0 since round 15) in lint_agent.py /
+validate_config.py, AGT003 and AGT084 in
 lint_agent.py, summarize_results.py and pass_at_k.py on a result file that
 carries `multi_run_case_summaries`, and run_evals.py's dry-run note."""
 
@@ -17,8 +18,9 @@ SUMMARIZE = "skills/eval-analyze/scripts/summarize_results.py"
 PASS_AT_K = "skills/eval-analyze/scripts/pass_at_k.py"
 RUN = "skills/eval-run/scripts/run_evals.py"
 KEYS = {"id", "severity", "area", "message", "path", "fix", "source"}
-MATRIX = [(None, "warn"), ("2.13.0", "warn"), ("2.14.0", "warn"), ("2.14.1", "warn"),
-          ("2.14.2", "info"), ("main", "info")]
+# Round 15: unprobed is the 2.15 target (fixed); any 2.14.x patch ("2.14.9") is not.
+MATRIX = [(None, "info"), ("2.13.0", "warn"), ("2.14.0", "warn"), ("2.14.1", "warn"),
+          ("2.14.9", "warn"), ("2.15.0", "info"), ("main", "info")]
 
 
 def _findings(result, fid):
@@ -136,16 +138,18 @@ def test_discover_reports_evs123_and_evs124(run_script, fixtures, agent_dir, tmp
     for name in ("confirmation_calls", "no_args_key"):
         shutil.copy(fixtures / f"evalsets/{name}.evalset.json", project)
     result = run_script(DISCOVER, project, "--json", "--no-probe")
-    assert [f["severity"] for f in _findings(result, "EVS124")] == ["info", "warn"]
-    assert [f["severity"] for f in _findings(result, "EVS123")] == ["warn", "warn"]
+    # unprobed: the 2.15 target carries 825a3747e and 6e448cf59
+    assert [f["severity"] for f in _findings(result, "EVS124")] == ["info", "info"]
+    assert [f["severity"] for f in _findings(result, "EVS123")] == ["info", "info"]
     assert not _findings(result, "EVS036")
 
 
-# -- the 2.14.2 marker in the other scripts ---------------------------------------------
+# -- the version marker in the other scripts ---------------------------------------------
 
 @pytest.mark.parametrize("version, needle", [
     ("2.14.1", "Extra inputs are not permitted"),
-    ("2.14.2", "Input should be greater than or equal to 1"),
+    ("2.14.9", "Extra inputs are not permitted"),
+    ("2.15.0", "Input should be greater than or equal to 1"),
 ])
 def test_lint_agt085_on_2_14_1(run_script, agent_dir, version, needle):
     result = run_script(LINT, "--json", "--no-backend", "--adk-version", version,
@@ -154,7 +158,7 @@ def test_lint_agt085_on_2_14_1(run_script, agent_dir, version, needle):
     assert found and all(needle in f["message"] for f in found)
 
 
-@pytest.mark.parametrize("version, code", [("2.14.1", 1), ("2.14.2", 0)])
+@pytest.mark.parametrize("version, code", [("2.14.1", 1), ("2.14.9", 1), ("2.15.0", 0)])
 def test_validate_config_cfg078_on_2_14_1(run_script, fixtures, version, code):
     result = run_script(VALIDATE_CONFIG, fixtures / "eval_configs/pass_k_criteria.json",
                         "--json", "--no-backend", "--no-probe", "--adk-version", version)
@@ -289,6 +293,6 @@ def test_dry_run_mentions_mains_summary_table(run_script, agent_dir):
     result = run_script(RUN, agent_dir("recipes_good"), "--dry-run", "--num-runs", "3")
     assert result.returncode == 0, result.stderr
     text = " ".join(result.stderr.split())
-    assert "main after 2.14.1 (`287c0b0e6`, no release yet) also prints a case-by-run " \
+    assert "2.15.0 and later (`287c0b0e6`) also print a case-by-run " \
            "summary table" in text
-    assert "persists it as multi_run_case_summaries" in text
+    assert "persist it as multi_run_case_summaries" in text

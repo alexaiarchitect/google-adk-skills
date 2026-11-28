@@ -31,7 +31,7 @@ def _ids(findings, fid):
 # -- version helpers ------------------------------------------------------------
 
 def test_the_target_is_2_14():
-    assert ADK_TARGET == "2.14"
+    assert ADK_TARGET == "2.15"
 
 
 @pytest.mark.parametrize("version, parsable", [
@@ -98,27 +98,28 @@ def test_pass_k_is_ignored_through_2_13(version):
     ({"method": "pass_at_k"},
      "`multi_run_config.cross_run_criteria.0.threshold  Field required`"),
 ])
-@pytest.mark.parametrize("version", [None, "2.14.0", "2.14"])
+@pytest.mark.parametrize("version", ["2.14.0", "2.14", "2.14.1", "2.14.9"])
 def test_pass_k_fails_the_whole_config_on_2_14_0(entry, quoted, version):
+    # Any 2.14.x patch (2.14.2 is no marker any more) still lacks pass-k.
     [finding] = _ids(_cfg([entry], version=version), "CFG078")
     assert finding.severity == "error"
     assert "the whole eval config fails to load" in finding.message
     assert quoted in finding.message
-    assert ("written for the 2.14 target" if version is None else f"runner {version}") \
-        in finding.message
-    assert "--adk-version main" in finding.fix
+    assert f"runner {version}" in finding.message
+    assert "upgrade to 2.15.0" in finding.fix
     assert set(finding.to_dict()) >= {"id", "severity", "area", "message", "path", "fix",
                                       "source"}
 
 
-@pytest.mark.parametrize("version", ["main", "2.14.2", "2.15.0"])
+@pytest.mark.parametrize("version", ["main", "2.15.0", "2.15.1", None])
 def test_pass_k_on_a_newer_runner(version):
     findings = _cfg([{"method": "pass_at_k", "k": 3, "threshold": 0.8},
                      {"method": "pass_hat_k", "k": 2}], num_runs=3, version=version)
     [info] = _ids(findings, "CFG078")
     assert info.severity == "info" and info.locator.endswith("[1]")
     assert "informational, never fails the case" in info.message
-    assert "--print_detailed_results" in info.message
+    assert "prints it by default from 2.15.0 (no `--print_detailed_results` needed)" \
+        in info.message
     assert not _ids(findings, "CFG073")
 
 
@@ -343,13 +344,14 @@ def test_enum_fixture():
 def test_thinking_fixture_matrix():
     facts = extract_module(FIXTURES / "agents" / "thinking_judged")
     config = load_config(FIXTURES / "agents" / "thinking_judged" / "tests/eval/test_config.json")
-    for version, severity in ((None, "warn"), ("2.13.0", "warn"), ("2.14.0", "warn"),
-                              ("2.14.1", "warn"), ("2.14.2", "info"), ("main", "info")):
+    for version, severity in ((None, "info"), ("2.13.0", "warn"), ("2.14.0", "warn"),
+                              ("2.14.1", "warn"), ("2.14.9", "warn"), ("2.15.0", "info"),
+                              ("main", "info")):
         [finding] = thought_grading_findings(facts, [config], adk_version=version)
         assert finding.id == "AGT087" and finding.severity == severity, version
         assert "final_response_match_v2" in finding.message and "dd7161f7a" in finding.message
         assert finding.path.endswith("agent.py") and finding.locator.startswith("line ")
-    [warn] = thought_grading_findings(facts, [config])
+    [warn] = thought_grading_findings(facts, [config], adk_version="2.14.1")
     assert "include_thoughts=False" in warn.fix
     assert "response_match_score" in warn.message
 
@@ -381,7 +383,8 @@ from google.genai import types
 root_agent = Agent(name="a", instruction="Answer.", {source})
 ''')
     [finding] = thought_grading_findings(
-        facts, [{"criteria": {"rubric_based_final_response_quality_v1": {"threshold": 0.8}}}])
+        facts, [{"criteria": {"rubric_based_final_response_quality_v1": {"threshold": 0.8}}}],
+        adk_version="2.14.1")
     assert finding.severity == "warn" and label in finding.message
 
 
@@ -461,7 +464,7 @@ def test_agt085_and_evs121_still_apply_to_2_14_0():
 def test_cfg077_unprobed_is_the_2_14_target(fixtures, name, fid):
     report = validate_config(load_config(fixtures / "eval_configs" / name))
     [finding] = _ids(report.findings, fid)
-    assert finding.severity == "info" and "written for the 2.14 target" in finding.message
+    assert finding.severity == "info" and "written for the 2.15 target" in finding.message
 
 
 # -- every other fixture stays clean ----------------------------------------------

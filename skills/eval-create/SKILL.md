@@ -90,7 +90,7 @@ instead of inventing capabilities.
 - **Assert on arguments, not just names.** The right tools in the right order
   with the wrong claim id is a broken agent that a name-only check passes.
 - **Write `"args": {}` for a call with no arguments.** A missing `args` key
-  scores 0.0 against a recorded `{}` through 2.14.1 (`EVS123`). A tool built
+  scores 0.0 against a recorded `{}` through 2.14.1 (`EVS123`; 2.15.0 compares them equal). A tool built
   with `require_confirmation=True` also records `adk_request_confirmation` right
   after it: list that call too, or score with IN_ORDER / ANY_ORDER (`EVS124`;
   [managing-evalsets.md](references/managing-evalsets.md)).

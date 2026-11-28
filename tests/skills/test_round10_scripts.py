@@ -26,9 +26,10 @@ def _by_id(result, fid):
 # -- validate_evalset.py --------------------------------------------------------
 
 @pytest.mark.parametrize("args, severity", [
-    ((), "warn"), (("--adk-version", "2.13.0"), "warn"), (("--adk-version", "2.9.2"), "warn"),
+    ((), "info"), (("--adk-version", "2.13.0"), "warn"), (("--adk-version", "2.9.2"), "warn"),
     (("--adk-version", "2.14.0"), "warn"), (("--adk-version", "2.14.1"), "warn"),
-    (("--adk-version", "2.14.2"), "info"),
+    (("--adk-version", "2.14.9"), "warn"),      # a 2.14.x release, not a marker any more
+    (("--adk-version", "2.15.0"), "info"),
     (("--adk-version", "main"), "info"),
 ])
 def test_validator_evs121_severity(run_script, fixtures, args, severity):
@@ -81,7 +82,8 @@ RECIPE_EVALSETS = (PLUGIN_ROOT.parent / "tmp" / "adk-recipes" / "core" / "python
 
 @pytest.mark.skipif(not RECIPE_EVALSETS.is_dir(), reason="tmp/adk-recipes not checked out")
 def test_validator_on_recipes(run_script):
-    journey = run_script(VALIDATE, RECIPE_EVALSETS / "daily_news_bot_journey.evalset.json", "--json")
+    journey = run_script(VALIDATE, RECIPE_EVALSETS / "daily_news_bot_journey.evalset.json", "--json",
+                         "--adk-version", "2.14.1")
     assert journey.json()["discovered"]["rubric_types"] == ["FINAL_RESPONSE_QUALITY"]
     [hit] = _by_id(journey, "EVS121")
     assert hit["severity"] == "warn"
@@ -105,11 +107,12 @@ def test_discover_surfaces_evs121(run_script, agent_dir, fixtures, tmp_path):
 # -- lint_agent.py / discover.py: AGT085 ------------------------------------------
 
 @pytest.mark.parametrize("version, needle", [
-    (None, "Extra inputs are not permitted"),
+    (None, "Input should be greater than or equal to 1"),
     ("2.13.0", "Extra inputs are not permitted"),
     ("2.14.0", "Extra inputs are not permitted"),
     ("2.14.1", "Extra inputs are not permitted"),
-    ("2.14.2", "Input should be greater than or equal to 1"),
+    ("2.14.9", "Extra inputs are not permitted"),
+    ("2.15.0", "Input should be greater than or equal to 1"),
     ("main", "Input should be greater than or equal to 1"),
 ])
 def test_lint_agt085(run_script, agent_dir, version, needle):

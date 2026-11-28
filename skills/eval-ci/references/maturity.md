@@ -85,7 +85,10 @@ a short rolling window until the normal level is known, only then filters by
 severity, and adds a metric-absence alert on the monitored agents so that silence
 from a monitor that stopped is not read as a clean week. Bring agents on one at a
 time (telemetry, enable, act on the first findings, then the next agent), and try
-it outside production first.
+it outside production first. Monitoring is not tied to where the agent runs: an
+ADK for Python agent on another cloud or on premises is covered once its traces
+and logs reach the Google Cloud project (`/adk:agent-debug` `evidence.md` has the
+setup), so an L4 claim for a mixed fleet should name which agents report there.
 
 ## Discovery and defense
 
@@ -162,4 +165,8 @@ Broad-then-narrow alerts, the metric-absence alert and one agent at a time: Achu
 Narayan Rajagopal and Derek Luan, "Securing Your Agents: A Hands-On Guide to Agent
 Anomaly Detection", Google Developers Blog, 2026-11-16,
 https://developers.googleblog.com/securing-your-agents-a-hands-on-guide-to-agent-anomaly-detection/
-(paraphrased; no figures reproduced).
+(paraphrased; no figures reproduced). Off-Google runtimes: Gopi Subburaja Alagar
+and Arvind Chaudhary, "Agent Anomaly Detection: Safeguarding agents across other
+clouds", Google Developers Blog, 2026-11-20,
+https://developers.googleblog.com/agent-anomaly-detection-safeguarding-agents-across-other-clouds/
+(paraphrased).

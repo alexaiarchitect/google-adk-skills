@@ -19,7 +19,7 @@ The options are **identical on 2.9.2 through 2.13.0** (`--help` for `eval`, `run
 | `AGENT_MODULE_FILE_PATH` | the agent **directory**, not a file |
 | eval set paths | one or more; append `:id1,id2` to run selected cases |
 | `--config_file_path` | required unless `test_config.json` sits beside a single evalset |
-| `--print_detailed_results` | per-case detail, including actual versus expected; on main also the value of an informational pass-k criterion |
+| `--print_detailed_results` | per-case detail, including actual versus expected; 2.15.0 prints the multi-run table and informational pass-k values without it |
 | `--eval_storage_uri` | store eval sets and results in GCS instead of `.adk/eval_history/`; `gs://` only through 2.13.0, `file://` and the `ADK_EVAL_STORAGE_URI` fallback from 2.14.0 |
 | `--num_runs N` (2.14.0+) | run every case N times in one call (≥ 1); overrides `multi_run_config.num_runs`; unset → once |
 | `--parallelism N` (2.14.0+) | cases at once during inference and scoring (≥ 1); overrides the config's `parallelism`; unset → 4 |
@@ -90,12 +90,12 @@ See `/adk:eval-analyze` `result-schema.md` for the result-file shapes. **`run_ev
 - **A silent turn is recorded** (`94eb6c4fc`): a user turn the agent answers with no event becomes an invocation with no final response, and every case is scored. A trajectory-only metric passes such a case; only a response metric or a rubric catches the silence. Through 2.13.0 the same turn aborts the run (below).
 - **Deploy** (`bd77f3f2c`, `e3d0ec926`): `--python_version` on all four `adk deploy` targets (default 3.11; for `agent_engine` the `python_version` in `.agent_engine_config.json` when set, which the flag overrides), and `--extra_packages` pip-installs wheels, sdists and `pyproject.toml` projects.
 
-### Coming after 2.14.1 (unreleased main, checked at `13b6ae89c`)
+### New in 2.15.0 (`802db43ab`)
 
-- **pass@k and pass^k criteria** (`5c7a8297e`): `cross_run_criteria` entries with `method: pass_at_k | pass_hat_k` and `k`; without a `threshold` they are informational and printed only with `--print_detailed_results`; `k` above the effective run count (after `--num_runs`) makes `adk eval` stop with a usage error before inference. 2.14.0 and 2.14.1 refuse them at config load (`CFG078`).
+- **pass@k and pass^k criteria** (`5c7a8297e`): `cross_run_criteria` entries with `method: pass_at_k | pass_hat_k` and `k`; without a `threshold` they are informational, printed in the default per-case table (`flaky  FAILED  FPFP  2/4 (50%)  pass@2=0.83  pass^2=0.17`), no `--print_detailed_results` needed; `k` above the effective run count (after `--num_runs`) makes `adk eval` stop with a usage error before inference. 2.14.0 and 2.14.1 refuse them at config load (`CFG078`).
 - **Set-level means** (`b64b540c1`): with `cross_run_criteria` configured, each eval set's `Tests passed` / `Tests failed` counts are followed by one indented line per criterion in config order, the mean over the set's cases: `pass_rate: 0.75 (mean over 2 cases)`, `pass^2: 1.00 (mean over 1 of 2 cases)` (a case with no value is left out but counted), `pass_rate: n/a (no case had a value)`. The lines do not depend on the case-by-run table's condition, change neither verdict nor exit code, and are not written to the result file; `summarize_results.py` and `pass_at_k.py` print the same lines on every version. 2.14.1 prints none.
 - **Judges ignore thoughts** (`dd7161f7a`) and **simulator and hallucination judges honour `parallelism_limit`** (`656696c4d`): `/adk:eval-criteria` `metric-catalog.md`.
-- **Dev-server eval endpoints** answer 500 naming a missing eval manager instead of failing obscurely (`bd4389766`).
+- **Dev-server eval endpoints** answer 500 naming a missing eval manager instead of failing obscurely (`bd4389766`). The Visual Agent Builder routes are gone (`/adk:adk` `environment.md`).
 
 ### Troubleshooting: a traceback and no summary
 
@@ -158,7 +158,7 @@ Sources: `adk-python: cli/cli_tools_click.py`, `cli/cli_eval.py`, `cli/cli.py`,
 `evaluation/eval_config.py`, `evaluation/local_eval_set_results_manager.py`,
 `evaluation/_eval_set_results_manager_utils.py` (`create_eval_set_result`),
 `cli/utils/evals.py`, `evaluation/local_eval_service.py`, `cli/cli_eval.py` set-level means
-(`b64b540c1`, measured at main `13b6ae89c`),
+(`b64b540c1`, measured at main `13b6ae89c` and on the 2.15.0 wheel),
 (`_parallelism_semaphore`, the 2.10 guard), `cli/utils/_eval_storage.py` (2.14.0);
 `adk-docs: docs/evaluate/index.md`.
 Every flag list above was diffed between the installed 2.9.2, 2.10.0, 2.11.0 and
@@ -170,7 +170,7 @@ failing case and as 1 on 2.13.0 (`c2ff634`, in `v2.13.0`); `initial_state.json` 
 `adk create my-agent` were run on the 2.14.0 wheel (`file://` and `--parallelism`
 refusals measured on 2.13.0; `cli/_cli_generate_agent_card.py`, `cli/cli_create.py`,
 `cli/utils/agent_loader.py`, `evaluation/evaluation_generator.py`; the silent-turn
-`ValueError` measured on 2.9.2 and 2.13.0); the main-only items at `efc7717bf`;
+`ValueError` measured on 2.9.2 and 2.13.0); the "New in 2.15.0" items read at main `efc7717bf`, all in tag `v2.15.0` (`802db43ab`);
 `adk-docs: docs/deploy/cloud-run.md` (`cc53b6c14`), `docs/api-reference/cli/` (`2af9bb10d`). Neighbours: "Powering the
 Agent Development Lifecycle with any framework, from ADK to LangChain and beyond"
 (https://developers.googleblog.com/powering-the-agent-development-lifecycle-with-any-framework-from-adk-to-langchain-and-beyond/),

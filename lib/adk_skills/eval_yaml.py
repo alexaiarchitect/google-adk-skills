@@ -17,9 +17,14 @@ next to each is not an ADK evalset. It is the plugin's own test sheet:
         - type: tool_called
           tool: retrieve_docs
 
-There is no threshold key (the recipes state an 80% target in the skill's
-prose) and no runner in the recipes repository; this module reads, counts and
-validates the files and never executes anything.
+adk-recipes `9472726a7` added `tools/run_plugin_eval.py`, a static scorer its
+CI runs over `plugins/` (no model, no ADK): a rubric line passes when it holds
+MUST, SHOULD, MUST NOT, SHALL or CANNOT (any case) and is at least 15
+characters, an assertion passes when its `type` is one of the 13 it knows, and
+an optional top-level `threshold` (a number in (0, 1] or a percentage string,
+default 0.80) is floored at 0.80 before the pass rate is compared with it. No
+EVAL.yaml in the recipes declares a threshold yet. This module reads, counts
+and validates the files the same way and never executes anything.
 """
 
 from __future__ import annotations
@@ -33,8 +38,10 @@ from typing import Any, Iterable
 from .report import Finding
 from .yaml_subset import YamlError, loads
 
-#: Assertion types seen in google/adk-recipes `plugins/retail`, with the keys
-#: each one needs.
+#: The assertion types `tools/run_plugin_eval.py` recognises (adk-recipes
+#: `9472726a7`), with the keys this validator requires of each. The runner
+#: checks the type only; the keys are what `plugins/retail` writes. The last
+#: three have no use in the recipes yet, so no key is required of them.
 ASSERTION_FIELDS: dict[str, tuple[str, ...]] = {
     "contains_product": ("field", "value"),
     "price_under": ("value",),
@@ -46,11 +53,20 @@ ASSERTION_FIELDS: dict[str, tuple[str, ...]] = {
     "response_min_length": ("value",),
     "graceful_no_results": (),
     "skill_covers": ("topic",),
+    "regex_match": (),
+    "json_valid": (),
+    "status_code": (),
 }
 CASE_KEYS = ("id", "prompt", "metadata", "rubric", "assertions")
-RUBRIC_MODAL = re.compile(r"\b(?:MUST|SHOULD)\b")
+#: The modal words `run_plugin_eval.py` requires of a rubric line (any case).
+RUBRIC_MODAL = re.compile(r"\b(?:MUST|SHOULD|MUST NOT|SHALL|CANNOT)\b", re.I)
+#: A rubric line shorter than this fails the recipes scorer's detail check.
+RUBRIC_MIN_LENGTH = 15
+#: The recipes scorer's default threshold, and the floor it applies to any other.
+THRESHOLD_FLOOR = 0.80
 
-_SRC = "adk-recipes: plugins/retail/skills/*/EVAL.yaml"
+_SRC = ("adk-recipes: plugins/retail/skills/*/EVAL.yaml; `9472726a7` "
+        "(`tools/run_plugin_eval.py`)")
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", ".adk"}
 
 
@@ -94,7 +110,7 @@ class EvalYaml:
             "assertions": assertions,
             "assertion_types": dict(sorted(types.items())),
             "skill_names": sorted(skills),
-            # No EVAL.yaml in the recipes declares one; the 80% target is prose.
+            # No EVAL.yaml in the recipes declares one; run_plugin_eval.py then uses 0.80.
             "threshold": (self.doc or {}).get("threshold") if isinstance(self.doc, dict) else None,
         }
 
@@ -185,13 +201,33 @@ def plugin_layer(root: Path | str) -> dict[str, Any] | None:
         "assertions": sum(s["assertions"] for s in summaries),
         "threshold_declared": any(s["threshold"] is not None for s in summaries),
         "note": "EVAL.yaml is the plugin's own test sheet (LLM-judge rubric lines plus "
-                "deterministic assertions); no ADK runner executes it and no file declares a "
-                "threshold",
+                "deterministic assertions); no ADK runner executes it, adk-recipes' "
+                "tools/run_plugin_eval.py scores it statically (9472726a7), and without a "
+                "`threshold` key that scorer uses 0.80",
     }
 
 
+def parse_threshold(raw: Any) -> float | None:
+    """What `run_plugin_eval.py` makes of a `threshold` value: a float in (0, 1]
+    (a number, a numeric string or a percentage string such as `"85%"`), or None
+    when it reports the file as ERROR (a bool, a value outside (0, 1], text)."""
+    if isinstance(raw, bool):
+        return None
+    if isinstance(raw, (int, float)):
+        value = float(raw)
+    elif isinstance(raw, str):
+        text = raw.strip()
+        try:
+            value = float(text[:-1]) / 100.0 if text.endswith("%") else float(text)
+        except ValueError:
+            return None
+    else:
+        return None
+    return value if 0.0 < value <= 1.0 else None
+
+
 def validate_eval_yaml(loaded: EvalYaml) -> list[Finding]:
-    """EVY001-EVY010 for one file."""
+    """EVY001-EVY012 for one file."""
     found: list[Finding] = []
     path = loaded.path
 
@@ -211,6 +247,24 @@ def validate_eval_yaml(loaded: EvalYaml) -> list[Finding]:
             "no cases: the file needs a top-level `cases:` list with at least one case",
             fix="add `cases:` with one mapping per case (id, prompt, rubric, assertions)")
         return found
+
+    if isinstance(doc, dict) and "threshold" in doc and doc["threshold"] is not None:
+        raw = doc["threshold"]
+        value = parse_threshold(raw)
+        if value is None:
+            add("EVY011", "error",
+                f"`threshold` {json.dumps(raw) if not isinstance(raw, str) else repr(raw)} is not a "
+                "number in (0, 1] or a percentage: adk-recipes' run_plugin_eval.py reports the "
+                "file as ERROR",
+                locator="threshold",
+                fix="write a number from 0.80 to 1.0 (or a percentage such as \"85%\"), or "
+                    "leave the key out for the 0.80 default")
+        elif value < THRESHOLD_FLOOR:
+            add("EVY011", "warn",
+                f"`threshold` {raw!r} is below 0.80: run_plugin_eval.py floors it to 0.80 "
+                "(Agent Plugins v1.0.0 requires at least 80%), so the lower value never applies",
+                locator="threshold",
+                fix="raise it to 0.80 or more, or drop it")
 
     skill_md = Path(path).parent / "SKILL.md"
     skill_text = _read(skill_md) if skill_md.is_file() else None
@@ -251,11 +305,19 @@ def validate_eval_yaml(loaded: EvalYaml) -> list[Finding]:
             for position, line in enumerate(rubric):
                 if not isinstance(line, str) or not RUBRIC_MODAL.search(line):
                     add("EVY007", "warn",
-                        f"rubric line {position + 1} has no MUST or SHOULD: "
-                        f"{str(line)[:70]!r}",
+                        f"rubric line {position + 1} has no MUST, SHOULD, SHALL or CANNOT: "
+                        f"{str(line)[:70]!r}; adk-recipes' run_plugin_eval.py counts it as a "
+                        "failed check",
                         locator=f"{locator}.rubric[{position}]",
                         fix="phrase each line as a yes/no requirement with MUST, MUST NOT or "
                             "SHOULD, so a judge can answer it without a scale")
+                elif len(line.strip()) < RUBRIC_MIN_LENGTH:
+                    add("EVY012", "info",
+                        f"rubric line {position + 1} is shorter than {RUBRIC_MIN_LENGTH} "
+                        f"characters: {line.strip()!r}; run_plugin_eval.py counts it as a "
+                        "failed check (no detail)",
+                        locator=f"{locator}.rubric[{position}]",
+                        fix="say what the response must do, not just the modal word")
 
         if assertions is None:
             continue

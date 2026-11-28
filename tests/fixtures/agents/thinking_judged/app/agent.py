@@ -4,7 +4,7 @@ The planner asks Gemini to return its thoughts (`include_thoughts=True`), and
 `tests/eval/test_config.json` grades the reply with `final_response_match_v2`.
 Through ADK 2.14.1 that judge reads the `thought=True` parts as part of the
 answer, so the model's reasoning is graded with its reply (AGT087 warn; fixed
-on main after 2.14.1, `dd7161f7a`). Loads on ADK 2.9.2, 2.13.0, 2.14.0 and 2.14.1.
+on 2.15.0 and later, `dd7161f7a`). Loads on ADK 2.9.2, 2.13.0, 2.14.0 and 2.14.1.
 """
 
 import os

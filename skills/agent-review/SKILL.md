@@ -93,22 +93,24 @@ are at `${CLAUDE_SKILL_DIR}/../<skill>/scripts/`.
   `run_async` run, on 2.9 its body never runs. As an info it means the agent is
   live but no eval config sets `live_model_config`, so evals never exercise the
   streaming. Point at `../agent-create/references/live-agents.md`.
-- **Released behaviour decides the severity; the target is 2.14.** `AGT082`
+- **Released behaviour decides the severity; the target is 2.15.** `AGT082`
   (memory tools inside an `AgentTool`) warns only for `--adk-version` ≤ 2.13.0,
   where they search a fresh, empty store; 2.14.0 shares the parent's memory.
   `ENV015` is an error when the loader refuses the app directory name (a hyphen,
   dot, space or non-ASCII letter) and an info for a keyword or leading digit.
   `AGT085` (`max_parallel_workers=` on an `LlmAgent`) is an error on every
-  release through 2.14.1; only `--adk-version main` narrows it. Never flag
-  `@node` / `Node`. Main's `version.py` also reads 2.14.1, so ask which build.
-- **Three 2.14.0 checks.** `AGT086` (error): an `Enum`-typed tool parameter
+  release through 2.14.1; 2.15.0 (or unprobed) narrows it to a value below 1 or
+  no `parallel_worker=True`. Never flag `@node` / `Node`.
+- **Three 2.14.0 checks, one 2.15.0 check.** `AGT086` (error): an `Enum`-typed tool parameter
   compared or used as a string, which 2.14.0 breaks by passing members; fix with
   the member, `.value` or `enum.StrEnum`. `AGT087` (warn): thoughts
   (`include_thoughts=True`, a planner, a remote A2A agent) in a project graded by
   a judge metric, which reads them as the answer through 2.14.1; fix with
   `include_thoughts=False` for evals (`model-policy.md`). `AGT088` (info): a
   task marker with a ticket reference in an instruction or skill text, which
-  can send the agent on a detour; resolve or delete it.
+  can send the agent on a detour; resolve or delete it. `AGT089` (info): an
+  `McpInstructionProvider` without `arguments=`, which from 2.15.0 sends the
+  prompt no arguments (none filled from state); pass them if the prompt declares any.
 - **Two infos that read like style notes and are not.** `AGT083`: the model
   picks a skill from its name and description alone, so two descriptions in the
   same words let the broader skill take the other's requests; suggest rewording

@@ -44,8 +44,8 @@ def my_metric(
 
 The return may be an `EvaluationResult` **or** an awaitable of one:
 `_CustomMetricEvaluator` checks `inspect.isawaitable` and awaits it, so an
-`async def` works with no extra registration. **Coming after 2.14.1** (main,
-`67b217d00`): a sync function runs in `asyncio.to_thread`, several at once up to
+`async def` works with no extra registration. **New in 2.15.0**
+(`67b217d00`): a sync function runs in `asyncio.to_thread`, several at once up to
 `parallelism`, with no running event loop, so it must not touch shared mutable
 state or call `asyncio.get_running_loop()`.
 
@@ -233,7 +233,7 @@ Sources: `adk-python/src/google/adk/evaluation/custom_metric_evaluator.py`
 (the call signature, the awaitable handling, and the `threshold = None` line);
 `adk-python/src/google/adk/evaluation/evaluator.py` (`EvaluationResult`,
 `PerInvocationResult`, `EvalStatus`);
-`custom_metric_evaluator.py` at main `efc7717bf` (`asyncio.to_thread`, `67b217d00`);
+`custom_metric_evaluator.py` at main `efc7717bf` (`asyncio.to_thread`, `67b217d00`, in 2.15.0);
 `adk-python/src/google/adk/evaluation/eval_metrics.py` (`EvalMetric`,
 `BaseCriterion`, `MetricInfo`, `MetricValueInfo`, `Interval`);
 `adk-python/src/google/adk/evaluation/eval_config.py` (`CustomMetricConfig`:

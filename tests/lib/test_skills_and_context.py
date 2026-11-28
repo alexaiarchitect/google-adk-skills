@@ -428,7 +428,7 @@ def test_assertion_fields_cover_the_recipes_types():
     assert set(ASSERTION_FIELDS) == {
         "contains_product", "price_under", "tool_called", "no_hallucination", "mentions_price",
         "mentions_field", "response_not_empty", "response_min_length", "graceful_no_results",
-        "skill_covers"}
+        "skill_covers", "regex_match", "json_valid", "status_code"}
 
 
 @pytest.mark.skipif(not RECIPES_RETAIL.is_dir(), reason="no adk-recipes checkout")
@@ -481,6 +481,6 @@ def test_a_212_run_without_the_split_has_none(fixtures):
     assert run.duration_means() == {}
 
 
-def test_the_target_release_is_2_14():
-    assert ADK_TARGET == "2.14"
+def test_the_target_release_is_2_15():
+    assert ADK_TARGET == "2.15"
     assert "unload_skill" in SKILL_TOOL_NAMES

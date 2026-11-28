@@ -3,7 +3,7 @@
 Each line of a submitted batch is reviewed by `review_claim`, an LlmAgent run as
 a parallel worker. `max_parallel_workers=0` fails twice over (AGT085): ADK 2.14.1
 and earlier have no such LlmAgent field (`Extra inputs are not permitted`), and
-main after 2.14.1 (`5e4f0e18c`) requires at least 1. The function node
+2.15.0 and later (`5e4f0e18c`) requires at least 1. The function node
 `normalize_line` caps its own workers, which `@node` has accepted since 2.4.0,
 and must stay silent. Raises at import on every runner, by design.
 """

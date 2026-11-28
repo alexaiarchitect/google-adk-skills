@@ -85,10 +85,10 @@ through on a 2.14+ runner and refuse them on an older one (exit 2, with the
 `--runs` alternative). `--runs N` is still the portable batch: it repeats the
 whole call on every version and keeps one result file per run, which is what
 `pass_at_k.py` and `compare_runs.py` read. Through 2.13.0 `multi_run_config` and
-`parallelism` are dropped silently (`CFG072`, `CFG077`). Main after 2.14.1
+`parallelism` are dropped silently (`CFG072`, `CFG077`). 2.15.0
 (`5c7a8297e`) adds `pass_at_k` / `pass_hat_k` cross-run criteria, informational
-without a threshold (`run_evals.py --print-detailed-results` shows them); 2.14.0
-refuses them (`CFG078`).
+without a threshold and shown in the default summary; 2.14.0 and 2.14.1
+refuse them (`CFG078`).
 
 ## Cost, before you spend it
 
@@ -160,7 +160,7 @@ Sources: this plugin's `run_registry.py` and `run_evals.py`;
 `adk-python: cli/cli_tools_click.py` (the exit-code fix is commit `c2ff634`, in
 `v2.13.0`; bare `adk eval` measured at exit 0 on 2.12.0 and exit 1 on 2.13.0 with
 a failing case), `cli/cli_eval.py`, `evaluation/eval_config.py` (multi-run
-`7f3517e` and `parallelism` `e9e8f6156`, in 2.14.0; pass-k `5c7a8297e` on main `efc7717bf`),
+`7f3517e` and `parallelism` `e9e8f6156`, in 2.14.0; pass-k `5c7a8297e` on main `efc7717bf`, in 2.15.0),
 `evaluation/agent_evaluator.py`; "Evaluating AI agents: moving past the vibe
 check", Google Developers Blog,
 https://developers.googleblog.com/evaluating-ai-agents-moving-past-the-vibe-check/

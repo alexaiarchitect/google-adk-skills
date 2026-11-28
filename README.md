@@ -1,7 +1,7 @@
 # `adk` — Claude Code skills for Google ADK agents and evaluations
 
 Eleven skills for building, reviewing and evaluating Google Agent Development Kit
-(Python) agents. Checked against **ADK 2.14** (2.14.1); 2.9 compatible. Python is where
+(Python) agents. Checked against **ADK 2.15** (2.15.0); 2.9 compatible. Python is where
 ADK's evaluation tooling lives, so these skills apply even when the production
 service is written in Go, Java, TypeScript or Kotlin: the evals stay in Python.
 
@@ -105,54 +105,49 @@ the loader on every version (`ENV015`); memory tools inside an `AgentTool`
 search a fresh, empty store through 2.13.0 and the parent's memory from 2.14.0
 (`AGT082`). Those warn only when the runner is 2.13.0 or older.
 
-**Still broken on 2.14.1.** A multi-turn case whose turns carry different rubric
-lists is scored against the last turn's list, so an earlier turn's failing
-rubric vanishes and the case can pass (`EVS121`, with `EVS122` for a `rubric_id`
-repeated between case and turn); `LlmAgent(max_parallel_workers=...)` is refused
-at construction (`AGT085`). Both are fixed only on main after 2.14.1, whose
-`version.py` also reads 2.14.1, so pass `--adk-version main` for such a build.
-
 **Four checks added for 2.14.** `AGT086` (error): an `Enum`-typed tool parameter
 compared with a string or `json.dumps`-ed; 2.14.0 passes the enum member, so the
 comparison is always false. `AGT087` (warn): `include_thoughts=True`, a
 `PlanReActPlanner` or a remote A2A agent in a project graded by a judge metric,
 which reads the reasoning as part of the answer through 2.14.1. `CFG078`:
-`pass_at_k` / `pass_hat_k` cross-run criteria, which only main after 2.14.1
-reads and which make 2.14.0 and 2.14.1 refuse the whole config. `AGT088` (info): a task
-marker with a ticket reference in an instruction or a skill's text, which can
-send the agent on a detour.
+`pass_at_k` / `pass_hat_k` cross-run criteria, which make 2.14.0 and 2.14.1
+refuse the whole config. `AGT088` (info): a task marker with a ticket reference
+in an instruction or a skill's text, which can send the agent on a detour.
+`AGT003` also catches `http_options.base_url` in `generate_content_config`, and
+`AGT084` knows Gemini 4 ids.
 
-**Main through 2026-11-10 (`efc7717bf`).** Main adds a
-`tool_parameter_match` metric that gives tool arguments partial credit, with
-per-argument matchers such as a numeric tolerance. No release through 2.14.1 registers it,
-so it reads NOT_EVALUATED there; `CFG079` flags it as an error on a release and
-checks its `match_type` and argument matchers on main. The pages also note the
-other main-only changes that touch evals (every case keeps its session details,
-sync metric functions run in worker threads, environments receive the calling
-context), and the scaffold's `.env.example` now says the YAML loader's
-experimental warning is gone in 2.14.0.
+**New in 2.15.0 (2026-11-19, `802db43ab`).** Every fix the pages used to track
+on main shipped. A multi-turn case is scored against each turn's own rubric list
+(`EVS121` drops to info); `LlmAgent(max_parallel_workers=...)` exists (`AGT085`
+flags only a value below 1 or a missing `parallel_worker=True`); judges skip
+thought parts (`AGT087` info); an expected call with no `args` key matches a
+recorded `{}` and ADK's own confirmation calls are dropped from both sides
+(`EVS123`, `EVS124` info). `pass_at_k` / `pass_hat_k` cross-run criteria load
+(`CFG078` checks `k` against the run count), and `adk eval` prints a per-case
+multi-run table with each case's pass-k values and every criterion's mean over
+the set by default (no `--print_detailed_results` needed), and persists per-case
+`multi_run_case_summaries` in the result file. `tool_parameter_match` gives
+tool arguments partial credit (`CFG079` checks its `match_type` and matchers).
+Every case keeps its session details, sync metric functions run in worker
+threads, environments receive the calling context, gain a per-user or
+per-session scope and name their working directory from the first request, a
+buffered session service writes events in the background, a pre-created
+`cached_content` seeds caching from turn 1, and dynamic instructions leave the
+system instruction by default. Also new: Gemini 4 models get thinking levels
+instead of default token budgets in the optimizers, simulators and semantic
+argument matcher; the Gemini API defaults to `v1beta`; a model that refuses
+explicit caching warns once and is not retried; the Visual Agent Builder is
+removed. One new check: `AGT089` (info), an `McpInstructionProvider` without
+`arguments=`, which from 2.15.0 sends the prompt no arguments instead of filling
+them from session state. Without a probed runner the checks now assume 2.15; pass
+`--adk-version 2.14.1` for a project still on 2.14.x.
 
-**2.14.1, and main through 2026-11-14 (`287c0b0e6`).** 2.14.1 ships only an
-Agent Engine tracing fix, so every main-only fix above is still unreleased and
-the checks treat 2.14.1 like 2.14.0 (pass `--adk-version main` for a main
-build, which also reports 2.14.1). Two evalset shapes score 0.0 on every release
-and pass on main: an expected call with no `args` key against a recorded `{}`
-(`EVS123`, warn: write `"args": {}`), and a confirmation-gated tool expected
-without the `adk_request_confirmation` call ADK records after it, under EXACT
-(`EVS124`). `AGT003` now also catches `http_options.base_url` in
-`generate_content_config`, and `AGT084` knows Gemini 4 ids. Main also persists
-multi-run summaries in the result file and prints a pass-rate table by default.
-
-**Main through 2026-11-17 (`13b6ae89c`); no new release.** Main prints, under
-each eval set's counts, the mean of every cross-run criterion over the set's
-cases (`pass_rate: 0.75 (mean over 2 cases)`); it is not persisted, so
-`summarize_results.py` and `pass_at_k.py` print the same lines on every version.
-Sandbox environments now name their working directory from the first request
-(only `LocalEnvironment` waits for `initialize`), environments gain a per-user or
-per-session scope, a pre-created `cached_content` seeds caching from turn 1,
-dynamic instructions from `load_artifacts` / `load_mcp_resource` leave the system
-instruction by default, and a buffered session service writes events in the
-background. The pages that describe each one say what 2.14.1 does instead.
+**Main after 2.15.0 (`2b90353cd`).** A `GroundingPlugin` checks each final text
+answer against fixed facts and attaches citations (2.15.0 ships only its
+client); a failed workflow child is retried in place under `Workflow.retry_config`;
+and the 2.15.0 change that saved streamed `RemoteA2aAgent` output without
+`last_chunk` is reverted. A main build also reports 2.15.0, so pass
+`--adk-version main` for one.
 
 **Two quiet costs the review names.** Two skills on one agent described in
 mostly the same words (`AGT083`): the model picks a skill from its name and
@@ -174,13 +169,13 @@ Anything that actually runs ADK resolves an interpreter in this order:
 1. `$ADK_PYTHON`
 2. a virtualenv at or above the agent
 3. the interpreter owning an `adk` on `PATH`
-4. `uv run --with "google-adk[eval]==2.14.*"`
+4. `uv run --with "google-adk[eval]==2.15.*"`
 
 ```bash
 # either
 brew install uv
 # or
-python3 -m venv .venv && .venv/bin/pip install "google-adk[eval]==2.14.*"
+python3 -m venv .venv && .venv/bin/pip install "google-adk[eval]==2.15.*"
 export ADK_PYTHON=.venv/bin/python
 ```
 
@@ -212,7 +207,8 @@ Pages that fold a Google article into the plugin's own commands (the first five
 added in the 2.13 sync, the next five in the sync with main after 2.13.0, the
 next three in the sync with main through 2026-11-02, the next four in the sync
 with main through 2026-11-04, the next two in the sync with main through
-2026-11-05, the next one in the 2.14 sync, the last two in the 2.14.1 sync):
+2026-11-05, the next one in the 2.14 sync, the next two in the 2.14.1 sync, the last two
+in the 2.15 sync):
 
 | Page | Covers |
 |---|---|
@@ -241,6 +237,7 @@ with main through 2026-11-04, the next two in the sync with main through
 | `skills/eval-analyze/references/improvement-loop.md` | automated prompt or skill search: paired candidate and baseline runs, a holdout the search never sees, the answer leak, plateaus and slow model windows; held-out cases in `merge-gates.md` |
 | `skills/agent-create/references/context-engineering.md` | pruning what the agent reads: task markers for closed tickets, obsolete specs and stale docs in instructions and skill references cause unprompted detours; check the ticket and file history before deleting (`AGT088`; also `skills-and-progressive-disclosure.md`, `diagnosis.md`) |
 | `skills/eval-create/references/case-taxonomy.md` | injected-instruction cases: a tool result that carries an instruction, graded on the final state by a deterministic check, each run labelled never read, resisted or carried out; a benign baseline first (`behavioral-tests.md`); detection reported over carried-out and over all harmful runs, no-result sessions apart (`eval-analyze` `reliability.md`); tiered layers in `agent-create` `app-and-plugins.md` |
+| `skills/agent-create/references/app-and-plugins.md` | semantic policies at the gateway: dry-run first, a description on every tool, the facts a policy needs in the instruction, hard bounds kept in a callback (also `eval-ready-architecture.md`); cross-cloud anomaly findings as tool-scoping rules: rate-limit listing tools, check refund arguments against pasted override text (`eval-create` `behavioral-tests.md`), the telemetry setup for agents outside Google Cloud (`agent-debug` `evidence.md`, `eval-ci` `maturity.md`) |
 | `skills/agent-debug/references/evidence.md` | production sessions in BigQuery: full tool-invocation trees and per-turn token splits from `BigQueryAgentAnalyticsPlugin`; deciding what conversation content is logged (`agent-create` `app-and-plugins.md`); eval results beside production telemetry and clustered recurring failures (`eval-analyze` `improvement-loop.md`) |
 
 The `adk-recipes` three-layer layout and its plugin-skill `EVAL.yaml` format are
@@ -291,7 +288,7 @@ checked.
 The context-caching, eval-engineering, shadow-rollout, merge-gates,
 behavioural-tests, skills, context-engineering, layouts, improvement-loop,
 user-simulation, case-taxonomy, state-and-memory, workflows, maturity,
-rubric-authoring, live-agents, workflow-graphs, app-and-plugins, model-policy, environment, evidence and reliability pages draw on
+rubric-authoring, live-agents, workflow-graphs, app-and-plugins, eval-ready-architecture, model-policy, environment, evidence and reliability pages draw on
 Google-authored articles (on context caching in agent harnesses, continuous
 evaluation, eval-driven development at Firebase, moving past the vibe check,
 harness engineering, building ADK agents with skills, context-aware multi-agent
@@ -304,7 +301,8 @@ cross-language A2A teams, governed self-evolving agents, evaluating agent
 skills, cost per task with classifier routing, Physical-Engineering's Last Exam,
 the Google Cloud Developer plugin, optimising ADK's own codebase overnight,
 an agent skill optimizer, agent distraction by stale code comments, a hands-on
-guide to agent anomaly detection, and sizing node pools for agent sessions),
+guide to agent anomaly detection, sizing node pools for agent sessions,
+anomaly detection for agents on other clouds, and semantic governance policies),
 paraphrased and cited by title and URL; the list is in `THIRD_PARTY_NOTICES.md`.
 
 The evaluation practices described here — trajectory over final answer, the case

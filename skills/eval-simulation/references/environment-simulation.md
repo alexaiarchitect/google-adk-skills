@@ -62,7 +62,7 @@ EnvironmentSimulationConfig(
 
 | Field | Where | Notes |
 |---|---|---|
-| `simulation_model` | config | analyses tools and generates mocks. ADK defaults it to `gemini-2.5-flash`, which this plugin's policy (from `adk-recipes: AGENTS.md`) treats as retiring — set it explicitly |
+| `simulation_model` | config | analyses tools and generates mocks. ADK defaults it to `gemini-2.5-flash`, which this plugin's policy (from `adk-recipes: AGENTS.md`) treats as retiring — set it explicitly. From 2.15.0 a Gemini 4 `simulation_model` left on the default thinking config is sent `thinking_level=MEDIUM` instead of the 10240-token budget (`36ac021eb`) |
 | `environment_data` | config | a JSON *string* of domain context (a database snapshot) fed to mock generation |
 | `tracing` | config | a JSON *string* of a prior run, for mock generation with history |
 | `tool_name` | tool | must match the registered tool name exactly; duplicates are rejected |
@@ -204,23 +204,23 @@ InjectionConfig(
 - `ENVIRONMENT_SIMULATION` is STABLE in 2.14.0 and its classes lose the warning;
   the matcher itself stays experimental (`TOOL_ARGS_MATCHER`, on by default).
 - In 2.14.0 nothing else uses the matcher: `tool_trajectory_avg_score` still
-  compares arguments exactly. Main after 2.14.1 also drives a metric with it,
+  compares arguments exactly. 2.15.0 also drives a metric with it,
   `tool_parameter_match` (`04ba41209`, `CFG079`; `/adk:eval-criteria`
-  `metric-catalog.md`).
+  `metric-catalog.md`), and sends a Gemini 4 `semantic` matcher
+  `thinking_level=LOW` when its thinking config is the default (`fa7b20458`).
 
-On 2.13.0 `InjectionConfig` silently ignores `args_matcher` (exact `match_args` only),
-and `google.adk.tools.tool_args_matcher` does not import.
+On 2.13.0 `InjectionConfig` silently ignores `args_matcher` (exact `match_args` only), and `google.adk.tools.tool_args_matcher` does not import.
 
-## Coming after 2.14.1 (unreleased main, checked at `13b6ae89c`): `ctx`, scope and `working_dir` on environments
+## New in 2.15.0: `ctx`, scope and `working_dir` on environments
 
 Not simulation, but it reaches the same projects. `BaseEnvironment` (`google.adk.environment`, the
 workspace behind `EnvironmentToolset` and skills) passes the calling `Context` to `initialize`,
 `execute`, `read_file`, `read_file_stream` and `write_file` as a keyword-only `*, ctx=None`
-(`1bd22e34d`). A subclass whose overrides lack it keeps working on main, but defining the class
+(`1bd22e34d`). A subclass whose overrides lack it keeps working on 2.15.0, but defining the class
 warns: ``DeprecationWarning: <Class> overrides initialize, read_file, write_file without a `ctx`
 keyword argument. Add `*, ctx=None` to the signature; ...``. The toolsets initialise the environment
 from each tool call, with that call's context (`61efa3003`), once per `scope` (`691ecbeed`):
-`EnvironmentScope.SHARED` (default), `USER` or `SESSION`. A `USER` or `SESSION` environment called
+`EnvironmentScope.SHARED` (default), `USER` or `SESSION` (`google.adk.environment`; 2.14.1 has none). A `USER` or `SESSION` environment called
 without a session raises ``ValueError: <Class> has the <scope> scope, so it can only be initialized
 with a context that has a session.``; a close never overlaps an `initialize`, and an `initialize`
 exception reaches `on_tool_error_callback` like any tool exception. `working_dir` is no longer
@@ -246,4 +246,4 @@ Sources: `adk-python: tools/environment_simulation/` (`environment_simulation_{c
 STABLE, `TOOL_ARGS_MATCHER` EXPERIMENTAL default on; no module under `evaluation/`
 imports the matcher). The `gemini-2.5-flash` policy is this plugin's, sourced from `adk-recipes: AGENTS.md`, not from ADK —
 ADK still defaults `simulation_model` to it. `environment/_base_environment.py`
-and `tools/environment/_environment_toolset.py` read at main `efc7717bf` (`1bd22e34d`); `61efa3003` (`_environment_toolset.py`, `_utils.py`, `skill_toolset.py`) read at main `287c0b0e6`, the warning measured there; `d05e48203` (`working_dir`) and `691ecbeed` (`EnvironmentScope`, `tools/environment/_utils.py`) measured at main `13b6ae89c` and on 2.14.1.
+and `tools/environment/_environment_toolset.py` read at main `efc7717bf` (`1bd22e34d`); `61efa3003` (`_environment_toolset.py`, `_utils.py`, `skill_toolset.py`) read at main `287c0b0e6`, the warning measured there; `d05e48203` (`working_dir`) and `691ecbeed` (`EnvironmentScope`, `tools/environment/_utils.py`) measured at main `13b6ae89c` and on 2.14.1, re-checked on the 2.15.0 wheel (`802db43ab`); the Gemini 4 thinking levels (`36ac021eb`, `utils/model_name_utils.py`, `environment_simulation_engine.py`; `fa7b20458`, `_semantic_arg_matcher.py`) read at `802db43ab`.

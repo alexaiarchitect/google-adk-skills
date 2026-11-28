@@ -52,7 +52,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--config", help="the eval config to check")
     parser.add_argument("--adk-version",
                         help="the ADK version these evals will run on; without it the "
-                             "version-specific checks assume the 2.14 target")
+                             "version-specific checks assume the 2.15 target")
     parser.add_argument("--format", choices=("json", "md"), default="md")
     parser.add_argument("--json", action="store_const", const="json", dest="format")
     args = parser.parse_args(argv)
