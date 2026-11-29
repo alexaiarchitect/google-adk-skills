@@ -50,17 +50,27 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from adk_skills.evalset import (  # noqa: E402
-    LoadedEvalSet, case_category, iter_invocations, load_evalset,
-    sanitize_eval_set_id, stats, text_of, tool_sequence, validate_evalset,
+from adk_skills.evalset import (
+    LoadedEvalSet,
+    case_category,
+    iter_invocations,
+    load_evalset,
+    sanitize_eval_set_id,
+    stats,
+    text_of,
+    tool_sequence,
+    validate_evalset,
 )
-from adk_skills.layout import detect_layout  # noqa: E402
-from adk_skills.registry import frozen_suites_for  # noqa: E402
-from adk_skills.report import (  # noqa: E402
-    EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport,
+from adk_skills.layout import detect_layout
+from adk_skills.registry import frozen_suites_for
+from adk_skills.report import (
+    EXIT_FINDINGS,
+    EXIT_OK,
+    EXIT_USAGE,
+    GapReport,
 )
-from adk_skills.templating import WritePlan, dumps_json  # noqa: E402
-from adk_skills.tools_ast import extract_module, tool_resolver  # noqa: E402
+from adk_skills.templating import WritePlan, dumps_json
+from adk_skills.tools_ast import extract_module, tool_resolver
 
 LEGACY_HINT = (
     "legacy list format: converting it is lossy enough to be its own step. "
@@ -71,6 +81,7 @@ LEGACY_HINT = (
 # ---------------------------------------------------------------------------
 # resolving which file(s) to work on
 # ---------------------------------------------------------------------------
+
 
 def collect_evalsets(path: str, explicit: str | None) -> tuple[list[str], Any]:
     """Every evalset in scope, plus the layout it was found through."""
@@ -119,6 +130,7 @@ def existing_ids(doc: dict[str, Any]) -> set[str]:
 # validation of a mutated document
 # ---------------------------------------------------------------------------
 
+
 def revalidate(path: str, doc: dict[str, Any], layout: Any) -> GapReport:
     """Check the result of an edit the same way eval-review would."""
     report = GapReport(subject=path, skill="eval-create")
@@ -146,6 +158,7 @@ def revalidate(path: str, doc: dict[str, Any], layout: Any) -> GapReport:
 # read-only subcommands
 # ---------------------------------------------------------------------------
 
+
 def case_row(case: dict[str, Any]) -> dict[str, Any]:
     eval_id = str(case.get("eval_id", "?"))
     turns = list(iter_invocations(case))
@@ -161,10 +174,9 @@ def case_row(case: dict[str, Any]) -> dict[str, Any]:
 
 
 def cmd_list(args: argparse.Namespace) -> int:
-    candidates, layout = collect_evalsets(args.path, args.evalset)
+    candidates, _layout = collect_evalsets(args.path, args.evalset)
     if not candidates:
-        print("error: no evalset found; pass --evalset or a path that holds one",
-              file=sys.stderr)
+        print("error: no evalset found; pass --evalset or a path that holds one", file=sys.stderr)
         return EXIT_USAGE
 
     files: list[dict[str, Any]] = []
@@ -178,20 +190,24 @@ def cmd_list(args: argparse.Namespace) -> int:
             continue
         doc = loaded.doc
         rows = [case_row(c) for c in doc.get("eval_cases") or [] if isinstance(c, dict)]
-        files.append({
-            "evalset": candidate,
-            "eval_set_id": doc.get("eval_set_id"),
-            "stats": stats(doc),
-            "cases": rows,
-        })
+        files.append(
+            {
+                "evalset": candidate,
+                "eval_set_id": doc.get("eval_set_id"),
+                "stats": stats(doc),
+                "cases": rows,
+            }
+        )
 
     if args.json:
         print(json.dumps({"files": files, "by_category": args.by_category}, indent=2))
         return EXIT_OK
 
     for entry in files:
-        print(f"# {Path(entry['evalset']).name}"
-              + (f"  ({entry.get('eval_set_id')})" if entry.get("eval_set_id") else ""))
+        print(
+            f"# {Path(entry['evalset']).name}"
+            + (f"  ({entry.get('eval_set_id')})" if entry.get("eval_set_id") else "")
+        )
         if entry.get("error"):
             print(f"  ! {entry['error']}")
             print()
@@ -206,18 +222,22 @@ def cmd_list(args: argparse.Namespace) -> int:
             for category in sorted(grouped):
                 print(f"  {category} ({len(grouped[category])})")
                 for row in grouped[category]:
-                    print(f"    {row['eval_id']}  {row['turns']} turn(s)"
-                          f"  [{', '.join(row['tools']) or 'no tools'}]")
+                    print(
+                        f"    {row['eval_id']}  {row['turns']} turn(s)"
+                        f"  [{', '.join(row['tools']) or 'no tools'}]"
+                    )
         else:
             for row in rows:
-                print(f"  {row['eval_id']}  ({row['category']}, {row['turns']} turn(s))"
-                      f"  [{', '.join(row['tools']) or 'no tools'}]")
+                print(
+                    f"  {row['eval_id']}  ({row['category']}, {row['turns']} turn(s))"
+                    f"  [{', '.join(row['tools']) or 'no tools'}]"
+                )
         print()
     return EXIT_OK
 
 
 def cmd_show(args: argparse.Namespace) -> int:
-    candidates, layout = collect_evalsets(args.path, args.evalset)
+    candidates, _layout = collect_evalsets(args.path, args.evalset)
     loaded, problem = load_one(candidates, for_write=False)
     if loaded is None:
         # `show` can search several files, so only complain when nothing matched.
@@ -240,12 +260,14 @@ def cmd_show(args: argparse.Namespace) -> int:
     turns = []
     for position, invocation in enumerate(iter_invocations(case), start=1):
         data = invocation.get("intermediate_data") or {}
-        turns.append({
-            "turn": position,
-            "user": text_of(invocation.get("user_content")),
-            "reference": text_of(invocation.get("final_response")),
-            "tool_uses": data.get("tool_uses") or [],
-        })
+        turns.append(
+            {
+                "turn": position,
+                "user": text_of(invocation.get("user_content")),
+                "reference": text_of(invocation.get("final_response")),
+                "tool_uses": data.get("tool_uses") or [],
+            }
+        )
     payload = {
         "evalset": loaded.path,
         "index": index,
@@ -261,11 +283,15 @@ def cmd_show(args: argparse.Namespace) -> int:
         print(json.dumps(payload, indent=2))
         return EXIT_OK
 
-    print(f"{args.eval_id}  ({payload['category']})  in {Path(loaded.path).name} "
-          f"at eval_cases[{index}]")
+    print(
+        f"{args.eval_id}  ({payload['category']})  in {Path(loaded.path).name} "
+        f"at eval_cases[{index}]"
+    )
     session = payload["session_input"] or {}
-    print(f"session: app_name={session.get('app_name')!r} user_id={session.get('user_id')!r} "
-          f"state keys={sorted((session.get('state') or {}))}")
+    print(
+        f"session: app_name={session.get('app_name')!r} user_id={session.get('user_id')!r} "
+        f"state keys={sorted(session.get('state') or {})}"
+    )
     if payload["conversation_scenario"]:
         scenario = payload["conversation_scenario"]
         print("scenario:")
@@ -289,6 +315,7 @@ def cmd_show(args: argparse.Namespace) -> int:
 # frozen suites
 # ---------------------------------------------------------------------------
 
+
 def frozen_refusal(args: argparse.Namespace, paths: list[str], what: str) -> int | None:
     """EVS120: stop before touching an evalset a frozen suite owns.
 
@@ -304,34 +331,40 @@ def frozen_refusal(args: argparse.Namespace, paths: list[str], what: str) -> int
         return None
     if getattr(args, "unfreeze", False):
         for path, names, registry in hits:
-            print(f"note: EVS120 overridden by --unfreeze: {Path(path).name} is in frozen "
-                  f"suite(s) {', '.join(names)} ({registry}); this revises the baseline",
-                  file=sys.stderr)
+            print(
+                f"note: EVS120 overridden by --unfreeze: {Path(path).name} is in frozen "
+                f"suite(s) {', '.join(names)} ({registry}); this revises the baseline",
+                file=sys.stderr,
+            )
         return None
     report = GapReport(subject=str(args.path), skill="eval-create")
     for path, names, registry in hits:
         report.add(
-            "EVS120", "error", "evalset",
+            "EVS120",
+            "error",
+            "evalset",
             f"{what} would change {Path(path).name}, which belongs to frozen suite(s) "
             f"{', '.join(names)} in {registry}",
             path=path,
-            fix="a frozen suite is the golden baseline: add a new case instead of editing "
+            fix=(
+                "a frozen suite is the golden baseline: add a new case instead of editing "
                 "this one. If the baseline itself must change, re-run with --unfreeze and "
-                "record why in the commit, then re-baseline the comparison",
+                "record why in the commit, then re-baseline the comparison"
+            ),
             source="skills/eval-run/scripts/run_registry.py (frozen suites)",
         )
     if args.json:
         print(json.dumps({"refused": True, "validation": [report.to_dict()]}, indent=2))
     else:
         print(report.to_md(), file=sys.stderr)
-        print("refused: pass --unfreeze to revise a frozen baseline deliberately",
-              file=sys.stderr)
+        print("refused: pass --unfreeze to revise a frozen baseline deliberately", file=sys.stderr)
     return EXIT_USAGE
 
 
 # ---------------------------------------------------------------------------
 # mutating subcommands
 # ---------------------------------------------------------------------------
+
 
 def finish(
     args: argparse.Namespace,
@@ -344,12 +377,17 @@ def finish(
     written = [] if args.dry_run else plan.apply()
 
     if args.json:
-        print(json.dumps({
-            "summary": summary,
-            "write_plan": plan.to_dict(),
-            "written": written,
-            "validation": [r.to_dict() for r in reports],
-        }, indent=2))
+        print(
+            json.dumps(
+                {
+                    "summary": summary,
+                    "write_plan": plan.to_dict(),
+                    "written": written,
+                    "validation": [r.to_dict() for r in reports],
+                },
+                indent=2,
+            )
+        )
     else:
         for line in summary.get("lines", []):
             print(line)
@@ -382,9 +420,11 @@ def cmd_rename(args: argparse.Namespace) -> int:
     if refused is not None:
         return refused
     if args.new_id in existing_ids(doc):
-        print(f"error: {args.new_id!r} already names a case in {Path(loaded.path).name}. "
-              "An eval id addresses a specification; pick a name that is free.",
-              file=sys.stderr)
+        print(
+            f"error: {args.new_id!r} already names a case in {Path(loaded.path).name}. "
+            "An eval id addresses a specification; pick a name that is free.",
+            file=sys.stderr,
+        )
         return EXIT_FINDINGS
 
     index, case = hit
@@ -396,17 +436,32 @@ def cmd_rename(args: argparse.Namespace) -> int:
             invocation["invocation_id"] = f"{args.new_id}_turn_{position}"
 
     plan = WritePlan()
-    plan.add(loaded.path, dumps_json(doc), force=True,
-             reason=f"renames eval_cases[{index}] {args.eval_id} -> {args.new_id}")
+    plan.add(
+        loaded.path,
+        dumps_json(doc),
+        force=True,
+        reason=f"renames eval_cases[{index}] {args.eval_id} -> {args.new_id}",
+    )
     report = revalidate(loaded.path, doc, layout)
-    return finish(args, plan=plan, summary={
-        "action": "rename", "evalset": loaded.path,
-        "from": args.eval_id, "to": args.new_id,
-        "category_before": case_category(args.eval_id),
-        "category_after": case_category(args.new_id),
-        "lines": [f"{args.eval_id} -> {args.new_id} "
-                  f"({case_category(args.eval_id)} -> {case_category(args.new_id)})"],
-    }, reports=[report])
+    return finish(
+        args,
+        plan=plan,
+        summary={
+            "action": "rename",
+            "evalset": loaded.path,
+            "from": args.eval_id,
+            "to": args.new_id,
+            "category_before": case_category(args.eval_id),
+            "category_after": case_category(args.new_id),
+            "lines": [
+                (
+                    f"{args.eval_id} -> {args.new_id} "
+                    f"({case_category(args.eval_id)} -> {case_category(args.new_id)})"
+                )
+            ],
+        },
+        reports=[report],
+    )
 
 
 def cmd_move(args: argparse.Namespace) -> int:
@@ -422,8 +477,7 @@ def cmd_move(args: argparse.Namespace) -> int:
         return EXIT_USAGE
 
     destination_path = Path(args.to)
-    refused = frozen_refusal(args, [loaded.path, str(destination_path)],
-                             f"moving {args.eval_id}")
+    refused = frozen_refusal(args, [loaded.path, str(destination_path)], f"moving {args.eval_id}")
     if refused is not None:
         return refused
     if destination_path.exists():
@@ -444,8 +498,10 @@ def cmd_move(args: argparse.Namespace) -> int:
         }
 
     if args.eval_id in existing_ids(destination):
-        print(f"error: {destination_path.name} already has a case named {args.eval_id!r}",
-              file=sys.stderr)
+        print(
+            f"error: {destination_path.name} already has a case named {args.eval_id!r}",
+            file=sys.stderr,
+        )
         return EXIT_FINDINGS
 
     index, case = hit
@@ -453,19 +509,28 @@ def cmd_move(args: argparse.Namespace) -> int:
     destination.setdefault("eval_cases", []).append(case)
 
     plan = WritePlan()
-    plan.add(loaded.path, dumps_json(source), force=True,
-             reason=f"removes {args.eval_id} (moved out)")
-    plan.add(destination_path, dumps_json(destination), force=True,
-             reason=f"receives {args.eval_id}")
+    plan.add(
+        loaded.path, dumps_json(source), force=True, reason=f"removes {args.eval_id} (moved out)"
+    )
+    plan.add(
+        destination_path, dumps_json(destination), force=True, reason=f"receives {args.eval_id}"
+    )
     reports = [
         revalidate(loaded.path, source, layout),
         revalidate(str(destination_path), destination, layout),
     ]
-    return finish(args, plan=plan, summary={
-        "action": "move", "eval_id": args.eval_id,
-        "from": loaded.path, "to": str(destination_path),
-        "lines": [f"{args.eval_id}: {Path(loaded.path).name} -> {destination_path.name}"],
-    }, reports=reports)
+    return finish(
+        args,
+        plan=plan,
+        summary={
+            "action": "move",
+            "eval_id": args.eval_id,
+            "from": loaded.path,
+            "to": str(destination_path),
+            "lines": [f"{args.eval_id}: {Path(loaded.path).name} -> {destination_path.name}"],
+        },
+        reports=reports,
+    )
 
 
 def cmd_remove(args: argparse.Namespace) -> int:
@@ -483,21 +548,37 @@ def cmd_remove(args: argparse.Namespace) -> int:
     refused = frozen_refusal(args, [loaded.path], f"removing {args.eval_id}")
     if refused is not None:
         return refused
-    index, case = hit
+    index, _case = hit
     doc["eval_cases"].pop(index)
 
     plan = WritePlan()
-    plan.add(loaded.path, dumps_json(doc), force=True,
-             reason=f"removes eval_cases[{index}] {args.eval_id}")
+    plan.add(
+        loaded.path,
+        dumps_json(doc),
+        force=True,
+        reason=f"removes eval_cases[{index}] {args.eval_id}",
+    )
     report = revalidate(loaded.path, doc, layout)
-    lines = [f"- {args.eval_id} ({case_category(args.eval_id)}) removed; "
-             f"{len(doc['eval_cases'])} case(s) left"]
+    lines = [
+        (
+            f"- {args.eval_id} ({case_category(args.eval_id)}) removed; "
+            f"{len(doc['eval_cases'])} case(s) left"
+        )
+    ]
     if not doc["eval_cases"]:
         lines.append("the evalset now asserts nothing; add a case before running it")
-    return finish(args, plan=plan, summary={
-        "action": "remove", "evalset": loaded.path, "eval_id": args.eval_id,
-        "remaining": len(doc["eval_cases"]), "lines": lines,
-    }, reports=[report])
+    return finish(
+        args,
+        plan=plan,
+        summary={
+            "action": "remove",
+            "evalset": loaded.path,
+            "eval_id": args.eval_id,
+            "remaining": len(doc["eval_cases"]),
+            "lines": lines,
+        },
+        reports=[report],
+    )
 
 
 def duplicate_signature(case: dict[str, Any]) -> str:
@@ -513,17 +594,19 @@ def duplicate_signature(case: dict[str, Any]) -> str:
         ]
         turns.append((text_of(invocation.get("user_content")).strip(), tuple(calls)))
     scenario = case.get("conversation_scenario") or {}
-    return json.dumps({
-        "turns": turns,
-        "scenario": [scenario.get("starting_prompt"), scenario.get("conversation_plan")],
-    }, sort_keys=True)
+    return json.dumps(
+        {
+            "turns": turns,
+            "scenario": [scenario.get("starting_prompt"), scenario.get("conversation_plan")],
+        },
+        sort_keys=True,
+    )
 
 
 def cmd_dedupe(args: argparse.Namespace) -> int:
     candidates, layout = collect_evalsets(args.path, args.evalset)
     if not candidates:
-        print("error: no evalset found; pass --evalset or a path that holds one",
-              file=sys.stderr)
+        print("error: no evalset found; pass --evalset or a path that holds one", file=sys.stderr)
         return EXIT_USAGE
 
     groups: dict[str, list[tuple[str, str]]] = {}
@@ -542,8 +625,11 @@ def cmd_dedupe(args: argparse.Namespace) -> int:
 
     duplicates = [members for members in groups.values() if len(members) > 1]
     payload_groups = [
-        {"keep": members[0][1], "keep_in": members[0][0],
-         "drop": [{"eval_id": eid, "evalset": path} for path, eid in members[1:]]}
+        {
+            "keep": members[0][1],
+            "keep_in": members[0][0],
+            "drop": [{"eval_id": eid, "evalset": path} for path, eid in members[1:]],
+        }
         for members in duplicates
     ]
 
@@ -556,19 +642,32 @@ def cmd_dedupe(args: argparse.Namespace) -> int:
 
     if not args.apply:
         if args.json:
-            print(json.dumps({"action": "dedupe", "duplicate_groups": payload_groups,
-                              "removed": [], "applied": False}, indent=2))
+            print(
+                json.dumps(
+                    {
+                        "action": "dedupe",
+                        "duplicate_groups": payload_groups,
+                        "removed": [],
+                        "applied": False,
+                    },
+                    indent=2,
+                )
+            )
         else:
             print(f"{len(duplicates)} duplicate group(s):")
             for group in payload_groups:
                 dropped = ", ".join(d["eval_id"] for d in group["drop"])
                 print(f"  keep {group['keep']}  ->  duplicate of it: {dropped}")
             print()
-            print("Two cases with the same input and the same expected calls cost twice "
-                  "and prove once. Re-run with --apply to keep the first of each group.")
+            print(
+                "Two cases with the same input and the same expected calls cost twice "
+                "and prove once. Re-run with --apply to keep the first of each group."
+            )
         return EXIT_FINDINGS
 
-    touched_files = sorted({entry["evalset"] for group in payload_groups for entry in group["drop"]})
+    touched_files = sorted(
+        {entry["evalset"] for group in payload_groups for entry in group["drop"]}
+    )
     refused = frozen_refusal(args, touched_files, "removing duplicate cases")
     if refused is not None:
         return refused
@@ -586,16 +685,29 @@ def cmd_dedupe(args: argparse.Namespace) -> int:
     reports: list[GapReport] = []
     for path in touched:
         count = sum(1 for entry in removed if entry["evalset"] == path)
-        plan.add(path, dumps_json(documents[path]), force=True,
-                 reason=f"removes {count} duplicate case(s)")
+        plan.add(
+            path,
+            dumps_json(documents[path]),
+            force=True,
+            reason=f"removes {count} duplicate case(s)",
+        )
         reports.append(revalidate(path, documents[path], layout))
 
-    return finish(args, plan=plan, summary={
-        "action": "dedupe", "duplicate_groups": payload_groups,
-        "removed": removed, "applied": True,
-        "lines": [f"- removed {entry['eval_id']} from {Path(entry['evalset']).name}"
-                  for entry in removed],
-    }, reports=reports)
+    return finish(
+        args,
+        plan=plan,
+        summary={
+            "action": "dedupe",
+            "duplicate_groups": payload_groups,
+            "removed": removed,
+            "applied": True,
+            "lines": [
+                f"- removed {entry['eval_id']} from {Path(entry['evalset']).name}"
+                for entry in removed
+            ],
+        },
+        reports=reports,
+    )
 
 
 def cmd_split(args: argparse.Namespace) -> int:
@@ -616,16 +728,20 @@ def cmd_split(args: argparse.Namespace) -> int:
     index, case = hit
     turns = list(iter_invocations(case))
     if len(turns) < 2:
-        print(f"error: {args.eval_id!r} has {len(turns)} turn(s); there is nothing to split. "
-              "Splitting separates the turns of a multi-turn case into one case each.",
-              file=sys.stderr)
+        print(
+            f"error: {args.eval_id!r} has {len(turns)} turn(s); there is nothing to split. "
+            "Splitting separates the turns of a multi-turn case into one case each.",
+            file=sys.stderr,
+        )
         return EXIT_USAGE
 
     new_ids = [f"{args.eval_id}_turn_{position}" for position in range(1, len(turns) + 1)]
     taken = sorted(set(new_ids) & existing_ids(doc))
     if taken:
-        print(f"error: these ids already exist in {Path(loaded.path).name}: {', '.join(taken)}",
-              file=sys.stderr)
+        print(
+            f"error: these ids already exist in {Path(loaded.path).name}: {', '.join(taken)}",
+            file=sys.stderr,
+        )
         return EXIT_FINDINGS
 
     parts: list[dict[str, Any]] = []
@@ -640,27 +756,40 @@ def cmd_split(args: argparse.Namespace) -> int:
             part["rubrics"] = json.loads(json.dumps(case["rubrics"]))
         parts.append(part)
 
-    doc["eval_cases"][index:index + 1] = parts
+    doc["eval_cases"][index : index + 1] = parts
 
     plan = WritePlan()
-    plan.add(loaded.path, dumps_json(doc), force=True,
-             reason=f"splits {args.eval_id} into {len(parts)} single-turn case(s)")
+    plan.add(
+        loaded.path,
+        dumps_json(doc),
+        force=True,
+        reason=f"splits {args.eval_id} into {len(parts)} single-turn case(s)",
+    )
     report = revalidate(loaded.path, doc, layout)
     lines = [f"{args.eval_id} -> " + ", ".join(new_ids)]
-    lines.append("each part keeps the original session_input, so state-dependent turns "
-                 "still start from the same place - check that a later turn does not "
-                 "depend on an earlier turn's answer")
-    return finish(args, plan=plan, summary={
-        "action": "split", "evalset": loaded.path, "eval_id": args.eval_id,
-        "parts": new_ids, "lines": lines,
-    }, reports=[report])
+    lines.append(
+        "each part keeps the original session_input, so state-dependent turns "
+        "still start from the same place - check that a later turn does not "
+        "depend on an earlier turn's answer"
+    )
+    return finish(
+        args,
+        plan=plan,
+        summary={
+            "action": "split",
+            "evalset": loaded.path,
+            "eval_id": args.eval_id,
+            "parts": new_ids,
+            "lines": lines,
+        },
+        reports=[report],
+    )
 
 
 def cmd_rebase_app_name(args: argparse.Namespace) -> int:
     candidates, layout = collect_evalsets(args.path, args.evalset)
     if not candidates:
-        print("error: no evalset found; pass --evalset or a path that holds one",
-              file=sys.stderr)
+        print("error: no evalset found; pass --evalset or a path that holds one", file=sys.stderr)
         return EXIT_USAGE
 
     plan = WritePlan()
@@ -671,9 +800,14 @@ def cmd_rebase_app_name(args: argparse.Namespace) -> int:
     would_change: list[str] = []
     for candidate in candidates:
         loaded = load_evalset(candidate)
-        if loaded.fmt == "evalset" and isinstance(loaded.doc, dict) and any(
-            isinstance(case, dict) and (case.get("session_input") or {}).get("app_name") != args.name
-            for case in loaded.doc.get("eval_cases") or []
+        if (
+            loaded.fmt == "evalset"
+            and isinstance(loaded.doc, dict)
+            and any(
+                isinstance(case, dict)
+                and (case.get("session_input") or {}).get("app_name") != args.name
+                for case in loaded.doc.get("eval_cases") or []
+            )
         ):
             would_change.append(candidate)
     refused = frozen_refusal(args, would_change, f"re-pointing app_name to {args.name!r}")
@@ -697,8 +831,12 @@ def cmd_rebase_app_name(args: argparse.Namespace) -> int:
                 session["app_name"] = args.name
                 touched += 1
         if touched:
-            plan.add(candidate, dumps_json(doc), force=True,
-                     reason=f"sets session_input.app_name to {args.name!r} on {touched} case(s)")
+            plan.add(
+                candidate,
+                dumps_json(doc),
+                force=True,
+                reason=f"sets session_input.app_name to {args.name!r} on {touched} case(s)",
+            )
             reports.append(revalidate(candidate, doc, layout))
             changed.append({"evalset": candidate, "cases": touched})
 
@@ -707,21 +845,32 @@ def cmd_rebase_app_name(args: argparse.Namespace) -> int:
     if not changed:
         lines.append(f"every case already declares app_name {args.name!r}")
     if expected and expected != args.name:
-        lines.append(f"note: the agent directory resolves to {expected!r}, not {args.name!r}; "
-                     "ADK aligns the runner against the directory name")
+        lines.append(
+            f"note: the agent directory resolves to {expected!r}, not {args.name!r}; "
+            "ADK aligns the runner against the directory name"
+        )
     for entry in blocked:
         lines.append(f"skipped {entry}")
 
-    return finish(args, plan=plan, summary={
-        "action": "rebase-app-name", "app_name": args.name,
-        "changed": changed, "skipped": blocked,
-        "expected_app_name": expected, "lines": lines,
-    }, reports=reports)
+    return finish(
+        args,
+        plan=plan,
+        summary={
+            "action": "rebase-app-name",
+            "app_name": args.name,
+            "changed": changed,
+            "skipped": blocked,
+            "expected_app_name": expected,
+            "lines": lines,
+        },
+        reports=reports,
+    )
 
 
 # ---------------------------------------------------------------------------
 # entry point
 # ---------------------------------------------------------------------------
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -730,74 +879,93 @@ def build_parser() -> argparse.ArgumentParser:
     # Declared here too, so `--help` advertises them; the subparsers suppress
     # their own defaults so a global `--json` is not overwritten by a subcommand.
     parser.add_argument("--json", action="store_true", help="machine-readable output")
-    parser.add_argument("--dry-run", action="store_true",
-                        help="show the write plan and change nothing")
+    parser.add_argument(
+        "--dry-run", action="store_true", help="show the write plan and change nothing"
+    )
 
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--evalset", help="the evalset to act on, when several exist")
     common.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
     common.add_argument("--dry-run", action="store_true", default=argparse.SUPPRESS)
-    common.add_argument("--registry",
-                        help="eval_registry.json that says which suites are frozen "
-                             "(default: the nearest one above the evalset)")
-    common.add_argument("--unfreeze", action="store_true",
-                        help="allow editing a case in a frozen suite (EVS120): a deliberate "
-                             "baseline revision")
+    common.add_argument(
+        "--registry",
+        help=(
+            "eval_registry.json that says which suites are frozen "
+            "(default: the nearest one above the evalset)"
+        ),
+    )
+    common.add_argument(
+        "--unfreeze",
+        action="store_true",
+        help=("allow editing a case in a frozen suite (EVS120): a deliberate baseline revision"),
+    )
 
     subparsers = parser.add_subparsers(dest="command", metavar="<command>")
 
     listing = subparsers.add_parser("list", parents=[common], help="every case, with its category")
     listing.add_argument("--by-category", action="store_true", help="group by category")
-    listing.add_argument("path", nargs="?", default=".",
-                       help="agent directory, project root, or an evalset file")
+    listing.add_argument(
+        "path", nargs="?", default=".", help="agent directory, project root, or an evalset file"
+    )
     listing.set_defaults(func=cmd_list)
 
     show = subparsers.add_parser("show", parents=[common], help="one case in full")
     show.add_argument("eval_id")
-    show.add_argument("path", nargs="?", default=".",
-                       help="agent directory, project root, or an evalset file")
+    show.add_argument(
+        "path", nargs="?", default=".", help="agent directory, project root, or an evalset file"
+    )
     show.set_defaults(func=cmd_show)
 
     rename = subparsers.add_parser("rename", parents=[common], help="give a case a better name")
     rename.add_argument("eval_id")
     rename.add_argument("new_id")
-    rename.add_argument("path", nargs="?", default=".",
-                       help="agent directory, project root, or an evalset file")
+    rename.add_argument(
+        "path", nargs="?", default=".", help="agent directory, project root, or an evalset file"
+    )
     rename.set_defaults(func=cmd_rename)
 
     move = subparsers.add_parser("move", parents=[common], help="move a case to another evalset")
     move.add_argument("eval_id")
     move.add_argument("--to", required=True, help="destination evalset (created if absent)")
-    move.add_argument("path", nargs="?", default=".",
-                       help="agent directory, project root, or an evalset file")
+    move.add_argument(
+        "path", nargs="?", default=".", help="agent directory, project root, or an evalset file"
+    )
     move.set_defaults(func=cmd_move)
 
     remove = subparsers.add_parser("remove", parents=[common], help="delete a case")
     remove.add_argument("eval_id")
-    remove.add_argument("path", nargs="?", default=".",
-                       help="agent directory, project root, or an evalset file")
+    remove.add_argument(
+        "path", nargs="?", default=".", help="agent directory, project root, or an evalset file"
+    )
     remove.set_defaults(func=cmd_remove)
 
-    dedupe = subparsers.add_parser("dedupe", parents=[common],
-                                   help="find cases with identical input and trajectory")
-    dedupe.add_argument("--apply", action="store_true",
-                        help="keep the first of each group and remove the rest")
-    dedupe.add_argument("path", nargs="?", default=".",
-                       help="agent directory, project root, or an evalset file")
+    dedupe = subparsers.add_parser(
+        "dedupe", parents=[common], help="find cases with identical input and trajectory"
+    )
+    dedupe.add_argument(
+        "--apply", action="store_true", help="keep the first of each group and remove the rest"
+    )
+    dedupe.add_argument(
+        "path", nargs="?", default=".", help="agent directory, project root, or an evalset file"
+    )
     dedupe.set_defaults(func=cmd_dedupe)
 
-    split = subparsers.add_parser("split", parents=[common],
-                                  help="turn a multi-turn case into one case per turn")
+    split = subparsers.add_parser(
+        "split", parents=[common], help="turn a multi-turn case into one case per turn"
+    )
     split.add_argument("eval_id")
-    split.add_argument("path", nargs="?", default=".",
-                       help="agent directory, project root, or an evalset file")
+    split.add_argument(
+        "path", nargs="?", default=".", help="agent directory, project root, or an evalset file"
+    )
     split.set_defaults(func=cmd_split)
 
-    rebase = subparsers.add_parser("rebase-app-name", parents=[common],
-                                   help="set session_input.app_name on every case")
+    rebase = subparsers.add_parser(
+        "rebase-app-name", parents=[common], help="set session_input.app_name on every case"
+    )
     rebase.add_argument("name")
-    rebase.add_argument("path", nargs="?", default=".",
-                       help="agent directory, project root, or an evalset file")
+    rebase.add_argument(
+        "path", nargs="?", default=".", help="agent directory, project root, or an evalset file"
+    )
     rebase.set_defaults(func=cmd_rebase_app_name)
 
     return parser
@@ -805,7 +973,13 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
-    args = parser.parse_args(argv)
+    args, extras = parser.parse_known_args(argv)
+    # Python 3.11's argparse drops a `nargs="?"` positional that follows an
+    # option (`move CASE --to OTHER PATH` leaves PATH unparsed); 3.12+ keeps it.
+    if len(extras) == 1 and getattr(args, "path", None) == "." and not extras[0].startswith("-"):
+        args.path = extras.pop()
+    if extras:
+        parser.error(f"unrecognized arguments: {' '.join(extras)}")
     if not getattr(args, "command", None):
         parser.print_help()
         return EXIT_USAGE

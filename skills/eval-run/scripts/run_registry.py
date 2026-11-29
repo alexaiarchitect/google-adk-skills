@@ -49,13 +49,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from adk_skills.adk_subprocess import describe_runner, run_adk_eval  # noqa: E402
-from adk_skills.env import resolve_runner  # noqa: E402
-from adk_skills.eval_config import load_config  # noqa: E402
-from adk_skills.layout import detect_layout, find_agent_dirs  # noqa: E402
-from adk_skills.registry import SCHEMA, resolve_paths  # noqa: E402
-from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE  # noqa: E402
-from adk_skills.templating import WritePlan, dumps_json  # noqa: E402
+from adk_skills.adk_subprocess import describe_runner, run_adk_eval
+from adk_skills.env import resolve_runner
+from adk_skills.eval_config import load_config
+from adk_skills.layout import detect_layout, find_agent_dirs
+from adk_skills.registry import SCHEMA, resolve_paths
+from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE
+from adk_skills.templating import WritePlan, dumps_json
+
 
 def build_manifest(root: Path, out: Path) -> tuple[dict, list[str]]:
     """A registry describing every agent found under `root`.
@@ -72,8 +73,9 @@ def build_manifest(root: Path, out: Path) -> tuple[dict, list[str]]:
         layout = detect_layout(agent_dir)
         name = Path(agent_dir).name
         if not layout.evalsets:
-            notes.append(f"{name}: no evalsets, so no suite was written "
-                         "(write cases with /adk:eval-create)")
+            notes.append(
+                f"{name}: no evalsets, so no suite was written (write cases with /adk:eval-create)"
+            )
             continue
 
         config = None
@@ -92,21 +94,25 @@ def build_manifest(root: Path, out: Path) -> tuple[dict, list[str]]:
         # so it goes nightly and the deterministic one guards pull requests.
         tier = "pr" if tier_cost == "free" else "nightly"
 
-        suites.append({
-            "name": name,
-            "tier": tier,
-            "agent_dir": relative_to(agent_dir, base),
-            "evalsets": [relative_to(path, base) for path in layout.evalsets],
-            **({"config": relative_to(config, base)} if config else {}),
-            "runs": 1 if tier == "pr" else 5,
-            "cost_tier": tier_cost,
-            # Set it to true once the cases are the golden baseline; then
-            # manage_cases.py refuses to edit them without --unfreeze.
-            "frozen": False,
-        })
+        suites.append(
+            {
+                "name": name,
+                "tier": tier,
+                "agent_dir": relative_to(agent_dir, base),
+                "evalsets": [relative_to(path, base) for path in layout.evalsets],
+                **({"config": relative_to(config, base)} if config else {}),
+                "runs": 1 if tier == "pr" else 5,
+                "cost_tier": tier_cost,
+                # Set it to true once the cases are the golden baseline; then
+                # manage_cases.py refuses to edit them without --unfreeze.
+                "frozen": False,
+            }
+        )
         if not config:
-            notes.append(f"{name}: no eval config, so ADK's defaults apply "
-                         "(tool_trajectory_avg_score 1.0, response_match_score 0.8)")
+            notes.append(
+                f"{name}: no eval config, so ADK's defaults apply "
+                "(tool_trajectory_avg_score 1.0, response_match_score 0.8)"
+            )
 
     return {"schema": SCHEMA, "suites": suites}, notes
 
@@ -124,28 +130,49 @@ def init(args: argparse.Namespace) -> int:
     out = Path(args.out) if args.out else root / "eval_registry.json"
     manifest, notes = build_manifest(root, out)
     if not manifest["suites"]:
-        print(f"error: no agent with evalsets found under {root}; there is nothing "
-              "to put in a registry yet", file=sys.stderr)
+        print(
+            f"error: no agent with evalsets found under {root}; there is nothing "
+            "to put in a registry yet",
+            file=sys.stderr,
+        )
         return EXIT_USAGE
 
     plan = WritePlan()
-    plan.add(out, dumps_json(manifest), force=args.force,
-             reason=f"{len(manifest['suites'])} suite(s) discovered under {root}")
+    plan.add(
+        out,
+        dumps_json(manifest),
+        force=args.force,
+        reason=f"{len(manifest['suites'])} suite(s) discovered under {root}",
+    )
     written = [] if args.dry_run else plan.apply()
     refused = [item for item in plan.items if item.action == "skip"]
 
     if args.json:
-        print(json.dumps({"root": str(root), "out": str(out), "manifest": manifest,
-                          "notes": notes, "write_plan": plan.to_dict(),
-                          "written": written}, indent=2))
+        print(
+            json.dumps(
+                {
+                    "root": str(root),
+                    "out": str(out),
+                    "manifest": manifest,
+                    "notes": notes,
+                    "write_plan": plan.to_dict(),
+                    "written": written,
+                },
+                indent=2,
+            )
+        )
     else:
         print(f"{'suite':<24}{'tier':<10}{'cost':<8}{'runs':>5}  evalsets")
         for suite in manifest["suites"]:
-            print(f"{suite['name']:<24}{suite['tier']:<10}{suite['cost_tier']:<8}"
-                  f"{suite['runs']:>5}  {len(suite['evalsets'])}")
+            print(
+                f"{suite['name']:<24}{suite['tier']:<10}{suite['cost_tier']:<8}"
+                f"{suite['runs']:>5}  {len(suite['evalsets'])}"
+            )
         print()
-        print('every suite is written with "frozen": false; set it to true on the golden '
-              "suite so manage_cases.py refuses to edit its cases (EVS120)")
+        print(
+            'every suite is written with "frozen": false; set it to true on the golden '
+            "suite so manage_cases.py refuses to edit its cases (EVS120)"
+        )
         print()
         print(plan.to_md())
         for note in notes:
@@ -160,10 +187,13 @@ def init(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--registry", help="the manifest to run (omit with --init)")
-    parser.add_argument("--init", action="store_true",
-                        help="discover the agents under --root and write a manifest")
+    parser.add_argument(
+        "--init", action="store_true", help="discover the agents under --root and write a manifest"
+    )
     parser.add_argument("--root", default=".", help="repository root to scan with --init")
     parser.add_argument("--out", help="where --init writes the manifest")
     parser.add_argument("--force", action="store_true", help="--init: replace an existing manifest")
@@ -178,8 +208,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.init:
         return init(args)
     if not args.registry:
-        print("error: pass --registry <manifest>, or --init to generate one",
-              file=sys.stderr)
+        print("error: pass --registry <manifest>, or --init to generate one", file=sys.stderr)
         return EXIT_USAGE
 
     registry_path = Path(args.registry)
@@ -189,8 +218,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: could not read the registry: {exc}", file=sys.stderr)
         return EXIT_USAGE
     if manifest.get("schema") != SCHEMA:
-        print(f"error: expected schema {SCHEMA!r}, found {manifest.get('schema')!r}",
-              file=sys.stderr)
+        print(
+            f"error: expected schema {SCHEMA!r}, found {manifest.get('schema')!r}", file=sys.stderr
+        )
         return EXIT_USAGE
 
     base = registry_path.parent
@@ -253,17 +283,27 @@ def main(argv: list[str] | None = None) -> int:
             if args.not_evaluated == "fail":
                 worst = EXIT_FINDINGS
 
-        rows.append({
-            "suite": name, "tier": suite.get("tier", "pr"), "runs": runs,
-            "evalsets": [Path(e).name for e in evalsets],
-            "cost_tier": loaded.cost() if metrics else "free",
-            "passed": passed, "failed": failed, "not_evaluated": skipped,
-            "status": status, "result_files": result_files,
-        })
+        rows.append(
+            {
+                "suite": name,
+                "tier": suite.get("tier", "pr"),
+                "runs": runs,
+                "evalsets": [Path(e).name for e in evalsets],
+                "cost_tier": loaded.cost() if metrics else "free",
+                "passed": passed,
+                "failed": failed,
+                "not_evaluated": skipped,
+                "status": status,
+                "result_files": result_files,
+            }
+        )
 
     payload = {
-        "registry": str(registry_path), "runner": describe_runner(runner),
-        "tier": args.tier, "suites": rows, "exit_code": worst,
+        "registry": str(registry_path),
+        "runner": describe_runner(runner),
+        "tier": args.tier,
+        "suites": rows,
+        "exit_code": worst,
     }
 
     if args.json:
@@ -271,10 +311,14 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print(f"Runner: {payload['runner']}")
         print()
-        print(f"{'suite':<24}{'tier':<10}{'cost':<8}{'passed':>7}{'failed':>8}{'skipped':>9}  status")
+        print(
+            f"{'suite':<24}{'tier':<10}{'cost':<8}{'passed':>7}{'failed':>8}{'skipped':>9}  status"
+        )
         for row in rows:
-            print(f"{row['suite']:<24}{row['tier']:<10}{row['cost_tier']:<8}"
-                  f"{row['passed']:>7}{row['failed']:>8}{row['not_evaluated']:>9}  {row['status']}")
+            print(
+                f"{row['suite']:<24}{row['tier']:<10}{row['cost_tier']:<8}"
+                f"{row['passed']:>7}{row['failed']:>8}{row['not_evaluated']:>9}  {row['status']}"
+            )
         print()
         print("clean" if worst == EXIT_OK else "one or more suites did not pass")
 

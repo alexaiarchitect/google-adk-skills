@@ -1,0 +1,25 @@
+# Cisco skill-scanner policy for this plugin, stamped from alexaiarchitect/plugin-ci
+# templates/skill-scanner-policy.yaml (v0.1.0) and extended with scoped suppressions.
+# Each entry names the rule, where it applies, why, and when it stops applying;
+# review them like code.
+suppressions:
+  - rule_id: DATA_EXFIL_SOCKET_CONNECT
+    skills: ["eval-run"]
+    paths: ["scripts/conformance.py"]
+    reason: >-
+      port_answers() opens and immediately closes a TCP connection to the host:port
+      the user gave for the local `adk web` dev server, to learn whether it is up
+      before the conformance recorder drives it. Nothing is sent or read.
+    expires: 2027-06-01
+  - rule_id: BYTECODE_ANALYSIS_UNAVAILABLE
+    paths: ["**/__pycache__/**", "*/__pycache__/*"]
+    reason: >-
+      Interpreter byte-code caches written by local test runs; gitignored, never
+      shipped, absent from a clean checkout. Only the local pre-commit hook sees them.
+    expires: 2027-06-01
+  - rule_id: BYTECODE_SOURCE_MISMATCH
+    paths: ["**/__pycache__/**", "*/__pycache__/*"]
+    reason: >-
+      Same local caches: a .pyc left by an earlier run of a since-edited script. CI
+      scans a clean checkout where no .pyc exists, so this never hides shipped code.
+    expires: 2027-06-01

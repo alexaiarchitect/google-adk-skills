@@ -22,8 +22,11 @@ def run_with(run_script, agent, **env):
     os.environ.update({k: str(v) for k, v in env.items()})
     try:
         return run_script(
-            "skills/eval-run/scripts/run_evals.py", agent,
-            "--evalset", agent / "tests/eval/evalsets/happy.evalset.json", "--json",
+            "skills/eval-run/scripts/run_evals.py",
+            agent,
+            "--evalset",
+            agent / "tests/eval/evalsets/happy.evalset.json",
+            "--json",
         )
     finally:
         for key, value in previous.items():
@@ -34,7 +37,9 @@ def run_with(run_script, agent, **env):
 
 
 def test_dry_run_needs_no_adk_and_passes_the_config_explicitly(run_script, agent_dir):
-    result = run_script("skills/eval-run/scripts/run_evals.py", agent_dir("recipes_good"), "--dry-run")
+    result = run_script(
+        "skills/eval-run/scripts/run_evals.py", agent_dir("recipes_good"), "--dry-run"
+    )
     assert result.returncode == 0
     assert "adk eval" in result.stdout
     assert "--config_file_path=" in result.stdout, "the recipes layout never auto-discovers it"
@@ -59,8 +64,9 @@ def test_failures_exit_one_even_though_adk_eval_exits_zero(run_script, tmp_agent
 
 def test_never_scored_cases_are_kept_apart_from_failures(run_script, tmp_agent, fake_adk_env):
     agent = tmp_agent("recipes_good")
-    result = run_with(run_script, agent, FAKE_ADK_PASSED=1, FAKE_ADK_FAILED=0,
-                      FAKE_ADK_NOT_EVALUATED=2)
+    result = run_with(
+        run_script, agent, FAKE_ADK_PASSED=1, FAKE_ADK_FAILED=0, FAKE_ADK_NOT_EVALUATED=2
+    )
     payload = json.loads(result.stdout)
     assert payload["totals"]["not_evaluated"] == 2
     assert payload["totals"]["failed"] == 0
@@ -71,14 +77,22 @@ def test_never_scored_can_be_treated_as_inconclusive(run_script, tmp_agent, fixt
     import os
 
     agent = tmp_agent("recipes_good")
-    os.environ.update({"ADK_PYTHON": str(fixtures / "bin" / "fake_adk.py"),
-                       "FAKE_ADK_PASSED": "1", "FAKE_ADK_FAILED": "0",
-                       "FAKE_ADK_NOT_EVALUATED": "1"})
+    os.environ.update(
+        {
+            "ADK_PYTHON": str(fixtures / "bin" / "fake_adk.py"),
+            "FAKE_ADK_PASSED": "1",
+            "FAKE_ADK_FAILED": "0",
+            "FAKE_ADK_NOT_EVALUATED": "1",
+        }
+    )
     try:
         result = run_script(
-            "skills/eval-run/scripts/run_evals.py", agent,
-            "--evalset", agent / "tests/eval/evalsets/happy.evalset.json",
-            "--not-evaluated", "warn",
+            "skills/eval-run/scripts/run_evals.py",
+            agent,
+            "--evalset",
+            agent / "tests/eval/evalsets/happy.evalset.json",
+            "--not-evaluated",
+            "warn",
         )
         assert result.returncode == 3
     finally:
@@ -93,9 +107,13 @@ def test_repeated_runs_are_kept_separate_for_pass_at_k(run_script, tmp_agent, fa
     os.environ.update({"FAKE_ADK_PASSED": "2", "FAKE_ADK_FAILED": "0"})
     try:
         result = run_script(
-            "skills/eval-run/scripts/run_evals.py", agent,
-            "--evalset", agent / "tests/eval/evalsets/happy.evalset.json",
-            "--runs", "3", "--json",
+            "skills/eval-run/scripts/run_evals.py",
+            agent,
+            "--evalset",
+            agent / "tests/eval/evalsets/happy.evalset.json",
+            "--runs",
+            "3",
+            "--json",
         )
     finally:
         os.environ.pop("FAKE_ADK_PASSED", None)
@@ -105,18 +123,23 @@ def test_repeated_runs_are_kept_separate_for_pass_at_k(run_script, tmp_agent, fa
     assert len(payload["result_files"]) == 3, "one file per run, not an average"
 
 
-def test_always_on_efficiency_metrics_do_not_change_the_verdict(run_script, tmp_agent, fake_adk_env):
+def test_always_on_efficiency_metrics_do_not_change_the_verdict(
+    run_script, tmp_agent, fake_adk_env
+):
     """ADK 2.10 appends four informational metric results to every case. They
     carry `eval_status` 4, so they must not be counted as passes or as skips."""
     agent = tmp_agent("recipes_good")
-    result = run_with(run_script, agent, FAKE_ADK_PASSED=1, FAKE_ADK_FAILED=1,
-                      FAKE_ADK_EFFICIENCY="1")
+    result = run_with(
+        run_script, agent, FAKE_ADK_PASSED=1, FAKE_ADK_FAILED=1, FAKE_ADK_EFFICIENCY="1"
+    )
     payload = json.loads(result.stdout)
     assert payload["totals"] == {"passed": 1, "failed": 1, "not_evaluated": 0}
     assert result.returncode == 1
 
     analyzed = run_script(
-        "skills/eval-analyze/scripts/summarize_results.py", agent / "app", "--json",
+        "skills/eval-analyze/scripts/summarize_results.py",
+        agent / "app",
+        "--json",
     )
     cases = json.loads(analyzed.stdout)[0]["cases"]
     for case in cases:
@@ -128,8 +151,10 @@ def test_always_on_efficiency_metrics_do_not_change_the_verdict(run_script, tmp_
 def test_a_missing_runner_is_reported_with_the_fix(run_script, agent_dir, monkeypatch):
     monkeypatch.setenv("ADK_PYTHON", "/nonexistent/python")
     result = run_script(
-        "skills/eval-run/scripts/run_evals.py", agent_dir("recipes_good"),
-        "--evalset", agent_dir("recipes_good") / "tests/eval/evalsets/happy.evalset.json",
+        "skills/eval-run/scripts/run_evals.py",
+        agent_dir("recipes_good"),
+        "--evalset",
+        agent_dir("recipes_good") / "tests/eval/evalsets/happy.evalset.json",
     )
     assert result.returncode == 2
     assert "google-adk[eval]" in result.stderr
@@ -153,7 +178,9 @@ def test_registry_dry_run_lists_every_suite_command(run_script, tmp_agent, plugi
     manifest["suites"] = [s for s in manifest["suites"] if s["tier"] == "pr"]
     registry.write_text(_json.dumps(manifest))
 
-    result = run_script("skills/eval-run/scripts/run_registry.py", "--registry", registry, "--dry-run")
+    result = run_script(
+        "skills/eval-run/scripts/run_registry.py", "--registry", registry, "--dry-run"
+    )
     assert result.returncode == 0
     assert "trajectory_pr" in result.stdout
 
@@ -167,10 +194,12 @@ def test_registry_rejects_an_unknown_schema(run_script, tmp_path):
 
 # -- eval-analyze ----------------------------------------------------------
 
+
 def test_summary_finds_the_dangerous_quadrant(run_script, fixtures):
     result = run_script(
         "skills/eval-analyze/scripts/summarize_results.py",
-        fixtures / "eval_history/app_expense_claims_1730000000.evalset_result.json", "--json",
+        fixtures / "eval_history/app_expense_claims_1730000000.evalset_result.json",
+        "--json",
     )
     cases = {c["eval_id"]: c for c in json.loads(result.stdout)[0]["cases"]}
     failing = cases["happy_travel_within_policy"]
@@ -181,7 +210,8 @@ def test_summary_finds_the_dangerous_quadrant(run_script, fixtures):
 def test_summary_locates_the_first_divergence(run_script, fixtures):
     result = run_script(
         "skills/eval-analyze/scripts/summarize_results.py",
-        fixtures / "eval_history/app_expense_claims_1730000000.evalset_result.json", "--json",
+        fixtures / "eval_history/app_expense_claims_1730000000.evalset_result.json",
+        "--json",
     )
     cases = {c["eval_id"]: c for c in json.loads(result.stdout)[0]["cases"]}
     divergence = cases["happy_travel_within_policy"]["divergences"][0]
@@ -211,7 +241,11 @@ def test_summary_names_failed_rubrics(run_script, fixtures):
 def test_pass_at_k_separates_the_flaky_case(run_script, fixtures):
     result = run_script(
         "skills/eval-analyze/scripts/pass_at_k.py",
-        "--dir", fixtures / "eval_history", "--evalset", "reliability", "--json",
+        "--dir",
+        fixtures / "eval_history",
+        "--evalset",
+        "reliability",
+        "--json",
     )
     payload = json.loads(result.stdout)
     by_id = {c["eval_id"]: c for c in payload["cases"]}
@@ -223,7 +257,9 @@ def test_pass_at_k_separates_the_flaky_case(run_script, fixtures):
 
 
 def test_pass_at_k_asks_which_eval_set_when_several_exist(run_script, fixtures):
-    result = run_script("skills/eval-analyze/scripts/pass_at_k.py", "--dir", fixtures / "eval_history")
+    result = run_script(
+        "skills/eval-analyze/scripts/pass_at_k.py", "--dir", fixtures / "eval_history"
+    )
     assert result.returncode == 2
     assert "--evalset" in result.stderr
 
@@ -238,7 +274,11 @@ def test_calibration_sample_is_repeatable(run_script, fixtures):
 def test_calibration_only_samples_passing_cases(run_script, fixtures):
     result = run_script(
         "skills/eval-analyze/scripts/calibration_sample.py",
-        "--dir", fixtures / "eval_history", "--n", "5", "--json",
+        "--dir",
+        fixtures / "eval_history",
+        "--n",
+        "5",
+        "--json",
     )
     payload = json.loads(result.stdout)
     assert payload["sampled"], "there are passing cases in the fixtures"
@@ -266,8 +306,10 @@ def test_efficiency_metrics_are_separated_in_the_json_too(run_script, fixtures):
     case = payload["cases"][0]
     assert [m["name"] for m in case["metrics"]] == ["tool_trajectory_avg_score"]
     assert [m["name"] for m in case["efficiency"]] == [
-        "tool_call_count_v1", "inference_call_count_v1",
-        "token_usage_v1", "invocation_duration_v1",
+        "tool_call_count_v1",
+        "inference_call_count_v1",
+        "token_usage_v1",
+        "invocation_duration_v1",
     ]
     assert all(m["informational"] for m in case["efficiency"])
     assert case["unevaluated_metrics"] == [], "status 4 is not NOT_EVALUATED"
@@ -278,7 +320,11 @@ def test_efficiency_metrics_are_separated_in_the_json_too(run_script, fixtures):
 def test_calibration_ignores_informational_metrics(run_script, fixtures):
     result = run_script(
         "skills/eval-analyze/scripts/calibration_sample.py",
-        "--dir", fixtures / "eval_history", "--n", "20", "--json",
+        "--dir",
+        fixtures / "eval_history",
+        "--n",
+        "20",
+        "--json",
     )
     payload = json.loads(result.stdout)
     names = [m["name"] for entry in payload["sampled"] for m in entry["metrics"]]
@@ -304,7 +350,8 @@ def test_the_inference_failure_flag_is_in_the_json(run_script, fixtures):
 
     result = run_script(
         "skills/eval-analyze/scripts/summarize_results.py",
-        fixtures / "eval_history/app_inference_failed_1730002000.evalset_result.json", "--json",
+        fixtures / "eval_history/app_inference_failed_1730002000.evalset_result.json",
+        "--json",
     )
     case = _json.load(__import__("io").StringIO(result.stdout))[0]["cases"][0]
     assert case["inference_failed"] is True

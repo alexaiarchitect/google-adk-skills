@@ -76,9 +76,10 @@ from __future__ import annotations
 import json
 import re
 import statistics
-from dataclasses import dataclass, field, asdict
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 RESULT_SUFFIX = ".evalset_result.json"
 EVAL_HISTORY_DIR = Path(".adk") / "eval_history"
@@ -92,8 +93,14 @@ INFORMATIONAL_STATUS = "INFORMATIONAL"
 #: `details.token_usage_details`, nested: total = input (prompt, of which cached,
 #: plus tool use) + output (candidates plus reasoning).
 TOKEN_USAGE_FIELDS = (
-    "total_tokens", "input_tokens", "prompt_tokens", "cached_tokens",
-    "tool_use_tokens", "output_tokens", "candidates_tokens", "reasoning_tokens",
+    "total_tokens",
+    "input_tokens",
+    "prompt_tokens",
+    "cached_tokens",
+    "tool_use_tokens",
+    "output_tokens",
+    "candidates_tokens",
+    "reasoning_tokens",
 )
 
 #: `DurationDetails` (ADK 2.13+): where an invocation's seconds went.
@@ -240,7 +247,7 @@ class CaseResult:
 
     @property
     def run_label(self) -> str | None:
-        """"run k/N" for a repeated case, None for a case run once."""
+        """ "run k/N" for a repeated case, None for a case run once."""
         if self.repeat is None or self.repeats is None:
             return None
         return f"run {self.repeat}/{self.repeats}"
@@ -291,8 +298,11 @@ class CaseResult:
             "status": self.status,
             "eval_set_id": self.eval_set_id,
             "session_id": self.session_id,
-            **({"repetition_index": self.repetition_index}
-               if self.repetition_index is not None else {}),
+            **(
+                {"repetition_index": self.repetition_index}
+                if self.repetition_index is not None
+                else {}
+            ),
             **({"run_label": self.run_label} if self.run_label else {}),
             "metrics": [m.to_dict() for m in self.gate_metrics()],
             "efficiency": [m.to_dict() for m in self.efficiency_metrics()],
@@ -304,6 +314,7 @@ class CaseResult:
 class MethodResult:
     """How one rule judged the runs of a case (`MethodResult`, 2.15.0 and later):
     a cross-run criterion, or the method a metric was judged with."""
+
     name: str
     value: float | None
     threshold: float | None
@@ -318,6 +329,7 @@ class MethodResult:
 class MultiRunSummary:
     """ADK's persisted verdict for one case across its runs
     (`MultiRunCaseSummary`, 2.15.0 and later, `287c0b0e6`)."""
+
     eval_id: str
     status: str
     eval_set_id: str = ""
@@ -359,7 +371,8 @@ class MultiRunSummary:
 #: How to read the per-criterion means over an eval set (printed once under them).
 CROSS_RUN_MEANS_READING = (
     "Reading the pair: with the same mean pass rate, a lower mean pass^k means the failures "
-    "are concentrated in a few cases rather than spread across all of them.")
+    "are concentrated in a few cases rather than spread across all of them."
+)
 
 
 def cross_run_means_reading(means: Iterable[CrossRunCriterionSummary]) -> str | None:
@@ -369,11 +382,11 @@ def cross_run_means_reading(means: Iterable[CrossRunCriterionSummary]) -> str | 
     return None
 
 
-
 @dataclass
 class CrossRunCriterionSummary:
     """One cross-run criterion's mean over an eval set's cases, as `adk eval`
     prints it from 2.15.0 (`CrossRunCriterionSummary`, `b64b540c1`)."""
+
     name: str
     mean: float | None
     num_cases_with_value: int
@@ -390,8 +403,11 @@ class CrossRunCriterionSummary:
 def _cross_run_entries(case: Any) -> list[tuple[str, float | None]]:
     """(name, value) of a case's cross-run results, from a `MultiRunSummary`,
     a `CaseReliability`, a dict, or a bare list of results."""
-    entries = case.get("cross_run_results") if isinstance(case, dict) else (
-        case if isinstance(case, list) else getattr(case, "cross_run_results", None))
+    entries = (
+        case.get("cross_run_results")
+        if isinstance(case, dict)
+        else (case if isinstance(case, list) else getattr(case, "cross_run_results", None))
+    )
     out = []
     for entry in entries or []:
         if isinstance(entry, dict):
@@ -447,8 +463,10 @@ def format_cross_run_criterion(summary: CrossRunCriterionSummary) -> str:
 def run_strip(group: Iterable[CaseResult]) -> str:
     """One letter per run, in run order, the way main's summary table prints
     it: P passed, F failed, C crashed (failed with no metric result), - neither."""
-    ordered = sorted(enumerate(group), key=lambda pair: (
-        pair[1].repetition_index is None, pair[1].repetition_index or 0, pair[0]))
+    ordered = sorted(
+        enumerate(group),
+        key=lambda pair: (pair[1].repetition_index is None, pair[1].repetition_index or 0, pair[0]),
+    )
     letters = []
     for _, case in ordered:
         if case.status == "PASSED":
@@ -602,9 +620,11 @@ class RunResult:
             groups = self.case_groups()
             out["multi_run_case_summaries"] = [
                 {**s.to_dict(), "runs": run_strip(groups.get(s.eval_id, []))}
-                for s in self.multi_run_summaries]
+                for s in self.multi_run_summaries
+            ]
             out["cross_run_means"] = [
-                m.to_dict() for m in summarize_cross_run_criteria(self.multi_run_summaries)]
+                m.to_dict() for m in summarize_cross_run_criteria(self.multi_run_summaries)
+            ]
         return out
 
     def to_dict(self) -> dict[str, Any]:
@@ -614,6 +634,7 @@ class RunResult:
 # ---------------------------------------------------------------------------
 # discovery
 # ---------------------------------------------------------------------------
+
 
 def find_result_files(target: Path | str) -> list[str]:
     """Result files under an agent directory, a project, or a history directory."""
@@ -625,7 +646,8 @@ def find_result_files(target: Path | str) -> list[str]:
     if root.name == "eval_history":
         return sorted(str(p) for p in root.glob(f"*{RESULT_SUFFIX}"))
     found = [
-        str(p) for p in root.rglob(f"*{RESULT_SUFFIX}")
+        str(p)
+        for p in root.rglob(f"*{RESULT_SUFFIX}")
         if ".venv" not in p.parts and "node_modules" not in p.parts
     ]
     return sorted(found)
@@ -694,7 +716,11 @@ def _tool_calls(invocation: Any) -> list[dict[str, Any]]:
                 continue
             content = event.get("content") or {}
             for part in (content.get("parts") or []) if isinstance(content, dict) else []:
-                call = part.get("function_call") or part.get("functionCall") if isinstance(part, dict) else None
+                call = (
+                    part.get("function_call") or part.get("functionCall")
+                    if isinstance(part, dict)
+                    else None
+                )
                 if isinstance(call, dict):
                     calls.append({"name": call.get("name"), "args": call.get("args") or {}})
     return calls
@@ -732,21 +758,25 @@ def _metric_results(entries: Iterable[Any]) -> list[MetricResult]:
                     explanation = score.get("rationale") or explanation
                     continue
                 if isinstance(score, dict):
-                    rubric_scores.append({
-                        "rubric_id": _get(score, "rubric_id"),
-                        "score": score.get("score"),
-                        "rationale": score.get("rationale"),
-                    })
-        results.append(MetricResult(
-            name=str(_get(entry, "metric_name", default="?")),
-            score=_get(entry, "score"),
-            threshold=threshold,
-            status=status_name(_get(entry, "eval_status")),
-            rubric_scores=rubric_scores,
-            token_usage=token_usage,
-            duration=duration,
-            explanation=explanation,
-        ))
+                    rubric_scores.append(
+                        {
+                            "rubric_id": _get(score, "rubric_id"),
+                            "score": score.get("score"),
+                            "rationale": score.get("rationale"),
+                        }
+                    )
+        results.append(
+            MetricResult(
+                name=str(_get(entry, "metric_name", default="?")),
+                score=_get(entry, "score"),
+                threshold=threshold,
+                status=status_name(_get(entry, "eval_status")),
+                rubric_scores=rubric_scores,
+                token_usage=token_usage,
+                duration=duration,
+                explanation=explanation,
+            )
+        )
     return results
 
 
@@ -794,20 +824,26 @@ def parse_result(path: Path | str) -> RunResult:
             session_id=str(_get(entry, "session_id", default="") or ""),
             metrics=_metric_results(_get(entry, "overall_eval_metric_results", default=[])),
         )
-        for index, per in enumerate(_get(entry, "eval_metric_result_per_invocation", default=[]) or []):
+        for index, per in enumerate(
+            _get(entry, "eval_metric_result_per_invocation", default=[]) or []
+        ):
             if not isinstance(per, dict):
                 continue
             actual = _get(per, "actual_invocation") or {}
             expected = _get(per, "expected_invocation") or {}
-            case.invocations.append(InvocationResult(
-                index=index,
-                user_text=_content_text(_get(expected, "user_content") or _get(actual, "user_content")),
-                actual_tools=_tool_calls(actual),
-                expected_tools=_tool_calls(expected),
-                actual_text=_content_text(_get(actual, "final_response")),
-                expected_text=_content_text(_get(expected, "final_response")),
-                metrics=_metric_results(_get(per, "eval_metric_results", default=[])),
-            ))
+            case.invocations.append(
+                InvocationResult(
+                    index=index,
+                    user_text=_content_text(
+                        _get(expected, "user_content") or _get(actual, "user_content")
+                    ),
+                    actual_tools=_tool_calls(actual),
+                    expected_tools=_tool_calls(expected),
+                    actual_text=_content_text(_get(actual, "final_response")),
+                    expected_text=_content_text(_get(expected, "final_response")),
+                    metrics=_metric_results(_get(per, "eval_metric_results", default=[])),
+                )
+            )
         repetition = _get(entry, "repetition_index")
         if isinstance(repetition, int) and not isinstance(repetition, bool):
             case.repetition_index = repetition
@@ -816,8 +852,10 @@ def parse_result(path: Path | str) -> RunResult:
     summaries = _get(raw, "multi_run_case_summaries")
     if isinstance(summaries, list):
         run.multi_run_summaries = [
-            _multi_run_summary(entry, run.eval_set_id) for entry in summaries
-            if isinstance(entry, dict)]
+            _multi_run_summary(entry, run.eval_set_id)
+            for entry in summaries
+            if isinstance(entry, dict)
+        ]
     return run
 
 
@@ -860,11 +898,13 @@ def _multi_run_summary(entry: dict[str, Any], eval_set_id: str) -> MultiRunSumma
         max_crashed_runs=_count(_get(entry, "max_crashed_runs")),
         metrics=_metric_results(_get(entry, "overall_eval_metric_results", default=[]) or []),
         metric_methods={
-            str(name): result for name, value in (methods.items() if isinstance(methods, dict)
-                                                  else [])
-            if (result := _method_result(value, str(name))) is not None},
-        cross_run_results=[r for r in (_method_result(e) for e in
-                                       (cross if isinstance(cross, list) else [])) if r],
+            str(name): result
+            for name, value in (methods.items() if isinstance(methods, dict) else [])
+            if (result := _method_result(value, str(name))) is not None
+        },
+        cross_run_results=[
+            r for r in (_method_result(e) for e in (cross if isinstance(cross, list) else [])) if r
+        ],
     )
 
 
@@ -876,8 +916,11 @@ def _label_repeats(run: RunResult) -> None:
             continue
         ordered = sorted(
             enumerate(group),
-            key=lambda pair: (pair[1].repetition_index is None,
-                              pair[1].repetition_index or 0, pair[0]),
+            key=lambda pair: (
+                pair[1].repetition_index is None,
+                pair[1].repetition_index or 0,
+                pair[0],
+            ),
         )
         for position, (_, case) in enumerate(ordered, start=1):
             case.repeat = position
@@ -928,7 +971,8 @@ def case_metric_scores(group: Iterable[CaseResult]) -> dict[str, float]:
 
 
 def shared_metric_means(
-    baseline: dict[str, dict[str, float]], candidate: dict[str, dict[str, float]],
+    baseline: dict[str, dict[str, float]],
+    candidate: dict[str, dict[str, float]],
 ) -> dict[str, dict[str, Any]]:
     """Per metric: the baseline and candidate mean over the cases both runs
     scored on it, the delta (candidate minus baseline, on the metric's own
@@ -938,16 +982,24 @@ def shared_metric_means(
     cases keeps an added or removed case from moving a mean on its own; a mean
     still hides which cases moved, so read it next to the per-case flips.
     """
-    names = sorted({name for scores in (*baseline.values(), *candidate.values())
-                    for name in scores})
+    names = sorted(
+        {name for scores in (*baseline.values(), *candidate.values()) for name in scores}
+    )
     out: dict[str, dict[str, Any]] = {}
     for name in names:
-        keys = sorted(key for key in set(baseline) & set(candidate)
-                      if name in baseline[key] and name in candidate[key])
+        keys = sorted(
+            key
+            for key in set(baseline) & set(candidate)
+            if name in baseline[key] and name in candidate[key]
+        )
         if not keys:
             continue
         before = sum(baseline[key][name] for key in keys) / len(keys)
         after = sum(candidate[key][name] for key in keys) / len(keys)
-        out[name] = {"baseline": round(before, 4), "candidate": round(after, 4),
-                     "delta": round(after - before, 4), "cases": len(keys)}
+        out[name] = {
+            "baseline": round(before, 4),
+            "candidate": round(after, 4),
+            "delta": round(after - before, 4),
+            "cases": len(keys),
+        }
     return out

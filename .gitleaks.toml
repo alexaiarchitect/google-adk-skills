@@ -1,0 +1,26 @@
+# gitleaks config for a Claude Code plugin repo (stamped from plugin-ci).
+# Starts from gitleaks' built-in rules and adds narrowly scoped exceptions.
+# Every exception must name the paths it covers; never allowlist a whole rule.
+# Changes to this file should be reviewed like code (CODEOWNERS).
+
+title = "plugin repo gitleaks config"
+
+[extend]
+useDefault = true
+
+# Example: fake credentials used by tests. Keep the path regex as tight as
+# possible and say why. Uncomment and adapt.
+#
+# [[allowlists]]
+# description = "Fake secrets in hook test fixtures (not real credentials)"
+# paths = [
+#   '''^tests/fixtures/fake-secrets/''',
+#   '''^tests/hook_cases/must_block\.tsv$''',
+# ]
+#
+# Example: one rule, one file.
+#
+# [[allowlists]]
+# description = "Documented example AWS key in the guide skill"
+# targetRules = ["aws-access-token"]
+# paths = ['''^skills/guide/SKILL\.md$''']

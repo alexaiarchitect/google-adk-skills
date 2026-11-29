@@ -36,11 +36,14 @@ something that spends money or touches a person.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field, asdict
-from typing import Any, Iterable, Sequence
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
+from typing import Any
 
 from .results import (
-    CrossRunCriterionSummary, cross_run_means_reading, summarize_cross_run_criteria,
+    CrossRunCriterionSummary,
+    cross_run_means_reading,
+    summarize_cross_run_criteria,
 )
 
 RELIABLE = 0.95
@@ -129,12 +132,24 @@ class CaseReliability:
         decided, passed = self.decided, min(self.passes, self.decided)
         k_values = [k for k in ks if k > 1]
         out = [{"name": "pass_rate", "value": passed / decided if decided else None}]
-        out.extend({"name": f"pass@{k}", "value": (
-            1.0 - math.comb(decided - passed, k) / math.comb(decided, k)
-            if decided >= k else None)} for k in k_values)
-        out.extend({"name": f"pass^{k}", "value": (
-            math.comb(passed, k) / math.comb(decided, k) if decided >= k else None)}
-            for k in k_values)
+        out.extend(
+            {
+                "name": f"pass@{k}",
+                "value": (
+                    1.0 - math.comb(decided - passed, k) / math.comb(decided, k)
+                    if decided >= k
+                    else None
+                ),
+            }
+            for k in k_values
+        )
+        out.extend(
+            {
+                "name": f"pass^{k}",
+                "value": (math.comb(passed, k) / math.comb(decided, k) if decided >= k else None),
+            }
+            for k in k_values
+        )
         return out
 
     @property
@@ -175,9 +190,15 @@ class CaseReliability:
             "pass_at": {str(k): round(v, 4) for k, v in sorted(self.pass_at.items())},
             "fragility": self.fragility,
             "statuses": self.statuses,
-            **({"source": "adk_multi_run_summary", "crashed_runs": self.crashed_runs,
-                "cross_run_results": self.cross_run_results}
-               if self.from_adk_summary else {}),
+            **(
+                {
+                    "source": "adk_multi_run_summary",
+                    "crashed_runs": self.crashed_runs,
+                    "cross_run_results": self.cross_run_results,
+                }
+                if self.from_adk_summary
+                else {}
+            ),
         }
 
 
@@ -228,13 +249,14 @@ class PassKReport:
         counts. Report-only."""
         if self.cross_run_means_source == "adk":
             return summarize_cross_run_criteria(self.cases)
-        return summarize_cross_run_criteria(
-            case.cross_run_values(self.ks) for case in self.cases)
+        return summarize_cross_run_criteria(case.cross_run_values(self.ks) for case in self.cases)
 
     def cross_run_means_label(self) -> str:
         if self.cross_run_means_source == "adk":
-            return ("from ADK's per-case `cross_run_results`; `adk eval` 2.15.0 and later "
-                    "print these lines and do not persist them")
+            return (
+                "from ADK's per-case `cross_run_results`; `adk eval` 2.15.0 and later "
+                "print these lines and do not persist them"
+            )
         files = f"{self.runs} result file{'s' if self.runs != 1 else ''}"
         return f"computed by this plugin from {files}; ADK 2.15.0 and later print the same line"
 
@@ -243,8 +265,10 @@ class PassKReport:
         if not means:
             return []
         return [
-            f"Mean over the eval set's {len(self.cases)} case(s), per criterion "
-            f"({self.cross_run_means_label()}; report-only, the exit code does not change):",
+            (
+                f"Mean over the eval set's {len(self.cases)} case(s), per criterion "
+                f"({self.cross_run_means_label()}; report-only, the exit code does not change):"
+            ),
             *(f"- {m.line}" for m in means),
             *(["", reading] if (reading := cross_run_means_reading(means)) else []),
         ]
@@ -270,9 +294,12 @@ class PassKReport:
         }
 
     def to_md(self) -> str:
-        title = (f"{self.runs_per_case} run(s) per case ({self.runs} result file(s), ADK "
-                 "multi-run summary)" if self.runs_per_case is not None
-                 else f"{self.runs} run(s)")
+        title = (
+            f"{self.runs_per_case} run(s) per case ({self.runs} result file(s), ADK "
+            "multi-run summary)"
+            if self.runs_per_case is not None
+            else f"{self.runs} run(s)"
+        )
         lines = [
             f"## Reliability over {title} — `{self.eval_set_id or 'suite'}`",
             "",
@@ -295,11 +322,15 @@ class PassKReport:
             lines.append("| " + " | ".join(cells) + " |")
 
         suite = self.suite_pass_at
-        lines.extend([
-            "",
-            f"Whole-suite: {self.perfect_runs}/{self.runs} runs had every case pass "
-            f"(suite pass@1 {suite.get(1, 0.0):.2f}).",
-        ])
+        lines.extend(
+            [
+                "",
+                (
+                    f"Whole-suite: {self.perfect_runs}/{self.runs} runs had every case pass "
+                    f"(suite pass@1 {suite.get(1, 0.0):.2f})."
+                ),
+            ]
+        )
         means = self.cross_run_means_lines()
         if means:
             lines.extend(["", *means, ""])
@@ -307,9 +338,11 @@ class PassKReport:
         if summarized:
             lines.append(
                 "ADK's multi-run summary (`multi_run_case_summaries`, 2.15.0 and later) "
-                "supplied the counts for " + ", ".join(f"`{c.eval_id}`" for c in summarized)
+                "supplied the counts for "
+                + ", ".join(f"`{c.eval_id}`" for c in summarized)
                 + ": passed over decided runs, so pass@1 is ADK's pass rate; crashed and "
-                "not-evaluated runs are left out of it.")
+                "not-evaluated runs are left out of it."
+            )
             for case in summarized:
                 undecided = []
                 if case.crashed_runs:
@@ -318,10 +351,14 @@ class PassKReport:
                     undecided.append(f"{case.not_evaluated} not evaluated")
                 rules = [
                     f"`{r['name']}` {'n/a' if r.get('value') is None else format(r['value'], 'g')}"
-                    f" -> {r['status']}" for r in case.cross_run_results]
+                    f" -> {r['status']}"
+                    for r in case.cross_run_results
+                ]
                 if undecided or rules:
-                    lines.append(f"- `{case.eval_id}`: " + "; ".join(
-                        ([", ".join(undecided)] if undecided else []) + rules))
+                    lines.append(
+                        f"- `{case.eval_id}`: "
+                        + "; ".join(([", ".join(undecided)] if undecided else []) + rules)
+                    )
         flaky = [case for case in self.cases if case.flaky]
         if flaky:
             lines.append(
@@ -377,8 +414,9 @@ def aggregate(
         own = plain.get(eval_id, [])
         passes = sum(1 for status in own if status == "PASSED")
         runs_seen = len(own)
-        reliability = CaseReliability(eval_id=eval_id, runs=runs_seen, passes=passes,
-                                      statuses=statuses)
+        reliability = CaseReliability(
+            eval_id=eval_id, runs=runs_seen, passes=passes, statuses=statuses
+        )
         decided_own = sum(1 for status in own if status in ("PASSED", "FAILED"))
         reliability.decided_runs = decided_own
         if eval_id in summarized:
@@ -388,7 +426,8 @@ def aggregate(
             reliability.passes = passes + passed
             reliability.crashed_runs = crashed
             reliability.not_evaluated_runs = not_evaluated + sum(
-                1 for status in own if status == "NOT_EVALUATED")
+                1 for status in own if status == "NOT_EVALUATED"
+            )
             reliability.cross_run_results = cross
             reliability.decided_runs = decided_own + decided
         reliability.pass_at = {
@@ -405,7 +444,8 @@ def aggregate(
         report.warning = resolution_warning(max(report.runs, report.runs_per_case))
 
     missing = [
-        case.eval_id for case in report.cases
+        case.eval_id
+        for case in report.cases
         if case.runs != report.runs and not case.from_adk_summary
     ]
     if missing:

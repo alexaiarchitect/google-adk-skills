@@ -4,19 +4,22 @@ judge (AGT087), stale task markers in text the agent reads (AGT088), and the
 gates that moved with the release (AGT082, CFG076, CFG077 fixed in 2.14.0;
 EVS121, AGT085 still broken on 2.14.0)."""
 
-import json
 import textwrap
 from pathlib import Path
 
 import pytest
-
 from adk_skills import ADK_TARGET
 from adk_skills.env import NOOP_KNOBS, OPTIONAL_KNOBS, runner_at_least, version_is_parsable
 from adk_skills.eval_config import LoadedConfig, load_config, validate_config
 from adk_skills.evalset import load_evalset, validate_evalset
 from adk_skills.tools_ast import (
-    THOUGHT_GRADED_METRICS, agent_tool_memory_findings, enum_tool_arg_findings,
-    extract_module, parallel_worker_findings, stale_marker_findings, stale_marker_lines,
+    THOUGHT_GRADED_METRICS,
+    agent_tool_memory_findings,
+    enum_tool_arg_findings,
+    extract_module,
+    parallel_worker_findings,
+    stale_marker_findings,
+    stale_marker_lines,
     thought_grading_findings,
 )
 
@@ -30,24 +33,41 @@ def _ids(findings, fid):
 
 # -- version helpers ------------------------------------------------------------
 
+
 def test_the_target_is_2_14():
     assert ADK_TARGET == "2.15"
 
 
-@pytest.mark.parametrize("version, parsable", [
-    ("2.14", True), ("2.14.0", True), (" 2.13.0 ", True), ("main", False),
-    ("2.15.0.dev1", False), ("", False), (None, False),
-])
+@pytest.mark.parametrize(
+    "version, parsable",
+    [
+        ("2.14", True),
+        ("2.14.0", True),
+        (" 2.13.0 ", True),
+        ("main", False),
+        ("2.15.0.dev1", False),
+        ("", False),
+        (None, False),
+    ],
+)
 def test_version_is_parsable(version, parsable):
     assert version_is_parsable(version) is parsable
 
 
-@pytest.mark.parametrize("version, minimum, unprobed, expected", [
-    (None, "2.14", True, True), (None, "2.14.1", False, False), ("", "2.14", True, True),
-    ("2.13.0", "2.14", True, False), ("2.14.0", "2.14", False, True),
-    ("2.14.0", "2.14.1", True, False), ("2.14.1", "2.14.1", False, True),
-    ("main", "2.14.1", False, True), ("2.15.0.dev1", "2.14.1", False, True),
-])
+@pytest.mark.parametrize(
+    "version, minimum, unprobed, expected",
+    [
+        (None, "2.14", True, True),
+        (None, "2.14.1", False, False),
+        ("", "2.14", True, True),
+        ("2.13.0", "2.14", True, False),
+        ("2.14.0", "2.14", False, True),
+        ("2.14.0", "2.14.1", True, False),
+        ("2.14.1", "2.14.1", False, True),
+        ("main", "2.14.1", False, True),
+        ("2.15.0.dev1", "2.14.1", False, True),
+    ],
+)
 def test_runner_at_least(version, minimum, unprobed, expected):
     assert runner_at_least(version, minimum, unprobed=unprobed) is expected
 
@@ -69,35 +89,53 @@ def _cfg(entries, *, num_runs=3, version=None, cli_runs=None):
     multi = {"cross_run_criteria": entries}
     if num_runs is not None:
         multi["num_runs"] = num_runs
-    report = validate_config(LoadedConfig("cfg.json", {"criteria": CRITERIA,
-                                                       "multi_run_config": multi}),
-                             adk_version=version, num_runs=cli_runs)
+    report = validate_config(
+        LoadedConfig("cfg.json", {"criteria": CRITERIA, "multi_run_config": multi}),
+        adk_version=version,
+        num_runs=cli_runs,
+    )
     return report.findings
 
 
 @pytest.mark.parametrize("version", ["2.9.2", "2.13.0", "2.13"])
 def test_pass_k_is_ignored_through_2_13(version):
-    [finding] = _ids(_cfg([{"method": "pass_at_k", "k": 2, "threshold": 0.8}], version=version),
-                     "CFG078")
+    [finding] = _ids(
+        _cfg([{"method": "pass_at_k", "k": 2, "threshold": 0.8}], version=version), "CFG078"
+    )
     assert finding.severity == "warn"
     assert "ignores `multi_run_config` entirely" in finding.message
     assert f"runner {version}" in finding.message and "5c7a8297e" in finding.message
     assert finding.locator == "multi_run_config.cross_run_criteria[0]"
 
 
-@pytest.mark.parametrize("entry, quoted", [
-    ({"method": "pass_at_k", "k": 3, "threshold": 0.9},
-     "`multi_run_config.cross_run_criteria.0.k  Extra inputs are not permitted`"),
-    ({"method": "pass_at_k", "k": 3},
-     "`2 validation errors for EvalConfig`: `multi_run_config.cross_run_criteria.0.threshold  "
-     "Field required` and `multi_run_config.cross_run_criteria.0.k  Extra inputs are not "
-     "permitted`"),
-    ({"method": "pass_hat_k", "threshold": 0.9},
-     "Unknown method: 'pass_hat_k'. Built-in methods: ['mean_of_runs', "
-     "'mean_over_invocations', 'min_over_runs', 'pass_rate']."),
-    ({"method": "pass_at_k"},
-     "`multi_run_config.cross_run_criteria.0.threshold  Field required`"),
-])
+@pytest.mark.parametrize(
+    "entry, quoted",
+    [
+        (
+            {"method": "pass_at_k", "k": 3, "threshold": 0.9},
+            "`multi_run_config.cross_run_criteria.0.k  Extra inputs are not permitted`",
+        ),
+        (
+            {"method": "pass_at_k", "k": 3},
+            (
+                "`2 validation errors for EvalConfig`: `multi_run_config.cross_run_criteria.0.threshold  "
+                "Field required` and `multi_run_config.cross_run_criteria.0.k  Extra inputs are not "
+                "permitted`"
+            ),
+        ),
+        (
+            {"method": "pass_hat_k", "threshold": 0.9},
+            (
+                "Unknown method: 'pass_hat_k'. Built-in methods: ['mean_of_runs', "
+                "'mean_over_invocations', 'min_over_runs', 'pass_rate']."
+            ),
+        ),
+        (
+            {"method": "pass_at_k"},
+            "`multi_run_config.cross_run_criteria.0.threshold  Field required`",
+        ),
+    ],
+)
 @pytest.mark.parametrize("version", ["2.14.0", "2.14", "2.14.1", "2.14.9"])
 def test_pass_k_fails_the_whole_config_on_2_14_0(entry, quoted, version):
     # Any 2.14.x patch (2.14.2 is no marker any more) still lacks pass-k.
@@ -107,30 +145,36 @@ def test_pass_k_fails_the_whole_config_on_2_14_0(entry, quoted, version):
     assert quoted in finding.message
     assert f"runner {version}" in finding.message
     assert "upgrade to 2.15.0" in finding.fix
-    assert set(finding.to_dict()) >= {"id", "severity", "area", "message", "path", "fix",
-                                      "source"}
+    assert set(finding.to_dict()) >= {"id", "severity", "area", "message", "path", "fix", "source"}
 
 
 @pytest.mark.parametrize("version", ["main", "2.15.0", "2.15.1", None])
 def test_pass_k_on_a_newer_runner(version):
-    findings = _cfg([{"method": "pass_at_k", "k": 3, "threshold": 0.8},
-                     {"method": "pass_hat_k", "k": 2}], num_runs=3, version=version)
+    findings = _cfg(
+        [{"method": "pass_at_k", "k": 3, "threshold": 0.8}, {"method": "pass_hat_k", "k": 2}],
+        num_runs=3,
+        version=version,
+    )
     [info] = _ids(findings, "CFG078")
     assert info.severity == "info" and info.locator.endswith("[1]")
     assert "informational, never fails the case" in info.message
-    assert "prints it by default from 2.15.0 (no `--print_detailed_results` needed)" \
-        in info.message
+    assert "prints it by default from 2.15.0 (no `--print_detailed_results` needed)" in info.message
     assert not _ids(findings, "CFG073")
 
 
-@pytest.mark.parametrize("entry, needle", [
-    ({"method": "pass_at_k", "threshold": 0.8}, "PassKMultiRunCriterion.k  Field required"),
-    ({"method": "pass_at_k", "k": 0, "threshold": 0.8},
-     "PassKMultiRunCriterion.k  Input should be greater than or equal to 1"),
-    ({"method": "pass_at_k", "k": "2", "threshold": 0.8}, "greater than or equal to 1"),
-    ({"method": "pass_hat_k", "k": 5, "threshold": 0.8}, "refuses it before inference"),
-    ({"method": "pass_hat_k", "k": 2, "threshold": 1.5}, "between 0 and 1"),
-])
+@pytest.mark.parametrize(
+    "entry, needle",
+    [
+        ({"method": "pass_at_k", "threshold": 0.8}, "PassKMultiRunCriterion.k  Field required"),
+        (
+            {"method": "pass_at_k", "k": 0, "threshold": 0.8},
+            "PassKMultiRunCriterion.k  Input should be greater than or equal to 1",
+        ),
+        ({"method": "pass_at_k", "k": "2", "threshold": 0.8}, "greater than or equal to 1"),
+        ({"method": "pass_hat_k", "k": 5, "threshold": 0.8}, "refuses it before inference"),
+        ({"method": "pass_hat_k", "k": 2, "threshold": 1.5}, "between 0 and 1"),
+    ],
+)
 def test_pass_k_errors_on_a_newer_runner(entry, needle):
     [finding] = _ids(_cfg([entry], num_runs=3, version="main"), "CFG078")
     assert finding.severity == "error" and needle in finding.message
@@ -144,16 +188,21 @@ def test_the_command_line_run_count_beats_num_runs():
 
 
 def test_without_num_runs_each_case_runs_once():
-    [error] = _ids(_cfg([{"method": "pass_at_k", "k": 2, "threshold": 0.5}], num_runs=None,
-                        version="main"), "CFG078")
+    [error] = _ids(
+        _cfg([{"method": "pass_at_k", "k": 2, "threshold": 0.5}], num_runs=None, version="main"),
+        "CFG078",
+    )
     assert "the default of one run" in error.message
-    assert not _ids(_cfg([{"method": "pass_at_k", "k": 1, "threshold": 0.5}], num_runs=None,
-                         version="main"), "CFG078")
+    assert not _ids(
+        _cfg([{"method": "pass_at_k", "k": 1, "threshold": 0.5}], num_runs=None, version="main"),
+        "CFG078",
+    )
 
 
 def test_pass_rate_entries_keep_their_cfg073_rules():
-    findings = _cfg([{"method": "pass_rate"}, {"method": "pass_at_k", "k": 2, "threshold": 0.5}],
-                    version="main")
+    findings = _cfg(
+        [{"method": "pass_rate"}, {"method": "pass_at_k", "k": 2, "threshold": 0.5}], version="main"
+    )
     [cfg073] = _ids(findings, "CFG073")
     assert "threshold" in cfg073.message and cfg073.locator.endswith("[0]")
     assert not _ids(findings, "CFG078")
@@ -162,12 +211,15 @@ def test_pass_rate_entries_keep_their_cfg073_rules():
 def test_fixtures(fixtures):
     good = load_config(fixtures / "eval_configs" / "pass_k_criteria.json")
     bad = load_config(fixtures / "eval_configs" / "pass_k_criteria_bad.json")
-    assert [f.severity for f in _ids(validate_config(good, adk_version="main").findings,
-                                     "CFG078")] == ["info"]
-    assert [f.severity for f in _ids(validate_config(good, adk_version="2.14.0").findings,
-                                     "CFG078")] == ["error", "error"]
-    assert [f.severity for f in _ids(validate_config(good, adk_version="2.13.0").findings,
-                                     "CFG078")] == ["warn", "warn"]
+    assert [
+        f.severity for f in _ids(validate_config(good, adk_version="main").findings, "CFG078")
+    ] == ["info"]
+    assert [
+        f.severity for f in _ids(validate_config(good, adk_version="2.14.0").findings, "CFG078")
+    ] == ["error", "error"]
+    assert [
+        f.severity for f in _ids(validate_config(good, adk_version="2.13.0").findings, "CFG078")
+    ] == ["warn", "warn"]
     errors = _ids(validate_config(bad, adk_version="main").findings, "CFG078")
     assert [f.severity for f in errors] == ["error"] * 3
     assert [f.locator[-3:] for f in errors] == ["[0]", "[1]", "[2]"]
@@ -175,6 +227,7 @@ def test_fixtures(fixtures):
 
 
 # -- AGT086 ---------------------------------------------------------------------
+
 
 def _agent(tmp_path, body, extra_files=None):
     (tmp_path / "__init__.py").write_text("from . import agent  # noqa: F401\n")
@@ -184,7 +237,7 @@ def _agent(tmp_path, body, extra_files=None):
     return extract_module(tmp_path)
 
 
-ENUM_HEADER = '''
+ENUM_HEADER = """
 from enum import Enum, IntEnum, StrEnum
 import json
 from typing import Optional
@@ -196,11 +249,13 @@ class Color(Enum):
     BLUE = "blue"
 
 LABELS = {"red": "Red", "blue": "Blue"}
-'''
+"""
 
 
 def _tool(body, annotation="Color"):
-    return ENUM_HEADER + f'''
+    return (
+        ENUM_HEADER
+        + f'''
 
 def paint(color: {annotation}) -> dict:
     """Paint the claim folder."""
@@ -208,24 +263,36 @@ def paint(color: {annotation}) -> dict:
 
 root_agent = Agent(name="painter", instruction="Paint.", tools=[paint])
 '''
+    )
 
 
-@pytest.mark.parametrize("body, needle", [
-    ('return {"ok": color == "red"}', "`color == 'red'` is always False"),
-    ('return {"ok": color != "red"}', "`color != 'red'` is always True"),
-    ('return {"ok": color in ("red", "blue")}', "a collection of strings is never true"),
-    ('return {"ok": color in LABELS}', "a collection of strings is never true"),
-    ('return {"text": json.dumps(color)}', "json.dumps(color)"),
-    ('return {"text": color.upper()}', "AttributeError"),
-    ('return {"text": LABELS[color]}', "KeyError"),
-    ('return {"text": LABELS.get(color)}', "returns the default"),
-    ('match color:\n    case "red":\n        return {}\n    case _:\n        return {}',
-     "never matches"),
-])
-@pytest.mark.parametrize("version, severity", [
-    (None, "error"), ("2.14.0", "error"), ("main", "error"), ("2.13.0", "info"),
-    ("2.9.2", "info"),
-])
+@pytest.mark.parametrize(
+    "body, needle",
+    [
+        ('return {"ok": color == "red"}', "`color == 'red'` is always False"),
+        ('return {"ok": color != "red"}', "`color != 'red'` is always True"),
+        ('return {"ok": color in ("red", "blue")}', "a collection of strings is never true"),
+        ('return {"ok": color in LABELS}', "a collection of strings is never true"),
+        ('return {"text": json.dumps(color)}', "json.dumps(color)"),
+        ('return {"text": color.upper()}', "AttributeError"),
+        ('return {"text": LABELS[color]}', "KeyError"),
+        ('return {"text": LABELS.get(color)}', "returns the default"),
+        (
+            'match color:\n    case "red":\n        return {}\n    case _:\n        return {}',
+            "never matches",
+        ),
+    ],
+)
+@pytest.mark.parametrize(
+    "version, severity",
+    [
+        (None, "error"),
+        ("2.14.0", "error"),
+        ("main", "error"),
+        ("2.13.0", "info"),
+        ("2.9.2", "info"),
+    ],
+)
 def test_string_uses_of_a_plain_enum(tmp_path, body, needle, version, severity):
     facts = _agent(tmp_path, _tool(body))
     [finding] = enum_tool_arg_findings(facts, adk_version=version)
@@ -248,19 +315,24 @@ def test_optional_annotations_count(tmp_path, annotation):
     assert [f.severity for f in enum_tool_arg_findings(facts)] == ["error"]
 
 
-@pytest.mark.parametrize("body", [
-    'return {"ok": color == Color.RED}',
-    'return {"ok": color.value == "red"}',
-    'return {"text": LABELS[color.value]}',
-    'color = Color(color)\nreturn {"ok": color == "red"}',
-    'return {"name": color.name}',
-])
+@pytest.mark.parametrize(
+    "body",
+    [
+        'return {"ok": color == Color.RED}',
+        'return {"ok": color.value == "red"}',
+        'return {"text": LABELS[color.value]}',
+        'color = Color(color)\nreturn {"ok": color == "red"}',
+        'return {"name": color.name}',
+    ],
+)
 def test_member_aware_code_is_silent(tmp_path, body):
     assert enum_tool_arg_findings(_agent(tmp_path, _tool(body))) == []
 
 
 def test_int_and_str_enums(tmp_path):
-    body = ENUM_HEADER + '''
+    body = (
+        ENUM_HEADER
+        + '''
 
 class Level(IntEnum):
     LOW = 1
@@ -274,11 +346,14 @@ def grade(level: Level, shade: Shade) -> dict:
 
 root_agent = Agent(name="grader", instruction="Grade.", tools=[grade])
 '''
+    )
     assert enum_tool_arg_findings(_agent(tmp_path, body)) == []
 
 
 def test_str_mixin_only_reports_rendering(tmp_path):
-    body = ENUM_HEADER + '''
+    body = (
+        ENUM_HEADER
+        + '''
 
 class Size(str, Enum):
     S = "s"
@@ -289,6 +364,7 @@ def fit(size: Size) -> dict:
 
 root_agent = Agent(name="fitter", instruction="Fit.", tools=[fit])
 '''
+    )
     [finding] = enum_tool_arg_findings(_agent(tmp_path, body))
     assert finding.severity == "info" and "`str(size)`" in finding.message
     assert "renders `Size.MEMBER`" in finding.message and "size.value" in finding.fix
@@ -306,25 +382,28 @@ def route(category: Category) -> dict:
 
 root_agent = Agent(name="router", instruction="Route.", tools=[route])
 '''
-    enums = '''
+    enums = """
 import enum
 
 class Category(enum.Enum):
     TRAVEL = "travel"
-'''
+"""
     facts = _agent(tmp_path, body, {"enums.py": enums})
     [finding] = enum_tool_arg_findings(facts)
     assert finding.severity == "error" and "category: Category" in finding.message
 
 
 def test_unbound_functions_are_not_tools(tmp_path):
-    body = ENUM_HEADER + '''
+    body = (
+        ENUM_HEADER
+        + """
 
 def helper(color: Color) -> bool:
     return color == "red"
 
 root_agent = Agent(name="painter", instruction="Paint.")
-'''
+"""
+    )
     assert enum_tool_arg_findings(_agent(tmp_path, body)) == []
 
 
@@ -332,7 +411,9 @@ def test_enum_fixture():
     facts = extract_module(FIXTURES / "agents" / "enum_tool_args")
     findings = enum_tool_arg_findings(facts)
     assert sorted((f.severity, f.message.split("`")[1]) for f in findings) == [
-        ("error", "route_claim"), ("info", "describe_priority")]
+        ("error", "route_claim"),
+        ("info", "describe_priority"),
+    ]
     error = next(f for f in findings if f.severity == "error")
     assert "`category == 'travel'` is always False" in error.message
     older = enum_tool_arg_findings(facts, adk_version="2.13.0")
@@ -341,12 +422,19 @@ def test_enum_fixture():
 
 # -- AGT087 ---------------------------------------------------------------------
 
+
 def test_thinking_fixture_matrix():
     facts = extract_module(FIXTURES / "agents" / "thinking_judged")
     config = load_config(FIXTURES / "agents" / "thinking_judged" / "tests/eval/test_config.json")
-    for version, severity in ((None, "info"), ("2.13.0", "warn"), ("2.14.0", "warn"),
-                              ("2.14.1", "warn"), ("2.14.9", "warn"), ("2.15.0", "info"),
-                              ("main", "info")):
+    for version, severity in (
+        (None, "info"),
+        ("2.13.0", "warn"),
+        ("2.14.0", "warn"),
+        ("2.14.1", "warn"),
+        ("2.14.9", "warn"),
+        ("2.15.0", "info"),
+        ("main", "info"),
+    ):
         [finding] = thought_grading_findings(facts, [config], adk_version=version)
         assert finding.id == "AGT087" and finding.severity == severity, version
         assert "final_response_match_v2" in finding.message and "dd7161f7a" in finding.message
@@ -362,58 +450,80 @@ def test_no_config_is_an_info_and_unknown_configs_are_silent():
     assert info.severity == "info" and "no eval config yet" in info.message
     assert all(m in info.message for m in THOUGHT_GRADED_METRICS)
     assert thought_grading_findings(facts, None) == []
-    trajectory_only = {"criteria": {"tool_trajectory_avg_score": 1.0,
-                                    "response_match_score": 0.7}}
+    trajectory_only = {"criteria": {"tool_trajectory_avg_score": 1.0, "response_match_score": 0.7}}
     assert thought_grading_findings(facts, [trajectory_only]) == []
 
 
-@pytest.mark.parametrize("source, label", [
-    ("planner=PlanReActPlanner()", "PlanReActPlanner"),
-    ("sub_agents=[RemoteA2aAgent(name='r', agent_card='http://x/card.json')]", "RemoteA2aAgent"),
-    ("generate_content_config=types.GenerateContentConfig(thinking_config="
-     "types.ThinkingConfig(include_thoughts=True))", "include_thoughts=True"),
-])
+@pytest.mark.parametrize(
+    "source, label",
+    [
+        ("planner=PlanReActPlanner()", "PlanReActPlanner"),
+        (
+            "sub_agents=[RemoteA2aAgent(name='r', agent_card='http://x/card.json')]",
+            "RemoteA2aAgent",
+        ),
+        (
+            (
+                "generate_content_config=types.GenerateContentConfig(thinking_config="
+                "types.ThinkingConfig(include_thoughts=True))"
+            ),
+            "include_thoughts=True",
+        ),
+    ],
+)
 def test_every_thought_source(tmp_path, source, label):
-    facts = _agent(tmp_path, f'''
+    facts = _agent(
+        tmp_path,
+        f"""
 from google.adk.agents import Agent
 from google.adk.agents.remote_a2a_agent import RemoteA2aAgent
 from google.adk.planners import PlanReActPlanner
 from google.genai import types
 
 root_agent = Agent(name="a", instruction="Answer.", {source})
-''')
+""",
+    )
     [finding] = thought_grading_findings(
-        facts, [{"criteria": {"rubric_based_final_response_quality_v1": {"threshold": 0.8}}}],
-        adk_version="2.14.1")
+        facts,
+        [{"criteria": {"rubric_based_final_response_quality_v1": {"threshold": 0.8}}}],
+        adk_version="2.14.1",
+    )
     assert finding.severity == "warn" and label in finding.message
 
 
 def test_thoughts_off_is_silent(tmp_path):
-    facts = _agent(tmp_path, '''
+    facts = _agent(
+        tmp_path,
+        """
 from google.adk.agents import Agent
 from google.adk.planners import BuiltInPlanner
 from google.genai import types
 
 root_agent = Agent(name="a", instruction="Answer.", planner=BuiltInPlanner(
     thinking_config=types.ThinkingConfig(include_thoughts=False)))
-''')
+""",
+    )
     assert thought_grading_findings(facts, [{"criteria": {"safety_v1": 0.8}}]) == []
 
 
 # -- AGT088 ---------------------------------------------------------------------
 
-@pytest.mark.parametrize("line, bare, hit", [
-    ("TODO(b/4821337): drop this", False, True),
-    ("FIXME(alex): see #4211 first", False, True),
-    ("XXX(FIN-2291) confirm", False, True),
-    ("TODO(alex): https://github.com/acme/claims/issues/12", False, True),
-    ("TODO(alex): tidy this up", False, False),
-    ("see https://github.com/x/y/blob/4485379a/TODO(file).md", False, False),
-    ("TODO: Replace with your team name", False, False),
-    ("TODO: Replace with your team name", True, True),
-    ("  - FIXME: the 2024 limit", True, True),
-    ("Do not leave TODO: markers in replies.", True, False),
-])
+
+@pytest.mark.parametrize(
+    "line, bare, hit",
+    [
+        ("TODO(b/4821337): drop this", False, True),
+        ("FIXME(alex): see #4211 first", False, True),
+        ("XXX(FIN-2291) confirm", False, True),
+        ("TODO(alex): https://github.com/acme/claims/issues/12", False, True),
+        ("TODO(alex): tidy this up", False, False),
+        ("see https://github.com/x/y/blob/4485379a/TODO(file).md", False, False),
+        ("TODO: Replace with your team name", False, False),
+        ("TODO: Replace with your team name", True, True),
+        ("  - FIXME: the 2024 limit", True, True),
+        ("Do not leave TODO: markers in replies.", True, False),
+    ],
+)
 def test_stale_marker_lines(line, bare, hit):
     assert bool(stale_marker_lines(line, bare=bare)) is hit
 
@@ -421,25 +531,34 @@ def test_stale_marker_lines(line, bare, hit):
 def test_stale_marker_fixture():
     findings = stale_marker_findings(extract_module(FIXTURES / "agents" / "stale_markers"))
     assert [(Path(f.path).name, f.locator) for f in findings] == [
-        ("agent.py", "line 24"), ("agent.py", "line 25"), ("limits.md", "line 9")]
+        ("agent.py", "line 24"),
+        ("agent.py", "line 25"),
+        ("limits.md", "line 9"),
+    ]
     assert {f.severity for f in findings} == {"info"}
-    assert all(f.fix == "resolve or delete; stale task markers in text the agent reads send "
-                        "it on detours" for f in findings)
+    assert all(
+        f.fix == "resolve or delete; stale task markers in text the agent reads send it on detours"
+        for f in findings
+    )
     assert "Agent Distraction" in findings[0].source
     assert not any("finance-ops" in f.message for f in findings), "plain TODO in SKILL.md"
 
 
 def test_inline_instruction_marker(tmp_path):
-    facts = _agent(tmp_path, '''
+    facts = _agent(
+        tmp_path,
+        """
 from google.adk.agents import Agent
 
 root_agent = Agent(name="a", instruction="Answer claims. TODO(CLAIMS-77): add refunds.")
-''')
+""",
+    )
     [finding] = stale_marker_findings(facts)
     assert finding.locator == "line 4" and "CLAIMS-77" in finding.message
 
 
 # -- moved gates ------------------------------------------------------------------
+
 
 def test_agt082_is_fixed_in_2_14():
     facts = extract_module(FIXTURES / "agents" / "agent_tool_memory")
@@ -472,34 +591,48 @@ def test_cfg077_unprobed_is_the_2_14_target(fixtures, name, fid):
 OWN = {"enum_tool_args", "thinking_judged", "stale_markers"}
 
 
-@pytest.mark.parametrize("name", sorted(p.name for p in (FIXTURES / "agents").iterdir()
-                                        if p.is_dir() and p.name not in OWN))
+@pytest.mark.parametrize(
+    "name",
+    sorted(p.name for p in (FIXTURES / "agents").iterdir() if p.is_dir() and p.name not in OWN),
+)
 def test_other_agent_fixtures_have_no_new_findings(name):
     facts = extract_module(FIXTURES / "agents" / name)
-    found = (enum_tool_arg_findings(facts) + stale_marker_findings(facts)
-             + thought_grading_findings(facts, []))
+    found = (
+        enum_tool_arg_findings(facts)
+        + stale_marker_findings(facts)
+        + thought_grading_findings(facts, [])
+    )
     assert found == [], [f.message for f in found]
 
 
-@pytest.mark.parametrize("path", sorted(p for p in (FIXTURES / "eval_configs").glob("*.json")
-                                        if not p.name.startswith("pass_k")),
-                         ids=lambda p: p.name)
+@pytest.mark.parametrize(
+    "path",
+    sorted(
+        p for p in (FIXTURES / "eval_configs").glob("*.json") if not p.name.startswith("pass_k")
+    ),
+    ids=lambda p: p.name,
+)
 def test_other_config_fixtures_have_no_cfg078(path):
     for version in (None, "2.13.0", "main"):
-        assert not _ids(validate_config(load_config(path), adk_version=version).findings,
-                        "CFG078")
+        assert not _ids(validate_config(load_config(path), adk_version=version).findings, "CFG078")
 
 
 def test_fixtures_and_templates_have_no_stale_markers(plugin_root):
     """What an agent built or reviewed with this plugin reads: the fixtures and
     every template. (The plugin's own docs describe the rule and may quote it.)"""
     hits = []
-    paths = [*(plugin_root / "tests/fixtures").rglob("*"),
-             *plugin_root.glob("skills/*/assets/**/*")]
+    paths = [
+        *(plugin_root / "tests/fixtures").rglob("*"),
+        *plugin_root.glob("skills/*/assets/**/*"),
+    ]
     for path in paths:
-        if (not path.is_file() or path.suffix not in (".md", ".py", ".tmpl", ".json", ".yaml")
-                or "__pycache__" in path.parts or "stale_markers" in path.parts
-                or path == plugin_root / "tests/fixtures/README.md"):
+        if (
+            not path.is_file()
+            or path.suffix not in (".md", ".py", ".tmpl", ".json", ".yaml")
+            or "__pycache__" in path.parts
+            or "stale_markers" in path.parts
+            or path == plugin_root / "tests/fixtures/README.md"
+        ):
             continue
         try:
             text = path.read_text(encoding="utf-8")

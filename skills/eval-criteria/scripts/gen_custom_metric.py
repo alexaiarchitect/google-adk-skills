@@ -61,9 +61,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from adk_skills.layout import detect_layout  # noqa: E402
-from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE  # noqa: E402
-from adk_skills.templating import WritePlan, render  # noqa: E402
+from adk_skills.layout import detect_layout
+from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE
+from adk_skills.templating import WritePlan, render
 
 TEMPLATE = Path(__file__).resolve().parents[1] / "assets" / "templates" / "custom_metric.py.tmpl"
 
@@ -128,12 +128,12 @@ SYNC_BODY = '''def {function}(
     )'''
 
 ASYNC_BODY = SYNC_BODY.replace("def {function}(", "async def {function}(", 1).replace(
-    '''    ADK calls this with the four positional arguments below, in this order, and
-    accepts either a plain return or an awaitable.''',
-    '''    ADK calls this with the four positional arguments below, in this order, and
+    """    ADK calls this with the four positional arguments below, in this order, and
+    accepts either a plain return or an awaitable.""",
+    """    ADK calls this with the four positional arguments below, in this order, and
     awaits the result when it is awaitable - so an async metric needs no
     registration of its own. Use this variant when the check has to await
-    something (a datastore lookup, an internal API); keep it deterministic.''',
+    something (a datastore lookup, an internal API); keep it deterministic.""",
 )
 
 TODO_SCORE = '''def _score_one(
@@ -219,10 +219,14 @@ TRAJECTORY_STDLIB_IMPORTS = "import json\nfrom collections import Counter\n"
 TRAJECTORY_ADK_IMPORTS = "from google.adk.evaluation.eval_case import get_all_tool_calls\n"
 
 TRAJECTORY_DESCRIPTIONS = {
-    "precision": "Trajectory precision: the share of the tool calls the agent made that the "
-                 "expected trajectory also makes, matched by {what}, ignoring order.",
-    "recall": "Trajectory recall: the share of the expected tool calls the agent made, "
-              "matched by {what}, ignoring order.",
+    "precision": (
+        "Trajectory precision: the share of the tool calls the agent made that the "
+        "expected trajectory also makes, matched by {what}, ignoring order."
+    ),
+    "recall": (
+        "Trajectory recall: the share of the expected tool calls the agent made, "
+        "matched by {what}, ignoring order."
+    ),
 }
 
 METRIC_INFO_BLOCK = '''def {function}_metric_info() -> MetricInfo:
@@ -235,12 +239,13 @@ METRIC_INFO_BLOCK = '''def {function}_metric_info() -> MetricInfo:
     """
     return MetricInfo.model_validate(CONFIG_SNIPPET["custom_metrics"]["{metric}"]["metric_info"])'''
 
-METRIC_INFO_IMPORTS = '''from google.adk.evaluation.eval_metrics import MetricInfo
-'''
+METRIC_INFO_IMPORTS = """from google.adk.evaluation.eval_metrics import MetricInfo
+"""
 
 
-def config_snippet(name: str, dotted: str, threshold: float, description: str,
-                   with_metric_info: bool) -> dict:
+def config_snippet(
+    name: str, dotted: str, threshold: float, description: str, with_metric_info: bool
+) -> dict:
     """The eval config entry ADK actually reads for a custom metric."""
     entry: dict = {"code_config": {"name": dotted}, "description": description}
     if with_metric_info:
@@ -267,38 +272,62 @@ def dotted_path(out: Path, layout_root: Path | None) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--name", required=True, help="metric name, snake_case")
     parser.add_argument("--out", required=True, help="module to write")
-    parser.add_argument("--kind", choices=KINDS, default="sync",
-                        help="sync/async: a skeleton with a TODO rule; trajectory-precision / "
-                             "trajectory-recall: a complete tool-call precision or recall metric")
-    parser.add_argument("--with-args", action="store_true",
-                        help="trajectory kinds: match tool calls by name and arguments")
+    parser.add_argument(
+        "--kind",
+        choices=KINDS,
+        default="sync",
+        help=(
+            "sync/async: a skeleton with a TODO rule; trajectory-precision / "
+            "trajectory-recall: a complete tool-call precision or recall metric"
+        ),
+    )
+    parser.add_argument(
+        "--with-args",
+        action="store_true",
+        help="trajectory kinds: match tool calls by name and arguments",
+    )
     parser.add_argument("--threshold", type=float, default=1.0)
-    parser.add_argument("--description", default="",
-                        help="one line; shown wherever metrics are listed")
-    parser.add_argument("--with-metric-info", action="store_true",
-                        help="also declare `metric_info` (interval 0.0-1.0) in the config "
-                             "entry, and emit a MetricInfo helper that reads it")
+    parser.add_argument(
+        "--description", default="", help="one line; shown wherever metrics are listed"
+    )
+    parser.add_argument(
+        "--with-metric-info",
+        action="store_true",
+        help=(
+            "also declare `metric_info` (interval 0.0-1.0) in the config "
+            "entry, and emit a MetricInfo helper that reads it"
+        ),
+    )
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
     if not METRIC_NAME_RE.match(args.name):
-        print(f"error: metric name {args.name!r} should be snake_case "
-              "(lower-case letters, digits and underscores, starting with a letter)",
-              file=sys.stderr)
+        print(
+            f"error: metric name {args.name!r} should be snake_case "
+            "(lower-case letters, digits and underscores, starting with a letter)",
+            file=sys.stderr,
+        )
         return EXIT_USAGE
     if not 0.0 <= args.threshold <= 1.0:
-        print(f"error: threshold {args.threshold} is outside 0.0-1.0; the generated "
-              "metric scores on that interval", file=sys.stderr)
+        print(
+            f"error: threshold {args.threshold} is outside 0.0-1.0; the generated "
+            "metric scores on that interval",
+            file=sys.stderr,
+        )
         return EXIT_USAGE
 
     if args.with_args and not args.kind.startswith("trajectory-"):
-        print("error: --with-args only applies to --kind trajectory-precision or "
-              "trajectory-recall", file=sys.stderr)
+        print(
+            "error: --with-args only applies to --kind trajectory-precision or trajectory-recall",
+            file=sys.stderr,
+        )
         return EXIT_USAGE
 
     out = Path(args.out)
@@ -313,7 +342,8 @@ def main(argv: list[str] | None = None) -> int:
         description = args.description
     elif trajectory:
         description = TRAJECTORY_DESCRIPTIONS[measure].format(
-            what="name and arguments" if args.with_args else "tool name")
+            what="name and arguments" if args.with_args else "tool name"
+        )
     else:
         description = f"Custom metric {args.name}."
     layout = detect_layout(out.parent if out.parent.exists() else Path("."))
@@ -321,55 +351,71 @@ def main(argv: list[str] | None = None) -> int:
     dotted = f"{path}.{function}"
 
     body = (ASYNC_BODY if args.kind == "async" else SYNC_BODY).format(function=function)
-    score = (TRAJECTORY_SCORE.format(with_args=args.with_args, measure=measure)
-             if trajectory else TODO_SCORE)
+    score = (
+        TRAJECTORY_SCORE.format(with_args=args.with_args, measure=measure)
+        if trajectory
+        else TODO_SCORE
+    )
     info = (
         METRIC_INFO_BLOCK.format(function=function, metric=args.name)
-        if args.with_metric_info else
-        "# Optional: re-run with --with-metric-info to declare the value range\n"
+        if args.with_metric_info
+        else "# Optional: re-run with --with-metric-info to declare the value range\n"
         "# (`metric_info.metric_value_info.interval`) in the config entry."
     )
-    snippet = config_snippet(args.name, dotted, args.threshold, description,
-                             args.with_metric_info)
+    snippet = config_snippet(args.name, dotted, args.threshold, description, args.with_metric_info)
     snippet_json = json.dumps(snippet, indent=4)
 
-    content = render(TEMPLATE.read_text(encoding="utf-8"), {
-        "METRIC_NAME": args.name,
-        "METRIC_DESCRIPTION": description,
-        "THRESHOLD": repr(args.threshold),
-        "CONFIG_SNIPPET_TEXT": "\n".join("    " + line for line in snippet_json.splitlines()),
-        "CONFIG_SNIPPET_PY": snippet_json,
-        "STDLIB_IMPORTS": TRAJECTORY_STDLIB_IMPORTS if trajectory else "",
-        "ADK_IMPORTS": TRAJECTORY_ADK_IMPORTS,  # every kind reads tool calls through it
-        "METRIC_INFO_IMPORTS": METRIC_INFO_IMPORTS if args.with_metric_info else "",
-        "SCORE_FUNCTION": score,
-        "FUNCTION_BODY": body,
-        "METRIC_INFO": info,
-    })
+    content = render(
+        TEMPLATE.read_text(encoding="utf-8"),
+        {
+            "METRIC_NAME": args.name,
+            "METRIC_DESCRIPTION": description,
+            "THRESHOLD": repr(args.threshold),
+            "CONFIG_SNIPPET_TEXT": "\n".join("    " + line for line in snippet_json.splitlines()),
+            "CONFIG_SNIPPET_PY": snippet_json,
+            "STDLIB_IMPORTS": TRAJECTORY_STDLIB_IMPORTS if trajectory else "",
+            "ADK_IMPORTS": TRAJECTORY_ADK_IMPORTS,  # every kind reads tool calls through it
+            "METRIC_INFO_IMPORTS": METRIC_INFO_IMPORTS if args.with_metric_info else "",
+            "SCORE_FUNCTION": score,
+            "FUNCTION_BODY": body,
+            "METRIC_INFO": info,
+        },
+    )
 
     plan = WritePlan()
-    plan.add(out, content, force=args.force,
-             reason=f"{args.kind} custom metric {args.name}")
+    plan.add(out, content, force=args.force, reason=f"{args.kind} custom metric {args.name}")
 
-    next_steps = ([
-        "pick the threshold from a baseline run: partial credit means 1.0 is rarely "
-        "the right bar for a multi-step trajectory",
-    ] if trajectory else [
-        "replace the TODO in `_score_one`: as written it only checks that a tool "
-        "was called, which proves nothing",
-    ]) + [
-        "merge the snippet above into your eval config (both `criteria` and "
-        "`custom_metrics`), then check it with validate_config.py (CFG055 resolves "
-        "the dotted path)",
-        "keep it deterministic: a custom metric that calls a model is an "
-        "uncalibrated judge",
+    next_steps = (
+        [
+            (
+                "pick the threshold from a baseline run: partial credit means 1.0 is rarely "
+                "the right bar for a multi-step trajectory"
+            ),
+        ]
+        if trajectory
+        else [
+            (
+                "replace the TODO in `_score_one`: as written it only checks that a tool "
+                "was called, which proves nothing"
+            ),
+        ]
+    ) + [
+        (
+            "merge the snippet above into your eval config (both `criteria` and "
+            "`custom_metrics`), then check it with validate_config.py (CFG055 resolves "
+            "the dotted path)"
+        ),
+        ("keep it deterministic: a custom metric that calls a model is an uncalibrated judge"),
     ]
     if path == out.stem:
-        next_steps.insert(0, (
-            f"{out.name} is not inside a package, so `{path}` only imports when the "
-            "evaluation runs from its directory; move it into the agent package for "
-            "a stable dotted path"
-        ))
+        next_steps.insert(
+            0,
+            (
+                f"{out.name} is not inside a package, so `{path}` only imports when the "
+                "evaluation runs from its directory; move it into the agent package for "
+                "a stable dotted path"
+            ),
+        )
 
     written = [] if args.dry_run else plan.apply()
     refused = [item for item in plan.items if item.action == "skip"]

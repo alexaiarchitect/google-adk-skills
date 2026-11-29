@@ -38,8 +38,12 @@ def test_discover_exits_one_when_the_agent_has_errors(run_script, agent_dir):
 
 def test_discover_focus_limits_the_work(run_script, agent_dir):
     result = run_script(
-        "skills/adk/scripts/discover.py", agent_dir("recipes_good"),
-        "--json", "--no-probe", "--focus", "layout",
+        "skills/adk/scripts/discover.py",
+        agent_dir("recipes_good"),
+        "--json",
+        "--no-probe",
+        "--focus",
+        "layout",
     )
     assert set(json.loads(result.stdout)["discovered"]) == {"layout"}
 
@@ -63,7 +67,9 @@ def test_discover_finds_several_agents_and_says_to_pick_one(run_script, fixtures
 
 
 def test_check_env_reports_blockers_and_exits_one(run_script, agent_dir):
-    result = run_script("skills/adk/scripts/check_env.py", agent_dir("flat_good"), "--json", "--no-probe")
+    result = run_script(
+        "skills/adk/scripts/check_env.py", agent_dir("flat_good"), "--json", "--no-probe"
+    )
     payload = json.loads(result.stdout)
     assert payload["ready"] is False
     assert any("GOOGLE_" in blocker for blocker in payload["blockers"])
@@ -77,6 +83,7 @@ def test_check_env_is_ready_with_vertex_configured(run_script, tmp_agent, fixtur
         "GOOGLE_CLOUD_LOCATION=us-central1\nMODEL_NAME=gemini-flash-latest\n"
     )
     import os
+
     os.environ["ADK_PYTHON"] = str(fixtures / "bin" / "fake_adk.py")
     try:
         result = run_script("skills/adk/scripts/check_env.py", agent, "--json")
@@ -94,18 +101,28 @@ def test_check_env_accepts_an_api_key_for_vertex_scored_metrics(run_script, tmp_
     agent = tmp_agent("flat_good")
     (agent / ".env").write_text("GOOGLE_API_KEY=abc\n")
     result = run_script(
-        "skills/adk/scripts/check_env.py", agent, "--json", "--no-probe",
-        "--config", fixtures / "eval_configs/vertex_safety.json",
+        "skills/adk/scripts/check_env.py",
+        agent,
+        "--json",
+        "--no-probe",
+        "--config",
+        fixtures / "eval_configs/vertex_safety.json",
     )
     payload = json.loads(result.stdout)
     assert not any("evaluation service" in blocker for blocker in payload["blockers"])
 
 
-def test_check_env_blocks_a_vertex_scored_metric_with_no_credentials(run_script, tmp_agent, fixtures):
+def test_check_env_blocks_a_vertex_scored_metric_with_no_credentials(
+    run_script, tmp_agent, fixtures
+):
     agent = tmp_agent("flat_good")
     result = run_script(
-        "skills/adk/scripts/check_env.py", agent, "--json", "--no-probe",
-        "--config", fixtures / "eval_configs/vertex_safety.json",
+        "skills/adk/scripts/check_env.py",
+        agent,
+        "--json",
+        "--no-probe",
+        "--config",
+        fixtures / "eval_configs/vertex_safety.json",
     )
     payload = json.loads(result.stdout)
     assert payload["ready"] is False

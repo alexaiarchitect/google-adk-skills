@@ -35,12 +35,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from adk_skills import ADK_TARGET, DEFAULT_MODEL  # noqa: E402
-from adk_skills.eval_config import load_config  # noqa: E402
-from adk_skills.layout import detect_layout  # noqa: E402
-from adk_skills.metrics import cost_tier, pr_tier_violations  # noqa: E402
-from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE  # noqa: E402
-from adk_skills.templating import WritePlan, render  # noqa: E402
+from adk_skills import ADK_TARGET, DEFAULT_MODEL
+from adk_skills.eval_config import load_config
+from adk_skills.layout import detect_layout
+from adk_skills.metrics import cost_tier, pr_tier_violations
+from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE
+from adk_skills.templating import WritePlan, render
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "assets" / "templates"
 
@@ -62,22 +62,34 @@ def relative(path: str | None, root: Path) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("path", nargs="?", default=".", help="repository root")
     parser.add_argument("--tier", choices=("pr", "nightly", "both"), default="both")
     parser.add_argument("--auth", choices=("wif", "api_key"), default="wif")
     parser.add_argument("--agent-dir", help="relative to the repo root (detected when omitted)")
     parser.add_argument("--pr-config", help="deterministic config (detected when omitted)")
-    parser.add_argument("--nightly-config", help="judged config (defaults to eval_config.nightly.json)")
+    parser.add_argument(
+        "--nightly-config", help="judged config (defaults to eval_config.nightly.json)"
+    )
     parser.add_argument("--python", default="3.12")
-    parser.add_argument("--baseline-dir", default="eval_baseline",
-                        help="repo-relative directory of committed baseline result files the "
-                             "nightly drift step compares against (default eval_baseline)")
+    parser.add_argument(
+        "--baseline-dir",
+        default="eval_baseline",
+        help=(
+            "repo-relative directory of committed baseline result files the "
+            "nightly drift step compares against (default eval_baseline)"
+        ),
+    )
     parser.add_argument("--branch", default="main")
     parser.add_argument("--cron", default="0 3 * * *")
     parser.add_argument("--conformance", action="store_true", help="also a conformance replay job")
-    parser.add_argument("--scripts-path", default=".github/adk-skills/skills",
-                        help="where this plugin's skills live in CI")
+    parser.add_argument(
+        "--scripts-path",
+        default=".github/adk-skills/skills",
+        help="where this plugin's skills live in CI",
+    )
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--json", action="store_true")
@@ -101,8 +113,10 @@ def main(argv: list[str] | None = None) -> int:
                 pr_config = relative(candidate, root)
                 break
     if not pr_config:
-        print("error: no eval config found; create one with /adk:eval-criteria "
-              "or pass --pr-config", file=sys.stderr)
+        print(
+            "error: no eval config found; create one with /adk:eval-criteria or pass --pr-config",
+            file=sys.stderr,
+        )
         return EXIT_USAGE
 
     # The per-change tier must not contain a metric that pays a model.
@@ -159,46 +173,81 @@ def main(argv: list[str] | None = None) -> int:
     plan = WritePlan()
     workflows = root / ".github" / "workflows"
     if args.tier in ("pr", "both"):
-        plan.add(workflows / "adk-evals-pr.yml",
-                 render((TEMPLATES / "workflows/adk-evals-pr.yml.tmpl").read_text(encoding="utf-8"), mapping),
-                 force=args.force)
+        plan.add(
+            workflows / "adk-evals-pr.yml",
+            render(
+                (TEMPLATES / "workflows/adk-evals-pr.yml.tmpl").read_text(encoding="utf-8"), mapping
+            ),
+            force=args.force,
+        )
     if args.tier in ("nightly", "both"):
-        plan.add(workflows / "adk-evals-nightly.yml",
-                 render((TEMPLATES / "workflows/adk-evals-nightly.yml.tmpl").read_text(encoding="utf-8"), mapping),
-                 force=args.force)
+        plan.add(
+            workflows / "adk-evals-nightly.yml",
+            render(
+                (TEMPLATES / "workflows/adk-evals-nightly.yml.tmpl").read_text(encoding="utf-8"),
+                mapping,
+            ),
+            force=args.force,
+        )
     if args.conformance:
-        plan.add(workflows / "adk-conformance.yml",
-                 render((TEMPLATES / "workflows/adk-conformance.yml.tmpl").read_text(encoding="utf-8"), mapping),
-                 force=args.force)
+        plan.add(
+            workflows / "adk-conformance.yml",
+            render(
+                (TEMPLATES / "workflows/adk-conformance.yml.tmpl").read_text(encoding="utf-8"),
+                mapping,
+            ),
+            force=args.force,
+        )
 
     setup: list[str] = [
-        f"the workflows call this plugin's scripts at {args.scripts_path}; vendor the plugin "
-        "there, or change --scripts-path to wherever it lives in CI",
+        (
+            f"the workflows call this plugin's scripts at {args.scripts_path}; vendor the plugin "
+            "there, or change --scripts-path to wherever it lives in CI"
+        ),
     ]
     if args.auth == "wif":
-        setup.extend([
-            "set the repository variables WIF_PROVIDER and WIF_SERVICE_ACCOUNT",
-            "set GOOGLE_CLOUD_PROJECT and GOOGLE_CLOUD_LOCATION as repository variables",
-            "grant the service account Vertex AI User on the project",
-        ])
+        setup.extend(
+            [
+                "set the repository variables WIF_PROVIDER and WIF_SERVICE_ACCOUNT",
+                "set GOOGLE_CLOUD_PROJECT and GOOGLE_CLOUD_LOCATION as repository variables",
+                "grant the service account Vertex AI User on the project",
+            ]
+        )
     else:
-        setup.append("set the GOOGLE_API_KEY repository secret "
-                     "(it cannot serve safety_v1 or the multi_turn_* metrics)")
+        setup.append(
+            "set the GOOGLE_API_KEY repository secret "
+            "(it cannot serve safety_v1 or the multi_turn_* metrics)"
+        )
     setup.append("optionally set the MODEL_NAME repository variable to override the default")
     if args.tier in ("nightly", "both"):
-        setup.append(f"commit a good night's result files under {args.baseline_dir}/ (from the "
-                     "eval-history-nightly artifact); the drift step stays skipped until then")
+        setup.append(
+            f"commit a good night's result files under {args.baseline_dir}/ (from the "
+            "eval-history-nightly artifact); the drift step stays skipped until then"
+        )
 
     written = [] if args.dry_run else plan.apply()
 
     if args.json:
-        print(json.dumps({
-            "agent_dir": agent_dir, "pr_config": pr_config, "nightly_config": nightly_config,
-            "auth": args.auth, "write_plan": plan.to_dict(), "written": written,
-            "warnings": warnings, "setup": setup,
-            "pr_cost_tier": (load_config(resolved_pr_config).cost()
-                             if resolved_pr_config.exists() else cost_tier([])),
-        }, indent=2))
+        print(
+            json.dumps(
+                {
+                    "agent_dir": agent_dir,
+                    "pr_config": pr_config,
+                    "nightly_config": nightly_config,
+                    "auth": args.auth,
+                    "write_plan": plan.to_dict(),
+                    "written": written,
+                    "warnings": warnings,
+                    "setup": setup,
+                    "pr_cost_tier": (
+                        load_config(resolved_pr_config).cost()
+                        if resolved_pr_config.exists()
+                        else cost_tier([])
+                    ),
+                },
+                indent=2,
+            )
+        )
         return EXIT_FINDINGS if warnings else EXIT_OK
 
     print(plan.to_md())

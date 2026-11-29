@@ -42,15 +42,15 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from adk_skills.env import detect_backend  # noqa: E402
-from adk_skills.eval_config import load_config  # noqa: E402
-from adk_skills.eval_yaml import plugin_layer  # noqa: E402
-from adk_skills.evalset import load_evalset, migrate_legacy, sanitize_eval_set_id, stats  # noqa: E402
-from adk_skills.layout import detect_layout, find_agent_dirs  # noqa: E402
-from adk_skills.metrics import DETERMINISTIC_METRICS, cost_tier  # noqa: E402
-from adk_skills.report import EXIT_OK, EXIT_USAGE  # noqa: E402
-from adk_skills.results import find_result_files, parse_result, result_identity  # noqa: E402
-from adk_skills.tools_ast import extract_module  # noqa: E402
+from adk_skills.env import detect_backend
+from adk_skills.eval_config import load_config
+from adk_skills.eval_yaml import plugin_layer
+from adk_skills.evalset import load_evalset, migrate_legacy, sanitize_eval_set_id, stats
+from adk_skills.layout import detect_layout, find_agent_dirs
+from adk_skills.metrics import DETERMINISTIC_METRICS, cost_tier
+from adk_skills.report import EXIT_OK, EXIT_USAGE
+from adk_skills.results import find_result_files, parse_result, result_identity
+from adk_skills.tools_ast import extract_module
 
 LEVEL_NAMES = {
     0: "vibe checks",
@@ -77,8 +77,10 @@ def eval_workflows(root: Path) -> tuple[list[str], bool]:
         lowered = text.lower()
         if "adk" in path.name.lower() or "eval" in path.name.lower() or "eval" in lowered:
             names.append(path.name)
-            if any(marker in text for marker in
-                   ("run_evals.py", "run_registry.py", "run_pytest_eval.py", "pytest")):
+            if any(
+                marker in text
+                for marker in ("run_evals.py", "run_registry.py", "run_pytest_eval.py", "pytest")
+            ):
                 gated = True
     return names, gated
 
@@ -101,9 +103,7 @@ def suite_facts(layout: Any) -> dict[str, Any]:
             document = loaded.doc
         elif loaded.is_legacy and isinstance(loaded.doc, list):
             legacy_files += 1
-            document = migrate_legacy(
-                loaded.doc, eval_set_id=sanitize_eval_set_id(Path(path).stem)
-            )
+            document = migrate_legacy(loaded.doc, eval_set_id=sanitize_eval_set_id(Path(path).stem))
         else:
             unreadable.append(path)
         if document is None:
@@ -130,7 +130,7 @@ def config_facts(layout: Any) -> dict[str, Any]:
     tiers: list[str] = []
     for path in layout.configs:
         if Path(path).suffix != ".json":
-            continue                      # `.yaml` here is a foreign config
+            continue  # `.yaml` here is a foreign config
         loaded = load_config(path)
         if not loaded.ok:
             continue
@@ -146,8 +146,9 @@ def config_facts(layout: Any) -> dict[str, Any]:
     return {
         "configs": [Path(p).name for p in configs],
         "metrics": unique,
-        "cost_tier": max([cost_tier(unique) if unique else "free", *tiers],
-                          key=("free", "judge", "vertex").index),
+        "cost_tier": max(
+            [cost_tier(unique) if unique else "free", *tiers], key=("free", "judge", "vertex").index
+        ),
         "deterministic_config": deterministic,
         "judged_config": judged,
     }
@@ -183,8 +184,12 @@ def result_facts(layout: Any) -> dict[str, Any]:
 
 
 def maturity_level(
-    suite: dict[str, Any], config: dict[str, Any], results: dict[str, Any],
-    *, workflows: list[str], gated: bool,
+    suite: dict[str, Any],
+    config: dict[str, Any],
+    results: dict[str, Any],
+    *,
+    workflows: list[str],
+    gated: bool,
 ) -> tuple[int, list[str]]:
     """The ladder, recomputed from facts. Each level requires the one below it."""
     level = 0
@@ -199,8 +204,9 @@ def maturity_level(
         evidence.append(f"L2: {len(workflows)} eval workflow(s) gated on a real exit code")
     if level >= 2 and results["max_runs_per_eval_set"] >= 3:
         level = 3
-        evidence.append(f"L3: up to {results['max_runs_per_eval_set']} runs recorded "
-                        "for one eval set")
+        evidence.append(
+            f"L3: up to {results['max_runs_per_eval_set']} runs recorded for one eval set"
+        )
     if level >= 3 and suite["by_category"].get("regression", 0) > 0:
         level = 4
         evidence.append(f"L4: {suite['by_category']['regression']} regression case(s)")
@@ -228,9 +234,7 @@ def inspect_agent(agent_dir: str, repo_root: Path) -> dict[str, Any]:
     config = config_facts(layout)
     results = result_facts(layout)
     workflows, gated = eval_workflows(repo_root)
-    level, evidence = maturity_level(
-        suite, config, results, workflows=workflows, gated=gated
-    )
+    level, evidence = maturity_level(suite, config, results, workflows=workflows, gated=gated)
     backend = detect_backend(layout.agent_dir)
 
     gaps: list[str] = []
@@ -239,8 +243,10 @@ def inspect_agent(agent_dir: str, repo_root: Path) -> dict[str, Any]:
     if suite["cases"] and not config["judged_config"]:
         gaps.append("no judged config: response quality and restraint are untested")
     if suite["legacy_files"]:
-        gaps.append(f"{suite['legacy_files']} legacy file(s): migrate with "
-                    "/adk:eval-create migrate_legacy.py")
+        gaps.append(
+            f"{suite['legacy_files']} legacy file(s): migrate with "
+            "/adk:eval-create migrate_legacy.py"
+        )
     mismatch = layout.app_name_mismatch()
     if mismatch:
         gaps.append(f"App.name {mismatch[0]!r} disagrees with the directory {mismatch[1]!r}")
@@ -265,13 +271,21 @@ def inspect_agent(agent_dir: str, repo_root: Path) -> dict[str, Any]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("path", nargs="?", default=".", help="repository or directory to scan")
     parser.add_argument("--format", choices=("json", "md"), default="md")
-    parser.add_argument("--json", action="store_const", const="json", dest="format",
-                        help="shorthand for --format json")
-    parser.add_argument("--max-depth", type=int, default=3,
-                        help="how deep to look for agent directories")
+    parser.add_argument(
+        "--json",
+        action="store_const",
+        const="json",
+        dest="format",
+        help="shorthand for --format json",
+    )
+    parser.add_argument(
+        "--max-depth", type=int, default=3, help="how deep to look for agent directories"
+    )
     args = parser.parse_args(argv)
 
     root = Path(args.path)
@@ -306,29 +320,35 @@ def main(argv: list[str] | None = None) -> int:
     print(f"# ADK inventory: {payload['root']}")
     print()
     if not agents:
-        print("No loadable ADK agent found (no agent.py, loadable __init__.py or "
-              "root_agent.yaml under this path).")
+        print(
+            "No loadable ADK agent found (no agent.py, loadable __init__.py or "
+            "root_agent.yaml under this path)."
+        )
         print_plugin_layer(layer)
         return EXIT_OK
 
-    print(f"{len(agents)} agent(s), {payload['totals']['cases']} eval case(s) in "
-          f"{payload['totals']['evalsets']} file(s).")
+    print(
+        f"{len(agents)} agent(s), {payload['totals']['cases']} eval case(s) in "
+        f"{payload['totals']['evalsets']} file(s)."
+    )
     print()
     print("| Agent | Layout | App name | Tools | Evalsets | Cases | Cost | Last run | Level |")
     print("|---|---|---|---|---|---|---|---|---|")
     for agent in agents:
         latest = agent["results"]["latest"]
-        last = (f"{latest['passed']}/{latest['passed'] + latest['failed']} pass"
-                if latest else "never")
-        print(f"| {agent['name']} | {agent['layout']} | {agent['app_name']} | "
-              f"{agent['tool_count']} | {agent['suite']['evalsets']} | "
-              f"{agent['suite']['cases']} | {agent['config']['cost_tier']} | {last} | "
-              f"L{agent['maturity']['level']} |")
+        last = (
+            f"{latest['passed']}/{latest['passed'] + latest['failed']} pass" if latest else "never"
+        )
+        print(
+            f"| {agent['name']} | {agent['layout']} | {agent['app_name']} | "
+            f"{agent['tool_count']} | {agent['suite']['evalsets']} | "
+            f"{agent['suite']['cases']} | {agent['config']['cost_tier']} | {last} | "
+            f"L{agent['maturity']['level']} |"
+        )
 
     print()
     for agent in agents:
-        print(f"## {agent['name']} — L{agent['maturity']['level']} "
-              f"{agent['maturity']['name']}")
+        print(f"## {agent['name']} — L{agent['maturity']['level']} {agent['maturity']['name']}")
         print()
         print(f"- path: `{agent['agent_dir']}`")
         print(f"- export: {agent['export'] or '(none found)'}; backend: {agent['backend']}")
@@ -336,20 +356,26 @@ def main(argv: list[str] | None = None) -> int:
             spread = ", ".join(f"{k} {v}" for k, v in sorted(agent["suite"]["by_category"].items()))
             print(f"- cases by category: {spread}")
         if agent["config"]["configs"]:
-            print(f"- config: {', '.join(agent['config']['configs'])} "
-                  f"({', '.join(agent['config']['metrics']) or 'no criteria'})")
+            print(
+                f"- config: {', '.join(agent['config']['configs'])} "
+                f"({', '.join(agent['config']['metrics']) or 'no criteria'})"
+            )
         else:
-            print("- config: none, so ADK's defaults apply "
-                  "(tool_trajectory_avg_score 1.0, response_match_score 0.8)")
+            print(
+                "- config: none, so ADK's defaults apply "
+                "(tool_trajectory_avg_score 1.0, response_match_score 0.8)"
+            )
         for gap in agent["gaps"]:
             print(f"- gap: {gap}")
         print(f"- next: {agent['next_step']}")
         print()
 
     if payload["totals"]["with_no_cases"]:
-        print(f"Agents with no eval cases at all: "
-              f"{', '.join(payload['totals']['with_no_cases'])}. "
-              "Those are the ones where a regression cannot be detected.")
+        print(
+            f"Agents with no eval cases at all: "
+            f"{', '.join(payload['totals']['with_no_cases'])}. "
+            "Those are the ones where a regression cannot be detected."
+        )
     print_plugin_layer(layer)
     return EXIT_OK
 
@@ -362,18 +388,24 @@ def print_plugin_layer(layer: dict[str, Any] | None) -> None:
     print("## Agent-Plugins skill layer")
     print()
     for plugin in layer["plugins"]:
-        print(f"- plugin `{plugin['name']}` {plugin['version'] or ''}: "
-              f"{len(plugin['skills'])} skill(s) ({', '.join(plugin['skills']) or 'none'})")
+        print(
+            f"- plugin `{plugin['name']}` {plugin['version'] or ''}: "
+            f"{len(plugin['skills'])} skill(s) ({', '.join(plugin['skills']) or 'none'})"
+        )
     print()
     print("| EVAL.yaml | Cases | Rubric lines | Assertions | Assertion types |")
     print("|---|---|---|---|---|")
     for entry in layer["eval_yamls"]:
         types = ", ".join(f"{k} {v}" for k, v in entry["assertion_types"].items()) or "none"
-        print(f"| {entry['skill_dir']} | {entry['cases']} | {entry['rubric_lines']} | "
-              f"{entry['assertions']} | {types} |")
+        print(
+            f"| {entry['skill_dir']} | {entry['cases']} | {entry['rubric_lines']} | "
+            f"{entry['assertions']} | {types} |"
+        )
     print()
-    print("No EVAL.yaml declares a threshold, and no ADK command runs one; check them "
-          "statically with /adk:eval-review validate_eval_yaml.py.")
+    print(
+        "No EVAL.yaml declares a threshold, and no ADK command runs one; check them "
+        "statically with /adk:eval-review validate_eval_yaml.py."
+    )
 
 
 if __name__ == "__main__":

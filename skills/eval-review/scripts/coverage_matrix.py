@@ -34,25 +34,40 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from adk_skills.coverage import (  # noqa: E402
-    extract_sop_rules, matrix, n_plus_one_gaps, seeded_state_cases, shape, skill_coverage,
-    summarize_cases, tool_coverage,
+from adk_skills.coverage import (
+    extract_sop_rules,
+    matrix,
+    n_plus_one_gaps,
+    seeded_state_cases,
+    shape,
+    skill_coverage,
+    summarize_cases,
+    tool_coverage,
 )
-from adk_skills.evalset import load_evalset  # noqa: E402
-from adk_skills.layout import detect_layout  # noqa: E402
-from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport  # noqa: E402
-from adk_skills.tools_ast import LLM_AGENT_CALLS, extract_module, tool_resolver  # noqa: E402
+from adk_skills.evalset import load_evalset
+from adk_skills.layout import detect_layout
+from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport
+from adk_skills.tools_ast import LLM_AGENT_CALLS, extract_module, tool_resolver
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("path", nargs="?", default=".", help="agent directory or project root")
-    parser.add_argument("--evalset", action="append", default=[],
-                        help="evalset to consider (repeatable; defaults to everything found)")
+    parser.add_argument(
+        "--evalset",
+        action="append",
+        default=[],
+        help="evalset to consider (repeatable; defaults to everything found)",
+    )
     parser.add_argument("--format", choices=("json", "md"), default="md")
     parser.add_argument("--json", action="store_const", const="json", dest="format")
-    parser.add_argument("--strict", action="store_true",
-                        help="exit 1 on coverage gaps (by default gaps are advice, exit 0)")
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="exit 1 on coverage gaps (by default gaps are advice, exit 0)",
+    )
     args = parser.parse_args(argv)
 
     target = Path(args.path)
@@ -103,24 +118,39 @@ def main(argv: list[str] | None = None) -> int:
     }
 
     if dynamic:
-        report.add("EVS071", "info", "coverage",
-                   "the instruction is built at runtime (an InstructionProvider), so rule "
-                   "coverage cannot be computed statically",
-                   fix="run the agent once and review the rendered instruction by hand")
+        report.add(
+            "EVS071",
+            "info",
+            "coverage",
+            "the instruction is built at runtime (an InstructionProvider), so rule "
+            "coverage cannot be computed statically",
+            fix="run the agent once and review the rendered instruction by hand",
+        )
     elif not rules and llm_root:
-        report.add("EVS070", "warn", "coverage",
-                   "the agent's instruction yields no testable rules",
-                   fix="an instruction with no ordering or refusal rules cannot be checked; "
-                       "state what must happen, in what order, and when to refuse")
+        report.add(
+            "EVS070",
+            "warn",
+            "coverage",
+            "the agent's instruction yields no testable rules",
+            fix=(
+                "an instruction with no ordering or refusal rules cannot be checked; "
+                "state what must happen, in what order, and when to refuse"
+            ),
+        )
     if len(rules) > 40:
-        report.add("EVS072", "info", "coverage",
-                   f"{len(rules)} rules extracted: the instruction reads as prose rather than "
-                   "an SOP, so the branch count is inflated",
-                   fix="treat the matrix as a reading aid here, not a coverage target")
+        report.add(
+            "EVS072",
+            "info",
+            "coverage",
+            f"{len(rules)} rules extracted: the instruction reads as prose rather than "
+            "an SOP, so the branch count is inflated",
+            fix="treat the matrix as a reading aid here, not a coverage target",
+        )
 
     if gaps["branches"] and gaps["shortfall"]:
         report.add_gap(
-            "GAP-BRANCH", f"{gaps['shortfall']} case(s) short of branch coverage",
+            "GAP-BRANCH",
+            f"{gaps['shortfall']} case(s) short of branch coverage",
             f"{gaps['branches']} branches need at least {gaps['minimum_cases']} cases; "
             f"there are {gaps['cases']}",
             "add one case per uncovered branch with /adk:eval-create",
@@ -128,36 +158,45 @@ def main(argv: list[str] | None = None) -> int:
 
     for rule in grid.uncovered_branches():
         report.add_gap(
-            f"GAP-RULE-{rule.index}", f"rule {rule.index} has no case",
+            f"GAP-RULE-{rule.index}",
+            f"rule {rule.index} has no case",
             f"{rule.kind}: {rule.text}",
             "write a case whose expected trajectory shows this rule being honoured",
         )
 
     for note in suite_shape.get("notes", []):
-        report.add_gap("GAP-SHAPE", "Suite shape", note,
-                       "rebalance with /adk:eval-create")
+        report.add_gap("GAP-SHAPE", "Suite shape", note, "rebalance with /adk:eval-create")
 
     if tools["never_exercised"]:
         report.add_gap(
-            "GAP-TOOLS", f"{len(tools['never_exercised'])} tool(s) never exercised",
+            "GAP-TOOLS",
+            f"{len(tools['never_exercised'])} tool(s) never exercised",
             f"no case expects a call to: {', '.join(tools['never_exercised'])}",
             "add a case per unexercised tool, or remove the tool from the agent",
         )
     # With no case at all, GAP-EVALSET already says everything; EVS073 needs a suite.
     if skills and skills["never_activated"] and cases:
         report.add(
-            "EVS073", "warn", "coverage",
+            "EVS073",
+            "warn",
+            "coverage",
             f"{len(skills['never_activated'])} registered skill(s) no case activates: "
             f"{', '.join(skills['never_activated'])}",
-            fix="add an activation case per skill: a request the skill's description should "
-                "trigger, expecting `load_skill` with {\"skill_name\": \"<name>\"} before the "
-                "skill's own tool calls (gen_cases.py accepts {\"skill\": \"<name>\"} in a turn)",
+            fix=(
+                "add an activation case per skill: a request the skill's description should "
+                'trigger, expecting `load_skill` with {"skill_name": "<name>"} before the '
+                'skill\'s own tool calls (gen_cases.py accepts {"skill": "<name>"} in a turn)'
+            ),
             source="adk-python: tools/skill_toolset.py (LoadSkillTool)",
         )
     for unknown in tools["unknown_in_cases"]:
-        report.add("EVS036", "error", "coverage",
-                   f"cases expect {unknown!r}, which the agent does not define",
-                   fix="fix the name, or add the tool")
+        report.add(
+            "EVS036",
+            "error",
+            "coverage",
+            f"cases expect {unknown!r}, which the agent does not define",
+            fix="fix the name, or add the tool",
+        )
 
     if args.format == "json":
         payload = report.to_dict()
@@ -169,9 +208,14 @@ def main(argv: list[str] | None = None) -> int:
         print(report.to_md())
         seeded = report.discovered["seeded_state_cases"]
         print()
-        print(f"Cases that seed state: {len(seeded)} of {len(cases)}"
-              + (" (" + "; ".join(f"`{k}`: {', '.join(v)}" for k, v in seeded.items()) + ")"
-                 if seeded else ""))
+        print(
+            f"Cases that seed state: {len(seeded)} of {len(cases)}"
+            + (
+                " (" + "; ".join(f"`{k}`: {', '.join(v)}" for k, v in seeded.items()) + ")"
+                if seeded
+                else ""
+            )
+        )
         print()
         print("## Rule coverage")
         print()

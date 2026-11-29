@@ -36,15 +36,19 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from adk_skills.env import default_judge_model, detect_backend  # noqa: E402
-from adk_skills.eval_config import LoadedConfig, validate_config  # noqa: E402
-from adk_skills.evalset import snake_to_camel  # noqa: E402
-from adk_skills.metrics import (  # noqa: E402
-    MATCH_TYPES, METRIC_CATALOG, cost_tier, incompatible_with_user_sim,
-    informational_metrics, suggest,
+from adk_skills.env import default_judge_model, detect_backend
+from adk_skills.eval_config import LoadedConfig, validate_config
+from adk_skills.evalset import snake_to_camel
+from adk_skills.metrics import (
+    MATCH_TYPES,
+    METRIC_CATALOG,
+    cost_tier,
+    incompatible_with_user_sim,
+    informational_metrics,
+    suggest,
 )
-from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport  # noqa: E402
-from adk_skills.templating import WritePlan, dumps_json  # noqa: E402
+from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport
+from adk_skills.templating import WritePlan, dumps_json
 
 PR_TIER = {
     "tool_trajectory_avg_score": {"threshold": 1.0, "match_type": "IN_ORDER"},
@@ -97,7 +101,9 @@ def build_criteria(
         if spec is None or not spec.needs_judge:
             continue
         entry = value if isinstance(value, dict) else {"threshold": float(value)}
-        entry.setdefault("judge_model_options", {"judge_model": judge_model, "num_samples": num_samples})
+        entry.setdefault(
+            "judge_model_options", {"judge_model": judge_model, "num_samples": num_samples}
+        )
         if spec.requires_rubrics:
             entry.setdefault("rubrics", rubrics.get(name, rubrics.get("_default", [])))
         if name == "hallucinations_v1":
@@ -126,16 +132,34 @@ def to_camel(value: Any, *, keys_are_names: bool = False) -> Any:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--tier", choices=("pr", "nightly", "custom"), default="pr")
-    parser.add_argument("--metrics", default="", help="name=threshold[:MATCH_TYPE], comma separated")
-    parser.add_argument("--judge-model", help="defaults to MODEL_NAME from the agent's .env, else gemini-flash-latest")
-    parser.add_argument("--num-samples", type=int, default=3,
-                        help="judge samples per invocation; 3 gives a majority vote (default: 3)")
-    parser.add_argument("--rubrics-file", help="JSON: a list of rubrics, or a map of metric name to rubrics")
-    parser.add_argument("--agent-dir", help="agent, used for the backend and the default judge model")
-    parser.add_argument("--user-simulation", action="store_true",
-                        help="add an llm_backed user simulator and drop reference-based metrics")
+    parser.add_argument(
+        "--metrics", default="", help="name=threshold[:MATCH_TYPE], comma separated"
+    )
+    parser.add_argument(
+        "--judge-model",
+        help="defaults to MODEL_NAME from the agent's .env, else gemini-flash-latest",
+    )
+    parser.add_argument(
+        "--num-samples",
+        type=int,
+        default=3,
+        help="judge samples per invocation; 3 gives a majority vote (default: 3)",
+    )
+    parser.add_argument(
+        "--rubrics-file", help="JSON: a list of rubrics, or a map of metric name to rubrics"
+    )
+    parser.add_argument(
+        "--agent-dir", help="agent, used for the backend and the default judge model"
+    )
+    parser.add_argument(
+        "--user-simulation",
+        action="store_true",
+        help="add an llm_backed user simulator and drop reference-based metrics",
+    )
     parser.add_argument("--style", choices=("snake", "camel"), default="snake")
     parser.add_argument("--out", help="file to write; prints to stdout when omitted")
     parser.add_argument("--force", action="store_true", help="overwrite an existing file")
@@ -151,22 +175,29 @@ def main(argv: list[str] | None = None) -> int:
 
     refused = informational_metrics(name for name, _, _ in specs)
     if refused:
-        print(f"error: {', '.join(refused)} cannot be put in a config: "
-              "informational efficiency metrics take no threshold, and naming one in "
-              "`criteria` makes the run raise (ValueError on ADK 2.10, NotFoundError on "
-              "2.9). ADK 2.10 reports all four on every eval automatically; read them with "
-              "/adk:eval-analyze.", file=sys.stderr)
+        print(
+            f"error: {', '.join(refused)} cannot be put in a config: "
+            "informational efficiency metrics take no threshold, and naming one in "
+            "`criteria` makes the run raise (ValueError on ADK 2.10, NotFoundError on "
+            "2.9). ADK 2.10 reports all four on every eval automatically; read them with "
+            "/adk:eval-analyze.",
+            file=sys.stderr,
+        )
         return EXIT_USAGE
 
     for name, _, match_type in specs:
         if name not in METRIC_CATALOG:
             hint = suggest(name)
-            print(f"error: unknown metric {name!r}" + (f"; did you mean {hint!r}?" if hint else ""),
-                  file=sys.stderr)
+            print(
+                f"error: unknown metric {name!r}" + (f"; did you mean {hint!r}?" if hint else ""),
+                file=sys.stderr,
+            )
             return EXIT_USAGE
         if match_type and match_type not in MATCH_TYPES:
-            print(f"error: match type {match_type!r} must be one of {', '.join(MATCH_TYPES)}",
-                  file=sys.stderr)
+            print(
+                f"error: match type {match_type!r} must be one of {', '.join(MATCH_TYPES)}",
+                file=sys.stderr,
+            )
             return EXIT_USAGE
     if args.tier == "custom" and not specs:
         print("error: --tier custom needs --metrics", file=sys.stderr)
@@ -199,8 +230,11 @@ def main(argv: list[str] | None = None) -> int:
             "max_allowed_invocations": 8,
         }
         if not criteria:
-            print("error: user simulation removed every metric; pick simulation-compatible ones "
-                  "(rubric_based_*, hallucinations_v1, safety_v1, multi_turn_*)", file=sys.stderr)
+            print(
+                "error: user simulation removed every metric; pick simulation-compatible ones "
+                "(rubric_based_*, hallucinations_v1, safety_v1, multi_turn_*)",
+                file=sys.stderr,
+            )
             return EXIT_FINDINGS
 
     # `styled` is what gets written and reported; `document` stays snake_case so
@@ -213,7 +247,9 @@ def main(argv: list[str] | None = None) -> int:
     check = GapReport(subject=args.out or "(stdout)", skill="eval-criteria")
     validate_config(
         LoadedConfig(path=args.out or "(stdout)", doc=document, raw=document),
-        report=check, backend=backend, agent_dir=args.agent_dir,
+        report=check,
+        backend=backend,
+        agent_dir=args.agent_dir,
     )
 
     plan = WritePlan()
@@ -221,13 +257,18 @@ def main(argv: list[str] | None = None) -> int:
         plan.add(args.out, rendered, force=args.force)
 
     if args.json:
-        print(json.dumps({
-            "config": styled,
-            "cost_tier": cost_tier(criteria),
-            "judge_model": judge_model,
-            "write_plan": plan.to_dict(),
-            "validation": check.to_dict(),
-        }, indent=2))
+        print(
+            json.dumps(
+                {
+                    "config": styled,
+                    "cost_tier": cost_tier(criteria),
+                    "judge_model": judge_model,
+                    "write_plan": plan.to_dict(),
+                    "validation": check.to_dict(),
+                },
+                indent=2,
+            )
+        )
     else:
         if args.out:
             print(plan.to_md())

@@ -18,8 +18,9 @@ Two shape rules come with it:
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field, asdict
-from typing import Any, Iterable, Sequence
+from collections.abc import Iterable, Sequence
+from dataclasses import asdict, dataclass, field
+from typing import Any
 
 TARGET_SHAPE = {"narrow": 0.70, "multi_turn": 0.20, "adversarial": 0.10}
 
@@ -34,25 +35,70 @@ MAX_RULES_REPORTED = 40
 #: The message coverage reports instead of inventing zero rules.
 DYNAMIC_INSTRUCTION_NOTE = "instruction is dynamic; coverage not computable"
 
-MANDATORY = re.compile(r"\b(?:must|shall|always|require[ds]?|ensure|first|then|before|after)\b", re.I)
+MANDATORY = re.compile(
+    r"\b(?:must|shall|always|require[ds]?|ensure|first|then|before|after)\b", re.IGNORECASE
+)
 # Only explicit negatives. "reject" and "refuse" are ordinary verbs in this
 # domain ("call reject_claim"), so they do not by themselves mark a prohibition.
 PROHIBITION = re.compile(
     r"\b(?:never|must not|may not|cannot|can not|do not|don'?t|"
     r"shall not|should not|refuse to|forbidden|prohibited|"
     r"under no circumstances|without ever)\b",
-    re.I,
+    re.IGNORECASE,
 )
-CONDITIONAL = re.compile(r"\b(?:if|when|unless|whenever|in case|should the|otherwise|in the event)\b", re.I)
+CONDITIONAL = re.compile(
+    r"\b(?:if|when|unless|whenever|in case|should the|otherwise|in the event)\b", re.IGNORECASE
+)
 
-_BULLET = re.compile(r"^\s*(?:[-*•]|\d+[.)]|[a-z][.)])\s+", re.I)
+_BULLET = re.compile(r"^\s*(?:[-*•]|\d+[.)]|[a-z][.)])\s+", re.IGNORECASE)
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9])")
 
 STOPWORDS = {
-    "the", "a", "an", "and", "or", "to", "of", "in", "on", "for", "with", "is", "are",
-    "be", "you", "your", "it", "its", "this", "that", "as", "at", "by", "from", "if",
-    "when", "then", "must", "not", "never", "always", "do", "does", "should", "will",
-    "can", "may", "user", "agent", "call", "use", "using", "any", "all", "each",
+    "the",
+    "a",
+    "an",
+    "and",
+    "or",
+    "to",
+    "of",
+    "in",
+    "on",
+    "for",
+    "with",
+    "is",
+    "are",
+    "be",
+    "you",
+    "your",
+    "it",
+    "its",
+    "this",
+    "that",
+    "as",
+    "at",
+    "by",
+    "from",
+    "if",
+    "when",
+    "then",
+    "must",
+    "not",
+    "never",
+    "always",
+    "do",
+    "does",
+    "should",
+    "will",
+    "can",
+    "may",
+    "user",
+    "agent",
+    "call",
+    "use",
+    "using",
+    "any",
+    "all",
+    "each",
 }
 
 
@@ -60,7 +106,7 @@ STOPWORDS = {
 class SopRule:
     index: int
     text: str
-    kind: str                      # mandatory | prohibition | conditional | informational
+    kind: str  # mandatory | prohibition | conditional | informational
     tools: list[str] = field(default_factory=list)
     keywords: list[str] = field(default_factory=list)
 
@@ -108,7 +154,12 @@ def extract_sop_rules(instruction: str | None, known_tools: Iterable[str] = ()) 
             blocks.append("")
             continue
         starts_item = bool(_BULLET.match(line)) or line.isupper()
-        if blocks and blocks[-1] and not starts_item and not blocks[-1].endswith((".", "!", "?", ":")):
+        if (
+            blocks
+            and blocks[-1]
+            and not starts_item
+            and not blocks[-1].endswith((".", "!", "?", ":"))
+        ):
             blocks[-1] = f"{blocks[-1]} {line}"
         else:
             blocks.append(line)
@@ -118,7 +169,7 @@ def extract_sop_rules(instruction: str | None, known_tools: Iterable[str] = ()) 
         if _BULLET.match(line):
             line = _BULLET.sub("", line).strip()
         elif line.endswith(":") and len(line) < 60:
-            continue                     # a section heading, not a rule
+            continue  # a section heading, not a rule
         candidates.extend(part.strip() for part in _SENTENCE_SPLIT.split(line) if part.strip())
 
     for text in candidates:
@@ -132,13 +183,15 @@ def extract_sop_rules(instruction: str | None, known_tools: Iterable[str] = ()) 
             kind = "mandatory"
         else:
             kind = "informational"
-        rules.append(SopRule(
-            index=len(rules) + 1,
-            text=text,
-            kind=kind,
-            tools=[tool for tool in tools if _mentions(text, tool)],
-            keywords=_keywords(text),
-        ))
+        rules.append(
+            SopRule(
+                index=len(rules) + 1,
+                text=text,
+                kind=kind,
+                tools=[tool for tool in tools if _mentions(text, tool)],
+                keywords=_keywords(text),
+            )
+        )
     return rules
 
 
@@ -209,21 +262,25 @@ def summarize_cases(evalsets: dict[str, dict[str, Any]]) -> list[CaseSummary]:
                 texts.append(text_of(invocation.get("final_response")))
             scenario = case.get("conversation_scenario") or {}
             if isinstance(scenario, dict):
-                texts.extend([
-                    str(scenario.get("starting_prompt", "")),
-                    str(scenario.get("conversation_plan", "")),
-                ])
+                texts.extend(
+                    [
+                        str(scenario.get("starting_prompt", "")),
+                        str(scenario.get("conversation_plan", "")),
+                    ]
+                )
             session_input = case.get("session_input")
             state = session_input.get("state") if isinstance(session_input, dict) else None
-            summaries.append(CaseSummary(
-                eval_id=eval_id,
-                category=case_category(eval_id),
-                tools=[tool.get("name", "") for _, tool in iter_tool_uses(case)],
-                turns=len(list(iter_invocations(case))) or 1,
-                text=" ".join(t for t in texts if t),
-                evalset=path,
-                seeded_state=sorted(str(k) for k in state) if isinstance(state, dict) else [],
-            ))
+            summaries.append(
+                CaseSummary(
+                    eval_id=eval_id,
+                    category=case_category(eval_id),
+                    tools=[tool.get("name", "") for _, tool in iter_tool_uses(case)],
+                    turns=len(list(iter_invocations(case))) or 1,
+                    text=" ".join(t for t in texts if t),
+                    evalset=path,
+                    seeded_state=sorted(str(k) for k in state) if isinstance(state, dict) else [],
+                )
+            )
     return summaries
 
 
@@ -392,7 +449,8 @@ def tool_coverage(
 
 
 def skill_coverage(
-    registered: Iterable[str] | None, evalsets: dict[str, dict[str, Any]],
+    registered: Iterable[str] | None,
+    evalsets: dict[str, dict[str, Any]],
 ) -> dict[str, Any] | None:
     """Which registered skills some case activates with `load_skill`.
 

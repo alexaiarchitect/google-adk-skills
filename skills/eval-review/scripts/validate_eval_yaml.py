@@ -44,16 +44,25 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from adk_skills.eval_yaml import (  # noqa: E402
-    find_eval_yamls, load_eval_yaml, plugin_layer, validate_eval_yaml,
+from adk_skills.eval_yaml import (
+    find_eval_yamls,
+    load_eval_yaml,
+    plugin_layer,
+    validate_eval_yaml,
 )
-from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport  # noqa: E402
+from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("path", nargs="?", default=".",
-                        help="an EVAL.yaml, a skill or plugin directory, or a repository")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "path",
+        nargs="?",
+        default=".",
+        help="an EVAL.yaml, a skill or plugin directory, or a repository",
+    )
     parser.add_argument("--format", choices=("json", "md"), default="md")
     parser.add_argument("--json", action="store_const", const="json", dest="format")
     parser.add_argument("--strict", action="store_true", help="treat warnings as failures")

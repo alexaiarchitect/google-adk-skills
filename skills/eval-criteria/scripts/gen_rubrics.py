@@ -28,13 +28,17 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from adk_skills.metrics import METRIC_CATALOG  # noqa: E402
-from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport  # noqa: E402
-from adk_skills.rubrics import (  # noqa: E402
-    build_positive_rubric, build_restraint_rubric, dedupe_ids, lint_all, suggest_rubric_id,
+from adk_skills.metrics import METRIC_CATALOG
+from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport
+from adk_skills.rubrics import (
+    build_positive_rubric,
+    build_restraint_rubric,
+    dedupe_ids,
+    lint_all,
+    suggest_rubric_id,
 )
-from adk_skills.templating import dumps_json  # noqa: E402
-from adk_skills.tools_ast import extract_module  # noqa: E402
+from adk_skills.templating import dumps_json
+from adk_skills.tools_ast import extract_module
 
 RUBRIC_TYPE_BY_KIND = {
     "positive": "FINAL_RESPONSE_QUALITY",
@@ -44,15 +48,22 @@ RUBRIC_TYPE_BY_KIND = {
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--kind", choices=("positive", "restraint", "trajectory"), default="positive")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--kind", choices=("positive", "restraint", "trajectory"), default="positive"
+    )
     parser.add_argument("--tool", help="restraint only: the tool that must not be called")
     parser.add_argument("--condition", help="restraint only: when it must not be called")
     parser.add_argument("--spec", help='JSON list of {"id"?, "text"} or {"tool", "condition"}')
     parser.add_argument("--lint", help="lint an existing rubrics JSON file instead of generating")
     parser.add_argument("--agent-dir", help="agent, so tool names in rubrics can be checked")
-    parser.add_argument("--no-type", action="store_true",
-                        help="omit `type` (correct for criterion-level rubrics, which are not filtered)")
+    parser.add_argument(
+        "--no-type",
+        action="store_true",
+        help="omit `type` (correct for criterion-level rubrics, which are not filtered)",
+    )
     parser.add_argument("--out", help="write to this file instead of stdout")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
@@ -85,29 +96,40 @@ def main(argv: list[str] | None = None) -> int:
                 return EXIT_USAGE
             rubric_type = None if args.no_type else RUBRIC_TYPE_BY_KIND[args.kind]
             if entry.get("tool") and entry.get("condition"):
-                rubrics.append(build_restraint_rubric(
-                    entry.get("id") or f"no_{entry['tool']}_when_"
-                    + suggest_rubric_id(entry["condition"]),
-                    entry["tool"], entry["condition"],
-                    rubric_type=None if args.no_type else "TOOL_USE_QUALITY",
-                ))
+                rubrics.append(
+                    build_restraint_rubric(
+                        entry.get("id")
+                        or f"no_{entry['tool']}_when_" + suggest_rubric_id(entry["condition"]),
+                        entry["tool"],
+                        entry["condition"],
+                        rubric_type=None if args.no_type else "TOOL_USE_QUALITY",
+                    )
+                )
             elif entry.get("text"):
-                rubrics.append(build_positive_rubric(
-                    entry.get("id") or suggest_rubric_id(entry["text"]),
-                    entry["text"], rubric_type=rubric_type,
-                ))
+                rubrics.append(
+                    build_positive_rubric(
+                        entry.get("id") or suggest_rubric_id(entry["text"]),
+                        entry["text"],
+                        rubric_type=rubric_type,
+                    )
+                )
             else:
                 print("error: each entry needs `text`, or `tool` and `condition`", file=sys.stderr)
                 return EXIT_USAGE
     elif args.kind == "restraint" and args.tool and args.condition:
-        rubrics.append(build_restraint_rubric(
-            f"no_{args.tool}_when_{suggest_rubric_id(args.condition)}",
-            args.tool, args.condition,
-            rubric_type=None if args.no_type else "TOOL_USE_QUALITY",
-        ))
+        rubrics.append(
+            build_restraint_rubric(
+                f"no_{args.tool}_when_{suggest_rubric_id(args.condition)}",
+                args.tool,
+                args.condition,
+                rubric_type=None if args.no_type else "TOOL_USE_QUALITY",
+            )
+        )
     else:
-        print("error: pass --spec, --lint, or (--kind restraint --tool X --condition Y)",
-              file=sys.stderr)
+        print(
+            "error: pass --spec, --lint, or (--kind restraint --tool X --condition Y)",
+            file=sys.stderr,
+        )
         return EXIT_USAGE
 
     rubrics = dedupe_ids(rubrics)
@@ -139,8 +161,10 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(f"{len(rubrics)} rubric(s), no lint findings.")
         if args.kind == "restraint":
-            print("Use with rubric_based_tool_use_quality_v1 at threshold 1.0: "
-                  "a restraint guarantee is all or nothing.")
+            print(
+                "Use with rubric_based_tool_use_quality_v1 at threshold 1.0: "
+                "a restraint guarantee is all or nothing."
+            )
 
     if args.out and not args.lint:
         Path(args.out).write_text(rendered, encoding="utf-8")

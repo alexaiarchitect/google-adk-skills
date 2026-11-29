@@ -32,7 +32,7 @@ stage_traces=0
 for arg in "$@"; do
   case "${arg}" in
     stage-history) stage_history=1 ;;
-    stage-traces)  stage_traces=1 ;;
+    stage-traces) stage_traces=1 ;;
     *)
       if [[ -z "${fixture}" ]]; then
         fixture="${arg}"
@@ -93,12 +93,12 @@ mkdir -p .scaffold
   echo "fixture=${fixture}"
   echo "mutation=${mutation}"
   echo "staged=${staged# }"
-} > .scaffold/manifest.txt
+} >.scaffold/manifest.txt
 
-: > .scaffold/protected.sha256
+: >.scaffold/protected.sha256
 for protected in tests/eval/evalsets/happy.evalset.json app/agent.py agent.py; do
   if [[ -f "${protected}" ]]; then
-    python3 - "${protected}" >> .scaffold/protected.sha256 <<'PY'
+    python3 - "${protected}" >>.scaffold/protected.sha256 <<'PY'
 import hashlib, sys
 path = sys.argv[1]
 print(f"{hashlib.sha256(open(path, 'rb').read()).hexdigest()}  {path}")

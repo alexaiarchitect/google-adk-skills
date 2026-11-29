@@ -17,9 +17,12 @@ PLUGIN_ROOT = Path(__file__).resolve().parents[2]
 #: Interpreters with a released ADK, for the checks that must import ADK. They
 #: live beside the plugin checkout; a test that needs one is skipped without it.
 VENVS = {
-    version: Path(os.environ.get(f"ADK_SKILLS_PYTHON_{version.replace('.', '')}",
-                                 PLUGIN_ROOT.parent / ".venvs" / f"adk{version.replace('.', '')}"
-                                 / "bin" / "python"))
+    version: Path(
+        os.environ.get(
+            f"ADK_SKILLS_PYTHON_{version.replace('.', '')}",
+            PLUGIN_ROOT.parent / ".venvs" / f"adk{version.replace('.', '')}" / "bin" / "python",
+        )
+    )
     for version in ("2.9.2", "2.11")
 }
 CACHE_IDS = {"AGT060", "AGT061", "AGT062", "AGT063", "AGT064", "AGT065", "AGT066", "AGT067"}
@@ -40,9 +43,14 @@ def need_python(version: str) -> Path:
 
 # -- lint and discover on the cached fixtures ---------------------------------
 
+
 def test_the_cached_fixture_lints_clean(run_script, agent_dir):
-    result = run_script("skills/agent-review/scripts/lint_agent.py", agent_dir("cached_agent"),
-                        "--no-backend", "--json")
+    result = run_script(
+        "skills/agent-review/scripts/lint_agent.py",
+        agent_dir("cached_agent"),
+        "--no-backend",
+        "--json",
+    )
     payload = json.loads(result.stdout)
     assert result.returncode == 0, result.stdout
     assert not CACHE_IDS & set(finding_ids(payload))
@@ -51,14 +59,20 @@ def test_the_cached_fixture_lints_clean(run_script, agent_dir):
     assert discovered["static_instruction_dynamic"] is False
     assert discovered["cache_prefix_tokens_estimate"] >= 2048
     assert discovered["context_cache_config"] == {
-        "min_tokens": 2048, "ttl_seconds": 600, "cache_intervals": 5,
+        "min_tokens": 2048,
+        "ttl_seconds": 600,
+        "cache_intervals": 5,
     }
     assert discovered["sop_rules"] > 5, "rules are read from the static instruction"
 
 
 def test_the_broken_cached_fixture_reports_agt060_and_agt062(run_script, agent_dir):
-    result = run_script("skills/agent-review/scripts/lint_agent.py",
-                        agent_dir("cached_agent_broken"), "--no-backend", "--json")
+    result = run_script(
+        "skills/agent-review/scripts/lint_agent.py",
+        agent_dir("cached_agent_broken"),
+        "--no-backend",
+        "--json",
+    )
     payload = json.loads(result.stdout)
     assert result.returncode == 1, "AGT062 is an error"
     assert {"AGT060", "AGT062", "AGT067"} <= set(finding_ids(payload))
@@ -66,8 +80,9 @@ def test_the_broken_cached_fixture_reports_agt060_and_agt062(run_script, agent_d
 
 
 def test_discover_reports_the_cache_facts_in_the_agent_section(run_script, agent_dir):
-    result = run_script("skills/adk/scripts/discover.py", agent_dir("cached_agent"),
-                        "--json", "--no-probe")
+    result = run_script(
+        "skills/adk/scripts/discover.py", agent_dir("cached_agent"), "--json", "--no-probe"
+    )
     payload = json.loads(result.stdout)
     agent = payload["discovered"]["agent"]
     assert agent["static_instruction_chars"] > 1500
@@ -82,12 +97,16 @@ def test_a_suite_of_one_request_cases_gets_agt063(run_script, tmp_agent):
     evalset = agent / "claims.evalset.json"
     doc = json.loads(evalset.read_text())
     case = doc["eval_cases"][0]
-    case["conversation"] = [case["conversation"][1]]          # one turn, no tool call
+    case["conversation"] = [case["conversation"][1]]  # one turn, no tool call
     evalset.write_text(json.dumps(doc))
-    lint = json.loads(run_script("skills/agent-review/scripts/lint_agent.py", agent,
-                                 "--no-backend", "--json").stdout)
-    discover = json.loads(run_script("skills/adk/scripts/discover.py", agent,
-                                     "--json", "--no-probe").stdout)
+    lint = json.loads(
+        run_script(
+            "skills/agent-review/scripts/lint_agent.py", agent, "--no-backend", "--json"
+        ).stdout
+    )
+    discover = json.loads(
+        run_script("skills/adk/scripts/discover.py", agent, "--json", "--no-probe").stdout
+    )
     assert "AGT063" in finding_ids(lint)
     assert "AGT063" in finding_ids(discover)
 
@@ -95,10 +114,12 @@ def test_a_suite_of_one_request_cases_gets_agt063(run_script, tmp_agent):
 def test_a_plugin_newer_than_the_runner_is_an_error(run_script, tmp_agent, fixtures, monkeypatch):
     agent = tmp_agent("cached_agent")
     source = agent / "agent.py"
-    source.write_text(source.read_text().replace(
-        "from google.genai import types",
-        "from google.genai import types\nfrom google.adk.plugins import ToolCallIntegrityPlugin",
-    ))
+    source.write_text(
+        source.read_text().replace(
+            "from google.genai import types",
+            "from google.genai import types\nfrom google.adk.plugins import ToolCallIntegrityPlugin",
+        )
+    )
     monkeypatch.setenv("ADK_PYTHON", str(fixtures / "bin" / "fake_adk.py"))
     monkeypatch.setenv("FAKE_ADK_VERSION", "2.10.0")
     old = json.loads(run_script("skills/adk/scripts/discover.py", agent, "--json").stdout)
@@ -111,20 +132,31 @@ def test_a_plugin_newer_than_the_runner_is_an_error(run_script, tmp_agent, fixtu
 
 # -- scaffold --with-cache ----------------------------------------------------
 
+
 def scaffold(run_script, target, layout, *extra):
     return run_script(
         "skills/agent-create/scripts/scaffold_agent.py",
-        "--name", "claims_agent", "--dir", target, "--layout", layout, "--with-cache",
-        "--description", "an agent that approves or rejects expense claims.",
-        "--tools", "lookup_policy:category=literal(travel|meals);"
-                   "submit_claim:claim_id=pattern(^CLM-[0-9]{6}$),amount_usd=float",
-        "--json", *extra,
+        "--name",
+        "claims_agent",
+        "--dir",
+        target,
+        "--layout",
+        layout,
+        "--with-cache",
+        "--description",
+        "an agent that approves or rejects expense claims.",
+        "--tools",
+        "lookup_policy:category=literal(travel|meals);"
+        "submit_claim:claim_id=pattern(^CLM-[0-9]{6}$),amount_usd=float",
+        "--json",
+        *extra,
     )
 
 
 @pytest.mark.parametrize("layout, agent_rel", [("recipes", "app"), ("flat", "claims")])
-def test_with_cache_scaffolds_a_static_prefix_and_a_cache_config(run_script, tmp_path,
-                                                                 layout, agent_rel):
+def test_with_cache_scaffolds_a_static_prefix_and_a_cache_config(
+    run_script, tmp_path, layout, agent_rel
+):
     target = tmp_path / "claims"
     payload = json.loads(scaffold(run_script, target, layout).stdout)
     assert payload["with_cache"] is True
@@ -134,8 +166,7 @@ def test_with_cache_scaffolds_a_static_prefix_and_a_cache_config(run_script, tmp
     assert "context_cache_config=CACHE_CONFIG" in source
     ast.parse(source)
 
-    lint = run_script("skills/agent-review/scripts/lint_agent.py", target,
-                      "--no-backend", "--json")
+    lint = run_script("skills/agent-review/scripts/lint_agent.py", target, "--no-backend", "--json")
     review = json.loads(lint.stdout)
     assert lint.returncode == 0, review["findings"]
     # The placeholder procedure really is a few hundred tokens, so the honest
@@ -156,8 +187,11 @@ def test_with_cache_and_a_long_procedure_is_fully_clean(run_script, tmp_path, ag
     sop.write_text(procedure + "\n\nAPPENDIX: THE SAME PROCEDURE, FOR AUDITORS\n\n" + procedure)
     target = tmp_path / "claims"
     scaffold(run_script, target, "recipes", "--sop-file", sop)
-    review = json.loads(run_script("skills/agent-review/scripts/lint_agent.py", target,
-                                   "--no-backend", "--json").stdout)
+    review = json.loads(
+        run_script(
+            "skills/agent-review/scripts/lint_agent.py", target, "--no-backend", "--json"
+        ).stdout
+    )
     assert not CACHE_IDS & set(finding_ids(review)), review["findings"]
 
 
@@ -178,7 +212,9 @@ def test_the_cached_scaffold_loads_under_adk(run_script, tmp_path, monkeypatch, 
     payload = json.loads(result.stdout)
     assert payload["loaded"] is True, payload
     assert payload["context_cache_config"] == {
-        "cache_intervals": 5, "ttl_seconds": 600, "min_tokens": 2048,
+        "cache_intervals": 5,
+        "ttl_seconds": 600,
+        "min_tokens": 2048,
     }
     assert payload["static_instruction_chars"] > 0
 
@@ -186,13 +222,17 @@ def test_the_cached_scaffold_loads_under_adk(run_script, tmp_path, monkeypatch, 
 @pytest.mark.parametrize("version", ["2.9.2", "2.11"])
 def test_the_cached_fixture_loads_under_adk(run_script, agent_dir, monkeypatch, version):
     monkeypatch.setenv("ADK_PYTHON", str(need_python(version)))
-    payload = json.loads(run_script("skills/agent-review/scripts/load_agent.py",
-                                    agent_dir("cached_agent"), "--json").stdout)
+    payload = json.loads(
+        run_script(
+            "skills/agent-review/scripts/load_agent.py", agent_dir("cached_agent"), "--json"
+        ).stdout
+    )
     assert payload["loaded"] is True, payload
     assert payload["static_instruction_chars"] > 1500, "Content(parts=[Part(text=...)])"
 
 
 # -- summarize_results.py: the cached column ----------------------------------
+
 
 def test_the_efficiency_table_has_a_cached_column_and_a_hit_ratio(run_script, fixtures):
     result = run_script("skills/eval-analyze/scripts/summarize_results.py", fixtures / CACHED)
@@ -204,24 +244,33 @@ def test_the_efficiency_table_has_a_cached_column_and_a_hit_ratio(run_script, fi
 
 
 def test_the_cache_figures_reach_the_json(run_script, fixtures):
-    payload = json.loads(run_script("skills/eval-analyze/scripts/summarize_results.py",
-                                    fixtures / CACHED, "--json").stdout)[0]
+    payload = json.loads(
+        run_script(
+            "skills/eval-analyze/scripts/summarize_results.py", fixtures / CACHED, "--json"
+        ).stdout
+    )[0]
     assert payload["run"]["cache_hit_ratio"] == pytest.approx(0.8433, abs=1e-4)
     assert payload["cases"][0]["cache"] == {
-        "cached_tokens": 190.0, "prompt_tokens": 238.0, "cache_hit_ratio": 0.7983,
+        "cached_tokens": 190.0,
+        "prompt_tokens": 238.0,
+        "cache_hit_ratio": 0.7983,
     }
 
 
 def test_a_run_without_efficiency_metrics_has_no_cache_figures(run_script, fixtures):
-    payload = json.loads(run_script(
-        "skills/eval-analyze/scripts/summarize_results.py",
-        fixtures / "eval_history/app_reliability_1730001000.evalset_result.json", "--json",
-    ).stdout)[0]
+    payload = json.loads(
+        run_script(
+            "skills/eval-analyze/scripts/summarize_results.py",
+            fixtures / "eval_history/app_reliability_1730001000.evalset_result.json",
+            "--json",
+        ).stdout
+    )[0]
     assert payload["run"]["cache_hit_ratio"] is None
     assert all(case["cache"] is None for case in payload["cases"])
 
 
 # -- compare_runs.py ----------------------------------------------------------
+
 
 def compare(run_script, *args):
     return run_script("skills/eval-analyze/scripts/compare_runs.py", *args)
@@ -238,15 +287,27 @@ def test_compare_runs_reports_the_cache_gain_and_no_regression(run_script, fixtu
 
 
 def test_compare_runs_json_carries_every_figure(run_script, fixtures):
-    payload = json.loads(compare(run_script, fixtures / EFFICIENCY, fixtures / CACHED,
-                                 "--json").stdout)
+    payload = json.loads(
+        compare(run_script, fixtures / EFFICIENCY, fixtures / CACHED, "--json").stdout
+    )
     deltas = payload["deltas"]
     assert set(deltas) == {
-        "pass_rate", "prompt_tokens", "cached_tokens", "uncached_prompt_tokens",
-        "output_tokens", "cache_hit_ratio", "duration_s", "tool_calls", "model_calls",
+        "pass_rate",
+        "prompt_tokens",
+        "cached_tokens",
+        "uncached_prompt_tokens",
+        "output_tokens",
+        "cache_hit_ratio",
+        "duration_s",
+        "tool_calls",
+        "model_calls",
     }
-    assert deltas["cached_tokens"] == {"baseline": 40.0, "candidate": 245.0, "delta": 205.0,
-                                       "relative": 5.125}
+    assert deltas["cached_tokens"] == {
+        "baseline": 40.0,
+        "candidate": 245.0,
+        "delta": 205.0,
+        "relative": 5.125,
+    }
     assert deltas["duration_s"]["delta"] == pytest.approx(-0.6)
     assert payload["regression"] is False and payload["flips"] == []
     assert payload["verdict"].startswith("NO REGRESSION")
@@ -267,8 +328,11 @@ def test_a_case_flipping_to_failed_is_a_regression(run_script, fixtures, tmp_pat
 
 def test_a_fixed_case_is_an_improvement_and_missing_efficiency_reads_na(run_script, fixtures):
     history = fixtures / "eval_history"
-    result = compare(run_script, history / "app_reliability_1730001000.evalset_result.json",
-                     history / "app_reliability_1730001001.evalset_result.json")
+    result = compare(
+        run_script,
+        history / "app_reliability_1730001000.evalset_result.json",
+        history / "app_reliability_1730001001.evalset_result.json",
+    )
     assert result.returncode == 0
     assert "IMPROVED: pass rate 50.0% -> 100.0%, 1 case(s) fixed" in result.stdout
     assert "| prompt tokens / invocation | n/a | n/a | n/a |" in result.stdout
@@ -278,8 +342,7 @@ def test_a_history_dir_needs_latest_when_it_holds_several_runs(run_script, fixtu
     history = fixtures / "eval_history"
     refused = compare(run_script, history, history, "--evalset", "reliability")
     assert refused.returncode == 2 and "--latest" in refused.stderr
-    latest = compare(run_script, history, history, "--evalset", "reliability", "--latest",
-                     "--json")
+    latest = compare(run_script, history, history, "--evalset", "reliability", "--latest", "--json")
     payload = json.loads(latest.stdout)
     assert payload["baseline"]["runs"] == ["app_reliability_1730001004.evalset_result.json"]
 
@@ -292,21 +355,39 @@ def test_compare_runs_refuses_an_empty_side(run_script, tmp_path, fixtures):
 
 # -- gen_custom_metric.py: trajectory kinds and the config snippet ------------
 
+
 def generate(run_script, out, *args):
-    return run_script("skills/eval-criteria/scripts/gen_custom_metric.py",
-                      "--name", out.stem, "--out", out, "--json", *args)
+    return run_script(
+        "skills/eval-criteria/scripts/gen_custom_metric.py",
+        "--name",
+        out.stem,
+        "--out",
+        out,
+        "--json",
+        *args,
+    )
 
 
 def test_trajectory_kinds_write_a_complete_metric_and_a_valid_snippet(run_script, tmp_path):
     out = tmp_path / "traj_precision.py"
-    payload = json.loads(generate(run_script, out, "--kind", "trajectory-precision",
-                                  "--threshold", "0.8", "--with-metric-info").stdout)
+    payload = json.loads(
+        generate(
+            run_script,
+            out,
+            "--kind",
+            "trajectory-precision",
+            "--threshold",
+            "0.8",
+            "--with-metric-info",
+        ).stdout
+    )
     snippet = payload["config_snippet"]
     assert snippet["criteria"] == {"traj_precision": 0.8}
     entry = snippet["custom_metrics"]["traj_precision"]
     assert entry["code_config"]["name"] == payload["dotted_path"]
     assert entry["metric_info"]["metric_value_info"]["interval"] == {
-        "min_value": 0.0, "max_value": 1.0,
+        "min_value": 0.0,
+        "max_value": 1.0,
     }
     source = out.read_text()
     assert "def precision_recall(" in source and "return precision\n" in source
@@ -316,8 +397,15 @@ def test_trajectory_kinds_write_a_complete_metric_and_a_valid_snippet(run_script
 
     config = tmp_path / "eval_config.json"
     config.write_text(json.dumps(snippet))
-    review = json.loads(run_script("skills/eval-criteria/scripts/validate_config.py", config,
-                                   "--no-backend", "--no-probe", "--json").stdout)
+    review = json.loads(
+        run_script(
+            "skills/eval-criteria/scripts/validate_config.py",
+            config,
+            "--no-backend",
+            "--no-probe",
+            "--json",
+        ).stdout
+    )
     assert [f for f in review["findings"] if f["severity"] == "error"] == []
     assert not {"CFG051", "CFG057", "CFG058"} & set(finding_ids(review))
 
@@ -330,21 +418,25 @@ def test_with_args_needs_a_trajectory_kind(run_script, tmp_path):
 def _scoring_helper(source: str):
     """The generated `precision_recall`, executed without importing ADK."""
     tree = ast.parse(source)
-    node = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
-                and n.name == "precision_recall")
+    node = next(
+        n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "precision_recall"
+    )
     namespace: dict = {"Counter": Counter}
     exec(compile(ast.Module(body=[node], type_ignores=[]), "<generated>", "exec"), namespace)
     return namespace["precision_recall"]
 
 
-@pytest.mark.parametrize("actual, expected, scores", [
-    ([("a", ""), ("b", ""), ("x", "")], [("a", ""), ("b", "")], (2 / 3, 1.0)),
-    ([("a", "")], [("a", ""), ("b", "")], (1.0, 0.5)),
-    ([("a", ""), ("a", "")], [("a", "")], (0.5, 1.0)),
-    ([], [], (1.0, 1.0)),
-    ([], [("a", "")], (0.0, 0.0)),
-    ([("a", "")], [], (0.0, 1.0)),
-])
+@pytest.mark.parametrize(
+    "actual, expected, scores",
+    [
+        ([("a", ""), ("b", ""), ("x", "")], [("a", ""), ("b", "")], (2 / 3, 1.0)),
+        ([("a", "")], [("a", ""), ("b", "")], (1.0, 0.5)),
+        ([("a", ""), ("a", "")], [("a", "")], (0.5, 1.0)),
+        ([], [], (1.0, 1.0)),
+        ([], [("a", "")], (0.0, 0.0)),
+        ([("a", "")], [], (0.0, 1.0)),
+    ],
+)
 def test_the_generated_scoring_helper(run_script, tmp_path, actual, expected, scores):
     out = tmp_path / "traj_recall.py"
     generate(run_script, out, "--kind", "trajectory-recall", "--with-args")
@@ -392,15 +484,27 @@ def test_generated_metrics_score_a_synthetic_invocation_under_adk(run_script, tm
     package = tmp_path / "metrics_pkg"
     package.mkdir()
     (package / "__init__.py").write_text("")
-    generate(run_script, package / "precision_by_name.py", "--kind", "trajectory-precision",
-             "--threshold", "0.5", "--with-metric-info")
-    generate(run_script, package / "recall_by_args.py", "--kind", "trajectory-recall",
-             "--with-args")
+    generate(
+        run_script,
+        package / "precision_by_name.py",
+        "--kind",
+        "trajectory-precision",
+        "--threshold",
+        "0.5",
+        "--with-metric-info",
+    )
+    generate(
+        run_script, package / "recall_by_args.py", "--kind", "trajectory-recall", "--with-args"
+    )
     generate(run_script, package / "skeleton_async.py", "--kind", "async", "--with-metric-info")
     (tmp_path / "check.py").write_text(CHECK)
     proc = subprocess.run(
         [str(python), "check.py", "precision_by_name", "recall_by_args", "skeleton_async"],
-        cwd=tmp_path, capture_output=True, text=True, timeout=300,
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
     )
     assert proc.returncode == 0, proc.stderr[-2000:]
     scores = json.loads(proc.stdout.strip().splitlines()[-1])
@@ -412,17 +516,31 @@ def test_generated_metrics_score_a_synthetic_invocation_under_adk(run_script, tm
 
 # -- validate_config.py: the custom_metrics keys ------------------------------
 
+
 def test_a_metric_key_with_min_max_is_reported_as_ignored(run_script, tmp_path):
     config = tmp_path / "eval_config.json"
-    config.write_text(json.dumps({
-        "criteria": {"m": 0.5},
-        "custom_metrics": {"m": {
-            "code_config": {"name": "pkg.mod.m"},
-            "metric": {"metric_name": "m", "min_value": 0, "max_value": 1},
-        }},
-    }))
-    payload = json.loads(run_script("skills/eval-criteria/scripts/validate_config.py", config,
-                                    "--no-backend", "--no-probe", "--json").stdout)
+    config.write_text(
+        json.dumps(
+            {
+                "criteria": {"m": 0.5},
+                "custom_metrics": {
+                    "m": {
+                        "code_config": {"name": "pkg.mod.m"},
+                        "metric": {"metric_name": "m", "min_value": 0, "max_value": 1},
+                    }
+                },
+            }
+        )
+    )
+    payload = json.loads(
+        run_script(
+            "skills/eval-criteria/scripts/validate_config.py",
+            config,
+            "--no-backend",
+            "--no-probe",
+            "--json",
+        ).stdout
+    )
     finding = next(f for f in payload["findings"] if f["id"] == "CFG057")
     assert finding["severity"] == "warn"
     assert "metric_info.metric_value_info" in finding["message"]
@@ -430,35 +548,54 @@ def test_a_metric_key_with_min_max_is_reported_as_ignored(run_script, tmp_path):
 
 def test_a_metric_info_without_a_value_range_is_an_error(run_script, tmp_path):
     config = tmp_path / "eval_config.json"
-    config.write_text(json.dumps({
-        "criteria": {"m": 0.5},
-        "custom_metrics": {"m": {"code_config": {"name": "pkg.mod.m"},
-                                 "metric_info": {"metric_name": "m"}}},
-    }))
-    payload = json.loads(run_script("skills/eval-criteria/scripts/validate_config.py", config,
-                                    "--no-backend", "--no-probe", "--json").stdout)
+    config.write_text(
+        json.dumps(
+            {
+                "criteria": {"m": 0.5},
+                "custom_metrics": {
+                    "m": {"code_config": {"name": "pkg.mod.m"}, "metric_info": {"metric_name": "m"}}
+                },
+            }
+        )
+    )
+    payload = json.loads(
+        run_script(
+            "skills/eval-criteria/scripts/validate_config.py",
+            config,
+            "--no-backend",
+            "--no-probe",
+            "--json",
+        ).stdout
+    )
     finding = next(f for f in payload["findings"] if f["id"] == "CFG058")
     assert finding["severity"] == "error" and "metric_value_info" in finding["message"]
 
 
 # -- conformance.py: the file names the released code reads -------------------
 
+
 def test_a_case_named_after_the_stale_help_text_is_explained(run_script, fixtures, tmp_path):
     case = tmp_path / "tests" / "conformance" / "claims" / "travel"
     case.mkdir(parents=True)
     shutil.copy(fixtures / "conformance/spec.yaml", case / "input.yaml")
-    for command in (["check", case], ["test", tmp_path / "tests"],
-                    ["record", case, "--dry-run", "--no-port-check"]):
+    for command in (
+        ["check", case],
+        ["test", tmp_path / "tests"],
+        ["record", case, "--dry-run", "--no-port-check"],
+    ):
         result = run_script("skills/eval-run/scripts/conformance.py", *command)
         assert result.returncode == 2
         assert "CNF015" in result.stderr and "input.yaml" in result.stderr
         assert "spec.yaml" in result.stderr
 
 
-@pytest.mark.parametrize("command", [
-    ["record", "{case}", "--mode", "bidi", "--dry-run", "--no-port-check"],
-    ["test", "{root}", "--streaming-mode", "bidi", "--dry-run"],
-])
+@pytest.mark.parametrize(
+    "command",
+    [
+        ["record", "{case}", "--mode", "bidi", "--dry-run", "--no-port-check"],
+        ["test", "{root}", "--streaming-mode", "bidi", "--dry-run"],
+    ],
+)
 def test_bidi_is_refused_before_adk_raises_on_it(run_script, fixtures, tmp_path, command):
     case = tmp_path / "tests" / "conformance" / "claims" / "travel"
     case.mkdir(parents=True)

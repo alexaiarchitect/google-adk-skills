@@ -19,9 +19,10 @@ tool silently did nothing" is visible only by reading the responses, which
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field, asdict
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 from .results import _get
 
@@ -69,7 +70,9 @@ def _event_from_dict(raw: dict[str, Any], index: int) -> TraceEvent:
     event.invocation_id = str(_get(raw, "invocation_id", default="") or "")
     event.partial = bool(_get(raw, "partial", default=False))
     event.node_path = raw.get("node_path") or (
-        (_get(raw, "node_info") or {}).get("path") if isinstance(_get(raw, "node_info"), dict) else None
+        (_get(raw, "node_info") or {}).get("path")
+        if isinstance(_get(raw, "node_info"), dict)
+        else None
     )
     event.branch = _get(raw, "branch")
     event.finish_reason = _get(raw, "finish_reason")
@@ -82,18 +85,22 @@ def _event_from_dict(raw: dict[str, Any], index: int) -> TraceEvent:
             texts.append(str(part["text"]))
         call = part.get("function_call") or part.get("functionCall")
         if isinstance(call, dict):
-            event.function_calls.append({
-                "name": call.get("name"),
-                "args": call.get("args") or {},
-                "id": call.get("id"),
-            })
+            event.function_calls.append(
+                {
+                    "name": call.get("name"),
+                    "args": call.get("args") or {},
+                    "id": call.get("id"),
+                }
+            )
         response = part.get("function_response") or part.get("functionResponse")
         if isinstance(response, dict):
-            event.function_responses.append({
-                "name": response.get("name"),
-                "response": response.get("response"),
-                "id": response.get("id"),
-            })
+            event.function_responses.append(
+                {
+                    "name": response.get("name"),
+                    "response": response.get("response"),
+                    "id": response.get("id"),
+                }
+            )
     event.text = "".join(texts)
 
     actions = _get(raw, "actions") or {}
@@ -166,6 +173,7 @@ def load_trace(path: Path | str) -> list[TraceEvent]:
 # views over a trace
 # ---------------------------------------------------------------------------
 
+
 def tool_calls(events: Iterable[TraceEvent]) -> list[dict[str, Any]]:
     """Every tool call in order, as `{name, args}` (the actual trajectory)."""
     calls: list[dict[str, Any]] = []
@@ -178,13 +186,14 @@ def tool_calls(events: Iterable[TraceEvent]) -> list[dict[str, Any]]:
 def model_texts(events: Iterable[TraceEvent]) -> list[str]:
     """Natural-language messages from the agent, skipping streamed fragments."""
     return [
-        event.text for event in events
-        if event.text and not event.is_user and not event.partial
+        event.text for event in events if event.text and not event.is_user and not event.partial
     ]
 
 
 def final_text(events: Iterable[TraceEvent]) -> str:
-    candidates = [event.text for event in events if event.text and not event.is_user and not event.partial]
+    candidates = [
+        event.text for event in events if event.text and not event.is_user and not event.partial
+    ]
     return candidates[-1] if candidates else ""
 
 
@@ -205,12 +214,16 @@ def tool_errors(events: Iterable[TraceEvent]) -> list[dict[str, Any]]:
             payload = response.get("response")
             if isinstance(payload, dict):
                 keys = {str(k).lower() for k in payload}
-                if keys & {"error", "error_message", "errors"} or str(payload.get("status", "")).lower() in ("error", "failed"):
-                    errors.append({
-                        "tool": response.get("name"),
-                        "index": event.index,
-                        "payload": payload,
-                    })
+                if keys & {"error", "error_message", "errors"} or str(
+                    payload.get("status", "")
+                ).lower() in ("error", "failed"):
+                    errors.append(
+                        {
+                            "tool": response.get("name"),
+                            "index": event.index,
+                            "payload": payload,
+                        }
+                    )
     return errors
 
 
@@ -243,7 +256,9 @@ def invocations(events: Iterable[TraceEvent]) -> list[dict[str, Any]]:
     return [grouped[key] for key in order]
 
 
-def to_eval_invocations(events: Iterable[TraceEvent], *, include_responses: bool = False) -> list[dict[str, Any]]:
+def to_eval_invocations(
+    events: Iterable[TraceEvent], *, include_responses: bool = False
+) -> list[dict[str, Any]]:
     """Turn a trace into eval-case invocations - the golden-trace capture step.
 
     Mirrors what the dev server's "add current session to eval set" button does:
@@ -260,10 +275,12 @@ def to_eval_invocations(events: Iterable[TraceEvent], *, include_responses: bool
                 {"name": r.get("name"), "response": r.get("response")}
                 for r in invocation["tool_responses"]
             ]
-        result.append({
-            "invocation_id": invocation["invocation_id"] or f"inv_{position}",
-            "user_content": {"parts": [{"text": invocation["user_text"]}], "role": "user"},
-            "final_response": {"parts": [{"text": invocation["final_text"]}], "role": "model"},
-            "intermediate_data": intermediate,
-        })
+        result.append(
+            {
+                "invocation_id": invocation["invocation_id"] or f"inv_{position}",
+                "user_content": {"parts": [{"text": invocation["user_text"]}], "role": "user"},
+                "final_response": {"parts": [{"text": invocation["final_text"]}], "role": "model"},
+                "intermediate_data": intermediate,
+            }
+        )
     return result

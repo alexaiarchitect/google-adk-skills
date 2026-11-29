@@ -13,8 +13,10 @@ def test_a_clean_agent_reviews_clean(run_script, agent_dir):
 
 def test_the_drift_agent_reports_every_class_of_problem(run_script, agent_dir):
     result = run_script(
-        "skills/agent-review/scripts/lint_agent.py", agent_dir("flat_drift"),
-        "--no-backend", "--json",
+        "skills/agent-review/scripts/lint_agent.py",
+        agent_dir("flat_drift"),
+        "--no-backend",
+        "--json",
     )
     payload = json.loads(result.stdout)
     found = {f["id"] for f in payload["findings"]}
@@ -30,8 +32,10 @@ def test_the_drift_agent_reports_every_class_of_problem(run_script, agent_dir):
 
 def test_construction_breakers_are_errors_and_deprecations_are_warnings(run_script, agent_dir):
     result = run_script(
-        "skills/agent-review/scripts/lint_agent.py", agent_dir("flat_drift"),
-        "--no-backend", "--json",
+        "skills/agent-review/scripts/lint_agent.py",
+        agent_dir("flat_drift"),
+        "--no-backend",
+        "--json",
     )
     severity = {f["id"]: f["severity"] for f in json.loads(result.stdout)["findings"]}
     assert severity["AGT003"] == "error"
@@ -41,8 +45,10 @@ def test_construction_breakers_are_errors_and_deprecations_are_warnings(run_scri
 
 def test_review_reports_what_it_found_about_the_agent(run_script, agent_dir):
     result = run_script(
-        "skills/agent-review/scripts/lint_agent.py", agent_dir("recipes_good"),
-        "--no-backend", "--json",
+        "skills/agent-review/scripts/lint_agent.py",
+        agent_dir("recipes_good"),
+        "--no-backend",
+        "--json",
     )
     discovered = json.loads(result.stdout)["discovered"]
     assert discovered["export"] == "app"
@@ -56,8 +62,10 @@ def test_review_says_so_when_the_agent_cannot_be_read(run_script, agent_dir):
     """`Agent(**kwargs)` exported as an object's attribute: a null name, a null
     model and no tools are unknowns here, not findings, and the review says which."""
     result = run_script(
-        "skills/agent-review/scripts/lint_agent.py", agent_dir("kwargs_agent"),
-        "--json", "--no-backend",
+        "skills/agent-review/scripts/lint_agent.py",
+        agent_dir("kwargs_agent"),
+        "--json",
+        "--no-backend",
     )
     payload = json.loads(result.stdout)
     found = payload["discovered"]
@@ -72,7 +80,10 @@ def test_review_says_so_when_the_agent_cannot_be_read(run_script, agent_dir):
 
 def test_the_unreadable_agent_is_flagged_in_discovery_too(run_script, agent_dir):
     result = run_script(
-        "skills/adk/scripts/discover.py", agent_dir("kwargs_agent"), "--json", "--no-probe",
+        "skills/adk/scripts/discover.py",
+        agent_dir("kwargs_agent"),
+        "--json",
+        "--no-probe",
     )
     agent = json.loads(result.stdout)["discovered"]["agent"]
     assert agent["agent_unresolved"] is True
@@ -97,8 +108,10 @@ def test_review_flags_a_yaml_config_agent_as_deprecated(run_script, agent_dir):
 
 def test_review_notices_an_agent_with_no_evalset(run_script, agent_dir):
     result = run_script(
-        "skills/agent-review/scripts/lint_agent.py", agent_dir("flat_good"),
-        "--no-backend", "--json",
+        "skills/agent-review/scripts/lint_agent.py",
+        agent_dir("flat_good"),
+        "--no-backend",
+        "--json",
     )
     assert "GAP-EVALSET" in {g["id"] for g in json.loads(result.stdout)["gaps"]}
 
@@ -116,7 +129,9 @@ def test_review_points_at_a_single_agent_when_given_several(run_script, fixtures
     assert "pick one" in result.stderr
 
 
-def test_load_check_goes_through_the_adk_loader_for_every_layout(run_script, agent_dir, fixtures, monkeypatch):
+def test_load_check_goes_through_the_adk_loader_for_every_layout(
+    run_script, agent_dir, fixtures, monkeypatch
+):
     monkeypatch.setenv("ADK_PYTHON", str(fixtures / "bin" / "fake_adk.py"))
     expectations = {
         "recipes_good": ("app", "claims_agent"),
@@ -134,7 +149,9 @@ def test_load_check_goes_through_the_adk_loader_for_every_layout(run_script, age
             assert payload["agent_name"] == agent_name, name
 
 
-def test_load_check_reports_a_construction_error_with_a_hint(run_script, agent_dir, fixtures, monkeypatch):
+def test_load_check_reports_a_construction_error_with_a_hint(
+    run_script, agent_dir, fixtures, monkeypatch
+):
     monkeypatch.setenv("ADK_PYTHON", str(fixtures / "bin" / "fake_adk.py"))
     monkeypatch.setenv("FAKE_ADK_LOAD_ERROR", "1 validation error for LlmAgent: name reserved")
     result = run_script("skills/agent-review/scripts/load_agent.py", agent_dir("flat_good"))
@@ -152,6 +169,7 @@ def test_load_check_explains_a_missing_runner(run_script, agent_dir, monkeypatch
 
 # -- agent-debug -----------------------------------------------------------
 
+
 def test_each_trace_fixture_is_named_and_assigned_a_layer(run_script, fixtures, agent_dir):
     expected = {
         "loop": ("loop", "tool"),
@@ -162,8 +180,11 @@ def test_each_trace_fixture_is_named_and_assigned_a_layer(run_script, fixtures, 
     for name, (kind, layer) in expected.items():
         result = run_script(
             "skills/agent-debug/scripts/analyze_trace.py",
-            "--trace", fixtures / "traces" / f"{name}.jsonl",
-            "--agent-dir", agent_dir("flat_good"), "--json",
+            "--trace",
+            fixtures / "traces" / f"{name}.jsonl",
+            "--agent-dir",
+            agent_dir("flat_good"),
+            "--json",
         )
         signatures = json.loads(result.stdout)["entries"][0]["signatures"]
         match = [s for s in signatures if s["kind"] == kind]
@@ -176,8 +197,11 @@ def test_each_trace_fixture_is_named_and_assigned_a_layer(run_script, fixtures, 
 def test_the_happy_trace_produces_no_false_positive(run_script, fixtures, agent_dir):
     result = run_script(
         "skills/agent-debug/scripts/analyze_trace.py",
-        "--trace", fixtures / "traces/happy.jsonl",
-        "--agent-dir", agent_dir("flat_good"), "--json",
+        "--trace",
+        fixtures / "traces/happy.jsonl",
+        "--agent-dir",
+        agent_dir("flat_good"),
+        "--json",
     )
     assert json.loads(result.stdout)["entries"][0]["signatures"] == []
     assert result.returncode == 0
@@ -186,8 +210,10 @@ def test_the_happy_trace_produces_no_false_positive(run_script, fixtures, agent_
 def test_tool_errors_are_surfaced_because_they_do_not_raise(run_script, fixtures, agent_dir):
     result = run_script(
         "skills/agent-debug/scripts/analyze_trace.py",
-        "--trace", fixtures / "traces/loop.jsonl",
-        "--agent-dir", agent_dir("flat_good"),
+        "--trace",
+        fixtures / "traces/loop.jsonl",
+        "--agent-dir",
+        agent_dir("flat_good"),
     )
     assert "tool error from `check_cost_centre_funds`" in result.stdout
     assert "returned as a result, not raised" in result.stdout
@@ -196,11 +222,14 @@ def test_tool_errors_are_surfaced_because_they_do_not_raise(run_script, fixtures
 def test_analysis_from_an_eval_result_finds_the_divergence(run_script, fixtures, agent_dir):
     result = run_script(
         "skills/agent-debug/scripts/analyze_trace.py",
-        "--result", fixtures / "eval_history/app_expense_claims_1730000000.evalset_result.json",
-        "--agent-dir", agent_dir("flat_good"), "--json",
+        "--result",
+        fixtures / "eval_history/app_expense_claims_1730000000.evalset_result.json",
+        "--agent-dir",
+        agent_dir("flat_good"),
+        "--json",
     )
     entries = json.loads(result.stdout)["entries"]
-    failing = [e for e in entries if e["eval_id"] == "happy_travel_within_policy"][0]
+    failing = next(e for e in entries if e["eval_id"] == "happy_travel_within_policy")
     assert failing["divergences"][0]["divergence_kind"] == "wrong_tool"
     assert failing["status"] == "FAILED"
 
@@ -208,7 +237,8 @@ def test_analysis_from_an_eval_result_finds_the_divergence(run_script, fixtures,
 def test_a_never_scored_case_is_attributed_to_the_evaluation(run_script, fixtures):
     result = run_script(
         "skills/agent-debug/scripts/analyze_trace.py",
-        "--result", fixtures / "eval_history/app_judge_suite_1730000100.evalset_result.json",
+        "--result",
+        fixtures / "eval_history/app_judge_suite_1730000100.evalset_result.json",
         "--json",
     )
     signatures = json.loads(result.stdout)["entries"][0]["signatures"]

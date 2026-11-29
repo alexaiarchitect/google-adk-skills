@@ -53,14 +53,19 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from adk_skills.eval_config import load_config  # noqa: E402
-from adk_skills.evalset import (  # noqa: E402
-    LoadedEvalSet, case_category, load_evalset, sanitize_eval_set_id, stats, validate_evalset,
+from adk_skills.eval_config import load_config
+from adk_skills.evalset import (
+    LoadedEvalSet,
+    case_category,
+    load_evalset,
+    sanitize_eval_set_id,
+    stats,
+    validate_evalset,
 )
-from adk_skills.layout import detect_layout  # noqa: E402
-from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport  # noqa: E402
-from adk_skills.templating import WritePlan, dumps_json  # noqa: E402
-from adk_skills.tools_ast import collect_state_keys, extract_module, tool_resolver  # noqa: E402
+from adk_skills.layout import detect_layout
+from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport
+from adk_skills.templating import WritePlan, dumps_json
+from adk_skills.tools_ast import collect_state_keys, extract_module, tool_resolver
 
 
 def default_evalset_path(layout: Any, eval_set_id: str, target: Path) -> Path:
@@ -76,7 +81,9 @@ def default_evalset_path(layout: Any, eval_set_id: str, target: Path) -> Path:
         return Path(layout.evalsets[0]).parent / f"{name}.evalset.json"
     if layout.style in ("flat", "module_file") and layout.agent_dir:
         return Path(layout.agent_dir) / f"{name}.test.json"
-    return Path(layout.project_root or target) / "tests" / "eval" / "evalsets" / f"{name}.evalset.json"
+    return (
+        Path(layout.project_root or target) / "tests" / "eval" / "evalsets" / f"{name}.evalset.json"
+    )
 
 
 def expand_tool(tool: dict[str, Any], *, load_skill_tool: str = "load_skill") -> dict[str, Any]:
@@ -86,8 +93,9 @@ def expand_tool(tool: dict[str, Any], *, load_skill_tool: str = "load_skill") ->
     return {"name": tool["name"], "args": tool.get("args") or {}}
 
 
-def build_case(entry: dict[str, Any], *, app_name: str, user_id: str,
-               load_skill_tool: str = "load_skill") -> dict[str, Any]:
+def build_case(
+    entry: dict[str, Any], *, app_name: str, user_id: str, load_skill_tool: str = "load_skill"
+) -> dict[str, Any]:
     eval_id = entry["eval_id"]
     conversation = []
     for index, turn in enumerate(entry.get("turns") or [], start=1):
@@ -95,12 +103,14 @@ def build_case(entry: dict[str, Any], *, app_name: str, user_id: str,
         if turn.get("skill"):
             raw_tools.insert(0, {"skill": turn["skill"]})
         tools = [expand_tool(tool, load_skill_tool=load_skill_tool) for tool in raw_tools]
-        conversation.append({
-            "invocation_id": turn.get("invocation_id") or f"{eval_id}_turn_{index}",
-            "user_content": {"parts": [{"text": turn.get("user", "")}], "role": "user"},
-            "final_response": {"parts": [{"text": turn.get("response", "")}], "role": "model"},
-            "intermediate_data": {"intermediate_responses": [], "tool_uses": tools},
-        })
+        conversation.append(
+            {
+                "invocation_id": turn.get("invocation_id") or f"{eval_id}_turn_{index}",
+                "user_content": {"parts": [{"text": turn.get("user", "")}], "role": "user"},
+                "final_response": {"parts": [{"text": turn.get("response", "")}], "role": "model"},
+                "intermediate_data": {"intermediate_responses": [], "tool_uses": tools},
+            }
+        )
 
     case: dict[str, Any] = {"eval_id": eval_id}
     if entry.get("scenario"):
@@ -108,7 +118,9 @@ def build_case(entry: dict[str, Any], *, app_name: str, user_id: str,
     else:
         case["conversation"] = conversation
     case["session_input"] = {
-        "app_name": app_name, "user_id": user_id, "state": entry.get("state") or {},
+        "app_name": app_name,
+        "user_id": user_id,
+        "state": entry.get("state") or {},
     }
     if entry.get("rubrics"):
         case["rubrics"] = entry["rubrics"]
@@ -124,11 +136,17 @@ def _state_key_read(facts: Any):
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("path", nargs="?", default=".", help="agent directory or project root")
-    parser.add_argument("--spec", required=True, help="JSON file, or inline JSON, describing the cases")
+    parser.add_argument(
+        "--spec", required=True, help="JSON file, or inline JSON, describing the cases"
+    )
     parser.add_argument("--evalset", help="evalset to add to")
-    parser.add_argument("--new", help="create an evalset with this id, under the project's eval directory")
+    parser.add_argument(
+        "--new", help="create an evalset with this id, under the project's eval directory"
+    )
     parser.add_argument("--app-name", help="override session_input.app_name")
     parser.add_argument("--user-id", default="evaluator")
     parser.add_argument("--dry-run", action="store_true")
@@ -163,8 +181,11 @@ def main(argv: list[str] | None = None) -> int:
             print("error: every case needs an `eval_id`", file=sys.stderr)
             return EXIT_USAGE
         if entry.get("state") is not None and not isinstance(entry["state"], dict):
-            print(f"error: {entry['eval_id']}: `state` must be an object (it becomes "
-                  "session_input.state)", file=sys.stderr)
+            print(
+                f"error: {entry['eval_id']}: `state` must be an object (it becomes "
+                "session_input.state)",
+                file=sys.stderr,
+            )
             return EXIT_USAGE
         if not entry.get("turns") and not entry.get("scenario"):
             print(f"error: {entry['eval_id']}: needs `turns` or `scenario`", file=sys.stderr)
@@ -172,8 +193,11 @@ def main(argv: list[str] | None = None) -> int:
         for turn in entry.get("turns") or []:
             for tool in (turn.get("tools") or []) if isinstance(turn, dict) else []:
                 if not isinstance(tool, dict) or not (tool.get("name") or tool.get("skill")):
-                    print(f"error: {entry['eval_id']}: every tool needs a `name` "
-                          "(or `skill` for a load_skill activation)", file=sys.stderr)
+                    print(
+                        f"error: {entry['eval_id']}: every tool needs a `name` "
+                        "(or `skill` for a load_skill activation)",
+                        file=sys.stderr,
+                    )
                     return EXIT_USAGE
 
     layout = detect_layout(target)
@@ -187,8 +211,11 @@ def main(argv: list[str] | None = None) -> int:
     if evalset_path.exists():
         loaded = load_evalset(evalset_path)
         if loaded.fmt != "evalset" or not isinstance(loaded.doc, dict):
-            print(f"error: {evalset_path} is not an EvalSet ({loaded.error or loaded.fmt}); "
-                  "migrate it first with migrate_legacy.py", file=sys.stderr)
+            print(
+                f"error: {evalset_path} is not an EvalSet ({loaded.error or loaded.fmt}); "
+                "migrate it first with migrate_legacy.py",
+                file=sys.stderr,
+            )
             return EXIT_USAGE
         document = loaded.doc
     else:
@@ -202,17 +229,26 @@ def main(argv: list[str] | None = None) -> int:
     existing = {case.get("eval_id") for case in document.get("eval_cases", [])}
     clashing = [e["eval_id"] for e in entries if e["eval_id"] in existing]
     if clashing:
-        print(f"error: these ids already exist in {evalset_path.name}: {', '.join(clashing)}.\n"
-              "An existing case is a specification; add a differently named case, or change "
-              "that one deliberately.", file=sys.stderr)
+        print(
+            f"error: these ids already exist in {evalset_path.name}: {', '.join(clashing)}.\n"
+            "An existing case is a specification; add a differently named case, or change "
+            "that one deliberately.",
+            file=sys.stderr,
+        )
         return EXIT_FINDINGS
 
     facts = extract_module(layout.agent_dir) if layout.agent_dir else None
     load_skill_tool = "load_skill"
-    if facts is not None and len(facts.skill_toolsets) == 1 and facts.skill_toolsets[0].tool_name_prefix:
+    if (
+        facts is not None
+        and len(facts.skill_toolsets) == 1
+        and facts.skill_toolsets[0].tool_name_prefix
+    ):
         load_skill_tool = f"{facts.skill_toolsets[0].tool_name_prefix}_load_skill"
-    added = [build_case(entry, app_name=app_name, user_id=args.user_id,
-                        load_skill_tool=load_skill_tool) for entry in entries]
+    added = [
+        build_case(entry, app_name=app_name, user_id=args.user_id, load_skill_tool=load_skill_tool)
+        for entry in entries
+    ]
     document.setdefault("eval_cases", []).extend(added)
 
     known_tools = facts.bound_tool_names if facts is not None else None
@@ -227,8 +263,10 @@ def main(argv: list[str] | None = None) -> int:
     report = GapReport(subject=str(evalset_path), skill="eval-create")
     validate_evalset(
         LoadedEvalSet(str(evalset_path), document, document, "evalset"),
-        report=report, expected_app_name=app_name,
-        known_tools=known_tools or None, reference_metrics=reference_metrics,
+        report=report,
+        expected_app_name=app_name,
+        known_tools=known_tools or None,
+        reference_metrics=reference_metrics,
         # The resolver knows toolset tools (`load_skill`) are real; a bare name
         # set does not, and would report every activation case as EVS036.
         tool_resolver=tool_resolver(facts) if facts is not None else None,
@@ -237,13 +275,23 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     plan = WritePlan()
-    plan.add(evalset_path, dumps_json(document), force=True,
-             reason=f"adds {len(added)} case(s); existing cases untouched")
+    plan.add(
+        evalset_path,
+        dumps_json(document),
+        force=True,
+        reason=f"adds {len(added)} case(s); existing cases untouched",
+    )
 
     summary = {
         "evalset": str(evalset_path),
-        "added": [{"eval_id": c["eval_id"], "category": case_category(c["eval_id"]),
-                   "turns": len(c.get("conversation", []))} for c in added],
+        "added": [
+            {
+                "eval_id": c["eval_id"],
+                "category": case_category(c["eval_id"]),
+                "turns": len(c.get("conversation", [])),
+            }
+            for c in added
+        ],
         "total_cases": stats(document)["cases"],
         "by_category": stats(document)["by_category"],
     }
@@ -251,13 +299,23 @@ def main(argv: list[str] | None = None) -> int:
     written = [] if args.dry_run else plan.apply()
 
     if args.json:
-        print(json.dumps({"summary": summary, "write_plan": plan.to_dict(),
-                          "written": written, "validation": report.to_dict()}, indent=2))
+        print(
+            json.dumps(
+                {
+                    "summary": summary,
+                    "write_plan": plan.to_dict(),
+                    "written": written,
+                    "validation": report.to_dict(),
+                },
+                indent=2,
+            )
+        )
     else:
         for case in summary["added"]:
             print(f"+ {case['eval_id']}  ({case['category']}, {case['turns']} turn(s))")
-        print(f"{evalset_path.name}: {summary['total_cases']} case(s) total "
-              f"{summary['by_category']}")
+        print(
+            f"{evalset_path.name}: {summary['total_cases']} case(s) total {summary['by_category']}"
+        )
         print()
         print(plan.to_md())
         if report.findings:

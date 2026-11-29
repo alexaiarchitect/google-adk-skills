@@ -25,13 +25,20 @@ def _by_id(result, fid):
 
 # -- validate_evalset.py --------------------------------------------------------
 
-@pytest.mark.parametrize("args, severity", [
-    ((), "info"), (("--adk-version", "2.13.0"), "warn"), (("--adk-version", "2.9.2"), "warn"),
-    (("--adk-version", "2.14.0"), "warn"), (("--adk-version", "2.14.1"), "warn"),
-    (("--adk-version", "2.14.9"), "warn"),      # a 2.14.x release, not a marker any more
-    (("--adk-version", "2.15.0"), "info"),
-    (("--adk-version", "main"), "info"),
-])
+
+@pytest.mark.parametrize(
+    "args, severity",
+    [
+        ((), "info"),
+        (("--adk-version", "2.13.0"), "warn"),
+        (("--adk-version", "2.9.2"), "warn"),
+        (("--adk-version", "2.14.0"), "warn"),
+        (("--adk-version", "2.14.1"), "warn"),
+        (("--adk-version", "2.14.9"), "warn"),  # a 2.14.x release, not a marker any more
+        (("--adk-version", "2.15.0"), "info"),
+        (("--adk-version", "main"), "info"),
+    ],
+)
 def test_validator_evs121_severity(run_script, fixtures, args, severity):
     path = fixtures / "evalsets" / "per_invocation_rubrics.evalset.json"
     result = run_script(VALIDATE, path, "--json", *args)
@@ -43,8 +50,9 @@ def test_validator_evs121_severity(run_script, fixtures, args, severity):
 
 
 def test_validator_broken_fixture(run_script, fixtures):
-    result = run_script(VALIDATE, fixtures / "evalsets" / "per_invocation_rubrics_broken.evalset.json",
-                        "--json")
+    result = run_script(
+        VALIDATE, fixtures / "evalsets" / "per_invocation_rubrics_broken.evalset.json", "--json"
+    )
     assert result.returncode == 1
     assert len(_by_id(result, "EVS083")) == 1
     [repeat] = _by_id(result, "EVS122")
@@ -58,11 +66,14 @@ def _config(tmp_path, metric):
     return path
 
 
-@pytest.mark.parametrize("metric, fires", [
-    ("rubric_based_final_response_quality_v1", True),
-    ("rubric_based_tool_use_quality_v1", False),
-    ("rubric_based_multi_turn_trajectory_quality_v1", False),
-])
+@pytest.mark.parametrize(
+    "metric, fires",
+    [
+        ("rubric_based_final_response_quality_v1", True),
+        ("rubric_based_tool_use_quality_v1", False),
+        ("rubric_based_multi_turn_trajectory_quality_v1", False),
+    ],
+)
 def test_validator_config_decides_the_types(run_script, fixtures, tmp_path, metric, fires):
     path = fixtures / "evalsets" / "per_invocation_rubrics.evalset.json"
     result = run_script(VALIDATE, path, "--json", "--config", _config(tmp_path, metric))
@@ -71,19 +82,34 @@ def test_validator_config_decides_the_types(run_script, fixtures, tmp_path, metr
 
 
 def test_validator_reports_no_types_without_config(run_script, fixtures):
-    result = run_script(VALIDATE, fixtures / "evalsets" / "per_invocation_rubrics.evalset.json",
-                        "--json")
+    result = run_script(
+        VALIDATE, fixtures / "evalsets" / "per_invocation_rubrics.evalset.json", "--json"
+    )
     assert result.json()["discovered"]["rubric_types"] is None
 
 
-RECIPE_EVALSETS = (PLUGIN_ROOT.parent / "tmp" / "adk-recipes" / "core" / "python"
-                   / "long-horizon-harness" / "tests" / "eval" / "evalsets")
+RECIPE_EVALSETS = (
+    PLUGIN_ROOT.parent
+    / "tmp"
+    / "adk-recipes"
+    / "core"
+    / "python"
+    / "long-horizon-harness"
+    / "tests"
+    / "eval"
+    / "evalsets"
+)
 
 
 @pytest.mark.skipif(not RECIPE_EVALSETS.is_dir(), reason="tmp/adk-recipes not checked out")
 def test_validator_on_recipes(run_script):
-    journey = run_script(VALIDATE, RECIPE_EVALSETS / "daily_news_bot_journey.evalset.json", "--json",
-                         "--adk-version", "2.14.1")
+    journey = run_script(
+        VALIDATE,
+        RECIPE_EVALSETS / "daily_news_bot_journey.evalset.json",
+        "--json",
+        "--adk-version",
+        "2.14.1",
+    )
     assert journey.json()["discovered"]["rubric_types"] == ["FINAL_RESPONSE_QUALITY"]
     [hit] = _by_id(journey, "EVS121")
     assert hit["severity"] == "warn"
@@ -106,15 +132,19 @@ def test_discover_surfaces_evs121(run_script, agent_dir, fixtures, tmp_path):
 
 # -- lint_agent.py / discover.py: AGT085 ------------------------------------------
 
-@pytest.mark.parametrize("version, needle", [
-    (None, "Input should be greater than or equal to 1"),
-    ("2.13.0", "Extra inputs are not permitted"),
-    ("2.14.0", "Extra inputs are not permitted"),
-    ("2.14.1", "Extra inputs are not permitted"),
-    ("2.14.9", "Extra inputs are not permitted"),
-    ("2.15.0", "Input should be greater than or equal to 1"),
-    ("main", "Input should be greater than or equal to 1"),
-])
+
+@pytest.mark.parametrize(
+    "version, needle",
+    [
+        (None, "Input should be greater than or equal to 1"),
+        ("2.13.0", "Extra inputs are not permitted"),
+        ("2.14.0", "Extra inputs are not permitted"),
+        ("2.14.1", "Extra inputs are not permitted"),
+        ("2.14.9", "Extra inputs are not permitted"),
+        ("2.15.0", "Input should be greater than or equal to 1"),
+        ("main", "Input should be greater than or equal to 1"),
+    ],
+)
 def test_lint_agt085(run_script, agent_dir, version, needle):
     args = ["--json", "--no-backend"] + (["--adk-version", version] if version else [])
     result = run_script(LINT, *args, agent_dir("parallel_workers_broken"))
@@ -140,22 +170,52 @@ GENERATOR = os.environ.get("ADK_SKILLS_LAST_RUN_GENERATOR")
 
 def _smoke(cases):
     return {
-        "schemaVersion": 1, "claudeVersion": "2.1.318", "durationSeconds": 100, "costUsd": 1.0,
+        "schemaVersion": 1,
+        "claudeVersion": "2.1.318",
+        "durationSeconds": 100,
+        "costUsd": 1.0,
         "partial": False,
         "suite": {"ablation": "with-without", "threshold": 0.8, "concurrency": 2},
-        "aggregates": {"casesTotal": len(cases), "casesPassed": 1, "overallScore": 0.5,
-                       "meanDelta": 0.25},
-        "cases": [{"name": name, "arms": {
-            "with": [{"score": w, "turns": 3, "error": None, "graders": [
-                {"name": "criteria", "passed": w >= 0.8}, {"name": "skill-fired", "passed": True}]}],
-            "without": [{"score": wo, "turns": 2, "error": None, "graders": [
-                {"name": "criteria", "passed": wo >= 0.8}]}],
-        }} for name, w, wo in cases],
+        "aggregates": {
+            "casesTotal": len(cases),
+            "casesPassed": 1,
+            "overallScore": 0.5,
+            "meanDelta": 0.25,
+        },
+        "cases": [
+            {
+                "name": name,
+                "arms": {
+                    "with": [
+                        {
+                            "score": w,
+                            "turns": 3,
+                            "error": None,
+                            "graders": [
+                                {"name": "criteria", "passed": w >= 0.8},
+                                {"name": "skill-fired", "passed": True},
+                            ],
+                        }
+                    ],
+                    "without": [
+                        {
+                            "score": wo,
+                            "turns": 2,
+                            "error": None,
+                            "graders": [{"name": "criteria", "passed": wo >= 0.8}],
+                        }
+                    ],
+                },
+            }
+            for name, w, wo in cases
+        ],
     }
 
 
-@pytest.mark.skipif(not GENERATOR or not Path(GENERATOR).is_file(),
-                    reason="set ADK_SKILLS_LAST_RUN_GENERATOR to the generator script")
+@pytest.mark.skipif(
+    not GENERATOR or not Path(GENERATOR).is_file(),
+    reason="set ADK_SKILLS_LAST_RUN_GENERATOR to the generator script",
+)
 def test_generator_compares_with_the_previous_table(tmp_path):
     previous = tmp_path / "LAST-RUN.md"
     previous.write_text(
@@ -166,12 +226,20 @@ def test_generator_compares_with_the_previous_table(tmp_path):
         "| `pass-at-k` | 1.0 | 1.0 | +0.0 | 7/5 | yes | - |\n"
         "| `retired-case` | 1.0 | 0.0 | +1.0 | 4/4 | yes | - |\n\n"
         "## Rerun\n\n| Case | run scores | failed graders per run |\n|---|---|---|\n"
-        "| `ci-setup` | 0.7, 0.7 | criteria; criteria |\n")
+        "| `ci-setup` | 0.7, 0.7 | criteria; criteria |\n"
+    )
     smoke = tmp_path / "smoke.json"
-    smoke.write_text(json.dumps(_smoke([("ci-setup", 1.0, 0.5), ("pass-at-k", 0.0, 1.0),
-                                        ("new-case", 1.0, 1.0)])))
-    proc = subprocess.run([sys.executable, GENERATOR, str(smoke), str(previous),
-                           "--max-cost-usd", "30"], capture_output=True, text=True)
+    smoke.write_text(
+        json.dumps(
+            _smoke([("ci-setup", 1.0, 0.5), ("pass-at-k", 0.0, 1.0), ("new-case", 1.0, 1.0)])
+        )
+    )
+    proc = subprocess.run(
+        [sys.executable, GENERATOR, str(smoke), str(previous), "--max-cost-usd", "30"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
     assert proc.returncode == 0, proc.stderr
     text = previous.read_text()
     section = text.split("## Compared with the previous run", 1)[1]
@@ -179,9 +247,10 @@ def test_generator_compares_with_the_previous_table(tmp_path):
     assert "| `pass-at-k` | 1.0 | 0.0 | -1.0 | 1.0 | 1.0 | +0.0 |" in section
     assert "`new-case` (new case)" in section and "`retired-case` (not in this run)" in section
     reading = text.split("## Reading it", 1)[1].split("## Compared", 1)[0]
-    assert "`new-case`" in reading                 # delta zero, both pass
-    assert "`ci-setup` (0.5 to 1.0)" in reading      # a lift
+    assert "`new-case`" in reading  # delta zero, both pass
+    assert "`ci-setup` (0.5 to 1.0)" in reading  # a lift
     assert "`pass-at-k` is below 0.8" in reading and "criteria" in reading
     assert "--max-cost-usd 30" in text
     import re
+
     assert not re.search(r"\b20\d\d-\d\d-\d\d\b", text)

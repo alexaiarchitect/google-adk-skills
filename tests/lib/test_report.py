@@ -1,15 +1,27 @@
 """The shared report type: rendering, severity buckets, exit codes."""
 
 from adk_skills.report import (
-    EXIT_FINDINGS, EXIT_INCONCLUSIVE, EXIT_OK, GapReport, Option, exit_code_for,
+    EXIT_FINDINGS,
+    EXIT_INCONCLUSIVE,
+    EXIT_OK,
+    GapReport,
+    Option,
+    exit_code_for,
 )
 
 
 def make_report() -> GapReport:
     report = GapReport(subject="/tmp/project", skill="eval-review")
     report.discovered["layout"] = {"style": "recipes", "cases": 3}
-    report.add("EVS002", "error", "evalset", "missing eval_set_id",
-               path="/tmp/project/a.json", fix="add one", source="eval_set.py")
+    report.add(
+        "EVS002",
+        "error",
+        "evalset",
+        "missing eval_set_id",
+        path="/tmp/project/a.json",
+        fix="add one",
+        source="eval_set.py",
+    )
     report.add("EVS060", "warn", "evalset", "vague eval_id", locator="eval_cases[0]")
     report.add("EVS026", "info", "evalset", "trajectory only")
     report.add_gap("GAP-CI", "No CI gate", "nothing runs the suite", "use /adk:eval-ci")
@@ -41,7 +53,7 @@ def test_markdown_groups_by_severity_and_keeps_fixes():
 def test_markdown_omits_the_subject_path_on_every_line():
     report = GapReport(subject="/tmp/project/a.json", skill="eval-review")
     report.add("EVS002", "error", "evalset", "missing eval_set_id", path="/tmp/project/a.json")
-    line = [l for l in report.to_md().splitlines() if "EVS002" in l][0]
+    line = next(l for l in report.to_md().splitlines() if "EVS002" in l)
     assert "/tmp/project/a.json" not in line
 
 

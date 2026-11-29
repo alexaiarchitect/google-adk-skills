@@ -48,12 +48,15 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from adk_skills.eval_config import load_config  # noqa: E402
-from adk_skills.evalset import load_evalset, stats, validate_evalset  # noqa: E402
-from adk_skills.layout import EVALSET_SUFFIXES, detect_layout  # noqa: E402
-from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport  # noqa: E402
-from adk_skills.tools_ast import (  # noqa: E402
-    collect_state_keys, confirmation_gated_tools, extract_module, tool_resolver,
+from adk_skills.eval_config import load_config
+from adk_skills.evalset import load_evalset, stats, validate_evalset
+from adk_skills.layout import EVALSET_SUFFIXES, detect_layout
+from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport
+from adk_skills.tools_ast import (
+    collect_state_keys,
+    confirmation_gated_tools,
+    extract_module,
+    tool_resolver,
 )
 
 
@@ -63,10 +66,7 @@ def collect_evalsets(target: Path) -> list[Path]:
     layout = detect_layout(target)
     if layout.evalsets:
         return [Path(p) for p in layout.evalsets]
-    return sorted(
-        p for p in target.rglob("*")
-        if p.is_file() and p.name.endswith(EVALSET_SUFFIXES)
-    )
+    return sorted(p for p in target.rglob("*") if p.is_file() and p.name.endswith(EVALSET_SUFFIXES))
 
 
 def _layout_for(target: Path):
@@ -88,14 +88,22 @@ def _layout_for(target: Path):
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("path", help="an evalset file, a directory of them, or an agent directory")
     parser.add_argument("--agent-dir", help="agent to cross-check tool names and app_name against")
-    parser.add_argument("--config", help="eval config, to know whether a reference response is needed")
-    parser.add_argument("--adk-version",
-                        help="the ADK release that will run the suite (e.g. 2.11.0); decides "
-                             "whether a rubric without text_property is an error, and "
-                             "EVS076/EVS121 severities")
+    parser.add_argument(
+        "--config", help="eval config, to know whether a reference response is needed"
+    )
+    parser.add_argument(
+        "--adk-version",
+        help=(
+            "the ADK release that will run the suite (e.g. 2.11.0); decides "
+            "whether a rubric without text_property is an error, and "
+            "EVS076/EVS121 severities"
+        ),
+    )
     parser.add_argument("--format", choices=("json", "md"), default="md")
     parser.add_argument("--json", action="store_const", const="json", dest="format")
     parser.add_argument("--strict", action="store_true", help="treat warnings as failures")
@@ -108,7 +116,9 @@ def main(argv: list[str] | None = None) -> int:
 
     evalsets = collect_evalsets(target)
     if not evalsets:
-        print(f"error: no evalset files (*.evalset.json, *.test.json) under {target}", file=sys.stderr)
+        print(
+            f"error: no evalset files (*.evalset.json, *.test.json) under {target}", file=sys.stderr
+        )
         return EXIT_USAGE
 
     # Two layouts, deliberately: the evalset's own project decides which config
@@ -171,7 +181,9 @@ def main(argv: list[str] | None = None) -> int:
         "reference_metrics_configured": reference_metrics,
         "trajectory_match_type": match_type,
         "trajectory_args": trajectory_args,
-        "confirmation_tools": sorted(confirmation_tools) if confirmation_tools is not None else None,
+        "confirmation_tools": sorted(confirmation_tools)
+        if confirmation_tools is not None
+        else None,
         "expected_app_name": layout.expected_app_name(),
         "registered_skills": sorted(registered_skills) if registered_skills is not None else None,
         "adk_version": args.adk_version,

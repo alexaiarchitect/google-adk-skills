@@ -1,13 +1,21 @@
 """Result-file parsing and trace normalization."""
 
 from adk_skills.jsonl_trace import (
-    final_text, invocations, load_trace, to_eval_invocations, tool_calls, tool_errors,
+    final_text,
+    invocations,
+    load_trace,
+    to_eval_invocations,
+    tool_calls,
+    tool_errors,
 )
 from adk_skills.results import (
-    find_result_files, latest_per_evalset, parse_result, parse_result_name,
-    result_identity, status_name,
+    find_result_files,
+    latest_per_evalset,
+    parse_result,
+    parse_result_name,
+    result_identity,
+    status_name,
 )
-
 
 EFFICIENCY_RESULT = "app_efficiency_1790000000.123456.evalset_result.json"
 
@@ -30,8 +38,10 @@ def test_efficiency_metrics_are_read_but_kept_out_of_the_verdict(fixtures):
     assert run.is_clean is True
     assert [m.name for m in case.gate_metrics()] == ["tool_trajectory_avg_score"]
     assert [m.name for m in case.efficiency_metrics()] == [
-        "tool_call_count_v1", "inference_call_count_v1",
-        "token_usage_v1", "invocation_duration_v1",
+        "tool_call_count_v1",
+        "inference_call_count_v1",
+        "token_usage_v1",
+        "invocation_duration_v1",
     ]
     assert case.failing_metrics() == [] and case.unevaluated_metrics() == []
     for metric in case.efficiency_metrics():
@@ -49,8 +59,10 @@ def test_the_token_usage_breakdown_survives_parsing(fixtures):
     assert tokens.token_usage["cached_tokens"] == 40.0
     assert tokens.token_usage["reasoning_tokens"] == 5.0
     # Nested, not a flat list of addends: input and output sum to the total.
-    assert (tokens.token_usage["input_tokens"] + tokens.token_usage["output_tokens"]
-            == tokens.token_usage["total_tokens"])
+    assert (
+        tokens.token_usage["input_tokens"] + tokens.token_usage["output_tokens"]
+        == tokens.token_usage["total_tokens"]
+    )
 
 
 def test_the_run_summary_reports_efficiency_separately(fixtures):
@@ -100,7 +112,9 @@ def test_expected_and_actual_trajectories_survive_parsing(fixtures):
     run = parse_result(fixtures / "eval_history/app_expense_claims_1730000000.evalset_result.json")
     invocation = run.case("happy_travel_within_policy").invocations[0]
     assert [t["name"] for t in invocation.expected_tools] == [
-        "lookup_policy", "check_cost_centre_funds", "submit_claim"
+        "lookup_policy",
+        "check_cost_centre_funds",
+        "submit_claim",
     ]
     assert [t["name"] for t in invocation.actual_tools] == ["lookup_policy", "submit_claim"]
 
@@ -112,7 +126,9 @@ def test_not_evaluated_is_kept_apart_from_failure(fixtures):
 
 
 def test_rubric_scores_and_their_failures_are_available(fixtures):
-    files = [p for p in find_result_files(fixtures / "eval_history") if "reliability_1730001000" in p]
+    files = [
+        p for p in find_result_files(fixtures / "eval_history") if "reliability_1730001000" in p
+    ]
     run = parse_result(files[0])
     metric = run.case("edge_frozen_cost_centre_no_submit").metric(
         "rubric_based_final_response_quality_v1"
@@ -136,7 +152,9 @@ def test_a_corrupt_result_file_is_reported_not_raised(tmp_path):
 def test_jsonl_trace_yields_calls_final_text_and_errors(fixtures):
     events = load_trace(fixtures / "traces/happy.jsonl")
     assert [c["name"] for c in tool_calls(events)] == [
-        "lookup_policy", "check_cost_centre_funds", "submit_claim"
+        "lookup_policy",
+        "check_cost_centre_funds",
+        "submit_claim",
     ]
     assert final_text(events).startswith("Submitted CLM-000412")
     assert tool_errors(events) == []
@@ -155,9 +173,13 @@ def test_a_trace_converts_into_eval_case_invocations(fixtures):
     assert invocation["user_content"]["role"] == "user"
     assert invocation["final_response"]["parts"][0]["text"].startswith("Submitted")
     assert [t["name"] for t in invocation["intermediate_data"]["tool_uses"]] == [
-        "lookup_policy", "check_cost_centre_funds", "submit_claim"
+        "lookup_policy",
+        "check_cost_centre_funds",
+        "submit_claim",
     ]
-    assert invocation["intermediate_data"]["tool_uses"][0]["args"] == {"req": {"category": "travel"}}
+    assert invocation["intermediate_data"]["tool_uses"][0]["args"] == {
+        "req": {"category": "travel"}
+    }
 
 
 def test_invocations_group_by_turn(fixtures):
@@ -167,8 +189,8 @@ def test_invocations_group_by_turn(fixtures):
 def test_log_noise_between_json_lines_is_skipped(tmp_path):
     trace = tmp_path / "t.jsonl"
     trace.write_text(
-        'WARNING: something\n'
+        "WARNING: something\n"
         '{"author": "user", "content": {"role": "user", "parts": [{"text": "hi"}]}}\n'
-        'not json at all\n'
+        "not json at all\n"
     )
     assert len(load_trace(trace)) == 1

@@ -31,10 +31,17 @@ def _version(version):
 
 # -- AGT089 ------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("version, expected", [
-    ("2.14.1", []), (FORMER_MARKER, []), ("2.15.0", ["info"]), ("main", ["info"]),
-    (None, ["info"]),
-])
+
+@pytest.mark.parametrize(
+    "version, expected",
+    [
+        ("2.14.1", []),
+        (FORMER_MARKER, []),
+        ("2.15.0", ["info"]),
+        ("main", ["info"]),
+        (None, ["info"]),
+    ],
+)
 @pytest.mark.parametrize("fixture", ["mcp_prompt_no_args", "mcp_prompt_state_read"])
 def test_lint_agt089_matrix(run_script, agent_dir, fixture, version, expected):
     result = run_script(LINT, agent_dir(fixture), "--json", "--no-backend", *_version(version))
@@ -43,14 +50,16 @@ def test_lint_agt089_matrix(run_script, agent_dir, fixture, version, expected):
     for finding in found:
         assert set(finding) >= KEYS and finding["area"] == "tools"
         assert "`889ddd313`" in finding["message"]
-        assert finding["source"] == ("adk-python `889ddd313` "
-                                     "(`agents/mcp_instruction_provider.py`)")
+        assert finding["source"] == (
+            "adk-python `889ddd313` (`agents/mcp_instruction_provider.py`)"
+        )
 
 
 @pytest.mark.parametrize("version", ["2.14.1", "2.15.0", "main", None])
 def test_lint_agt089_explicit_arguments(run_script, agent_dir, version):
-    result = run_script(LINT, agent_dir("mcp_prompt_with_args"), "--json", "--no-backend",
-                        *_version(version))
+    result = run_script(
+        LINT, agent_dir("mcp_prompt_with_args"), "--json", "--no-backend", *_version(version)
+    )
     assert not _by_id(result, "AGT089")
 
 
@@ -67,19 +76,35 @@ def test_lint_help_names_agt089_and_2_15(run_script):
 
 # -- CFG078 ------------------------------------------------------------------------------
 
+
 @pytest.mark.parametrize("version", ["2.15.0", None])
 def test_validate_config_pass_k_info_text(run_script, fixtures, version):
-    result = run_script(VALIDATE_CONFIG, fixtures / "eval_configs/pass_k_criteria.json",
-                        "--json", "--no-backend", "--no-probe", *_version(version))
+    result = run_script(
+        VALIDATE_CONFIG,
+        fixtures / "eval_configs/pass_k_criteria.json",
+        "--json",
+        "--no-backend",
+        "--no-probe",
+        *_version(version),
+    )
     [info] = _by_id(result, "CFG078")
     assert info["severity"] == "info" and result.returncode == 0
-    assert ("`adk eval` prints it by default from 2.15.0 (no `--print_detailed_results` "
-            "needed): per case in the multi-run table (`pass^3=0.83`)") in info["message"]
+    assert (
+        "`adk eval` prints it by default from 2.15.0 (no `--print_detailed_results` "
+        "needed): per case in the multi-run table (`pass^3=0.83`)"
+    ) in info["message"]
 
 
 def test_validate_config_accepts_2_14_1(run_script, fixtures):
-    result = run_script(VALIDATE_CONFIG, fixtures / "eval_configs/pass_k_criteria.json",
-                        "--json", "--no-backend", "--no-probe", "--adk-version", "2.14.1")
+    result = run_script(
+        VALIDATE_CONFIG,
+        fixtures / "eval_configs/pass_k_criteria.json",
+        "--json",
+        "--no-backend",
+        "--no-probe",
+        "--adk-version",
+        "2.14.1",
+    )
     assert [f["severity"] for f in _by_id(result, "CFG078")] == ["error", "error"]
     assert result.returncode == 1
 
@@ -88,12 +113,14 @@ def test_dry_run_detailed_note(run_script, agent_dir):
     result = run_script(RUN, agent_dir("recipes_good"), "--dry-run", "--print-detailed-results")
     assert result.returncode == 0, result.stderr
     text = " ".join(result.stderr.split())
-    assert ("--print_detailed_results prints per-metric detail (every version); from 2.15.0 "
-            "the cross-run values (pass@k / pass^k) print in the multi-run table without it"
-            ) in text
+    assert (
+        "--print_detailed_results prints per-metric detail (every version); from 2.15.0 "
+        "the cross-run values (pass@k / pass^k) print in the multi-run table without it"
+    ) in text
 
 
 # -- EVAL.yaml ---------------------------------------------------------------------------
+
 
 def _eval_yaml(tmp_path, body):
     skill = tmp_path / "plugins" / "claims" / "skills" / "claim-lookup"
@@ -121,14 +148,23 @@ def test_new_assertion_types_are_clean(run_script, tmp_path):
     path = _eval_yaml(tmp_path, CASES)
     result = run_script(VALIDATE_EVAL_YAML, path, "--json")
     assert result.returncode == 0, result.stdout
-    assert not [f for f in json.loads(result.stdout)["findings"]
-                if f["id"] in ("EVY008", "EVY009", "EVY011")]
+    assert not [
+        f
+        for f in json.loads(result.stdout)["findings"]
+        if f["id"] in ("EVY008", "EVY009", "EVY011")
+    ]
 
 
-@pytest.mark.parametrize("threshold, severity, code", [
-    ("0.85", None, 0), ('"90%"', None, 0), ("0.5", "warn", 0), ("1.5", "error", 1),
-    ("high", "error", 1),
-])
+@pytest.mark.parametrize(
+    "threshold, severity, code",
+    [
+        ("0.85", None, 0),
+        ('"90%"', None, 0),
+        ("0.5", "warn", 0),
+        ("1.5", "error", 1),
+        ("high", "error", 1),
+    ],
+)
 def test_threshold(run_script, tmp_path, threshold, severity, code):
     path = _eval_yaml(tmp_path, f"threshold: {threshold}\n" + CASES)
     result = run_script(VALIDATE_EVAL_YAML, path, "--json")
@@ -139,12 +175,20 @@ def test_threshold(run_script, tmp_path, threshold, severity, code):
 
 def test_help_lists_the_thirteen_types(run_script):
     text = " ".join(run_script(VALIDATE_EVAL_YAML, "--help").stdout.split())
-    for needle in ("regex_match", "json_valid", "status_code", "EVY011", "EVY012",
-                   "9472726a7", "run_plugin_eval.py"):
+    for needle in (
+        "regex_match",
+        "json_valid",
+        "status_code",
+        "EVY011",
+        "EVY012",
+        "9472726a7",
+        "run_plugin_eval.py",
+    ):
         assert needle in text, needle
 
 
 # -- the 2.15 target in other scripts ------------------------------------------------------
+
 
 def test_metric_info_tool_parameter_match(run_script):
     text = run_script(METRIC_INFO, "tool_parameter_match").stdout
@@ -154,8 +198,9 @@ def test_metric_info_tool_parameter_match(run_script):
     assert payload["since"] == "2.15.0"
 
 
-def test_check_env_older_major_names_the_2_15_target(run_script, agent_dir, fixtures,
-                                                    monkeypatch, tmp_path):
+def test_check_env_older_major_names_the_2_15_target(
+    run_script, agent_dir, fixtures, monkeypatch, tmp_path
+):
     monkeypatch.setenv("ADK_PYTHON", str(fixtures / "bin" / "fake_adk.py"))
     monkeypatch.setenv("FAKE_ADK_VERSION", "1.18.0")
     project = tmp_path / "flat_good"

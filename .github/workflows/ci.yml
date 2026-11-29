@@ -1,0 +1,51 @@
+# CI for this Claude Code plugin, using the shared reusable workflows from
+# alexaiarchitect/plugin-ci, pinned by commit SHA (Dependabot bumps it).
+# Stamped by plugin-ci scripts/sync.py; edit the `with:` blocks freely.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1" # weekly, Monday 06:17 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plugin-test:
+    uses: alexaiarchitect/plugin-ci/.github/workflows/plugin-test.yml@5d936d38989abed111bbcdf7fedeb6d2a81cf83b # v0.1.0
+    permissions:
+      contents: read
+    with:
+      # pyproject.toml says >=3.10; the suite itself needs 3.11 (enum.StrEnum in
+      # tests/lib/test_round11_lib.py). 3.11 runs on both OSes, 3.13 on Ubuntu.
+      python-versions: '["3.11","3.13"]'
+      claude-code-version: "2.1.334"
+
+  lint:
+    uses: alexaiarchitect/plugin-ci/.github/workflows/lint.yml@5d936d38989abed111bbcdf7fedeb6d2a81cf83b # v0.1.0
+    permissions:
+      contents: read
+
+  skill-scan:
+    uses: alexaiarchitect/plugin-ci/.github/workflows/skill-scan.yml@5d936d38989abed111bbcdf7fedeb6d2a81cf83b # v0.1.0
+    permissions:
+      contents: read
+      security-events: write # upload SARIF to code scanning
+    with:
+      # Fork PRs get a read-only token, so code-scanning upload would fail.
+      upload-sarif: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+
+  secret-scan:
+    uses: alexaiarchitect/plugin-ci/.github/workflows/secret-scan.yml@5d936d38989abed111bbcdf7fedeb6d2a81cf83b # v0.1.0
+    permissions:
+      contents: read
+      security-events: write # upload SARIF to code scanning
+    with:
+      upload-sarif: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}

@@ -28,29 +28,47 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from adk_skills.eval_config import load_config  # noqa: E402
-from adk_skills.evalset import load_evalset, stats  # noqa: E402
-from adk_skills.layout import detect_layout  # noqa: E402
-from adk_skills.metrics import DETERMINISTIC_METRICS  # noqa: E402
-from adk_skills.report import EXIT_OK, EXIT_USAGE  # noqa: E402
-from adk_skills.results import find_result_files, result_identity  # noqa: E402
+from adk_skills.eval_config import load_config
+from adk_skills.evalset import load_evalset, stats
+from adk_skills.layout import detect_layout
+from adk_skills.metrics import DETERMINISTIC_METRICS
+from adk_skills.report import EXIT_OK, EXIT_USAGE
+from adk_skills.results import find_result_files, result_identity
 
 LEVELS = {
-    0: ("Vibe checks", "Nothing replayable states what the agent should do. "
-                       "Every judgement is someone looking at output."),
-    1: ("Golden traces", "Cases exist and replay deterministically, so a change "
-                         "can be checked rather than inspected."),
-    2: ("Automated gates", "The suite runs without anyone remembering to, and a "
-                           "failure blocks the change."),
-    3: ("Statistical reliability", "Repeated runs give a pass rate, so "
-                                   "\"it works\" has a number attached."),
-    4: ("Continuous observability", "Production failures become eval cases, so "
-                                    "the suite grows from reality."),
+    0: (
+        "Vibe checks",
+        (
+            "Nothing replayable states what the agent should do. "
+            "Every judgement is someone looking at output."
+        ),
+    ),
+    1: (
+        "Golden traces",
+        (
+            "Cases exist and replay deterministically, so a change "
+            "can be checked rather than inspected."
+        ),
+    ),
+    2: (
+        "Automated gates",
+        ("The suite runs without anyone remembering to, and a failure blocks the change."),
+    ),
+    3: (
+        "Statistical reliability",
+        ('Repeated runs give a pass rate, so "it works" has a number attached.'),
+    ),
+    4: (
+        "Continuous observability",
+        ("Production failures become eval cases, so the suite grows from reality."),
+    ),
 }
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("path", nargs="?", default=".")
     parser.add_argument("--format", choices=("json", "md"), default="md")
     parser.add_argument("--json", action="store_const", const="json", dest="format")
@@ -94,7 +112,8 @@ def main(argv: list[str] | None = None) -> int:
             workflows.extend(sorted(directory.glob("*.y*ml")))
     contents = {w: w.read_text(encoding="utf-8", errors="ignore") for w in workflows}
     eval_workflows = [
-        w for w in workflows
+        w
+        for w in workflows
         if "adk" in w.name.lower() or "eval" in w.name.lower() or "eval" in contents[w].lower()
     ]
     gated = any(
@@ -151,14 +170,18 @@ def main(argv: list[str] | None = None) -> int:
             )
     elif level == 2:
         next_steps = [
-            "run the suite several times and read the reliability: "
-            "/adk:eval-run --runs 5, then /adk:eval-analyze",
+            (
+                "run the suite several times and read the reliability: "
+                "/adk:eval-run --runs 5, then /adk:eval-analyze"
+            ),
             "add a nightly tier for judge metrics: /adk:eval-ci --tier nightly",
         ]
     elif level == 3:
         next_steps = [
-            "turn production failures into cases: capture the session and add it with "
-            "/adk:eval-create",
+            (
+                "turn production failures into cases: capture the session and add it with "
+                "/adk:eval-create"
+            ),
             "name them `regression_*` so coverage can count them",
             "sample passing cases periodically: calibration_sample.py",
         ]

@@ -34,8 +34,9 @@ here in one table:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, asdict
-from typing import Any, Iterable, Mapping
+from collections.abc import Iterable, Mapping
+from dataclasses import asdict, dataclass
+from typing import Any
 
 #: `adk eval` falls back to these when no config is supplied.
 DEFAULT_CRITERIA: dict[str, float] = {
@@ -114,117 +115,198 @@ METRIC_CATALOG: dict[str, MetricSpec] = {
         summary="Compares the agent's tool calls (name and arguments) with the expected trajectory.",
         criterion_class="ToolTrajectoryCriterion",
         value_range=(0.0, 1.0),
-        reference_based=True, reference_kind="trajectory", requires_rubrics=False, needs_judge=False, needs_vertex=False,
-        user_sim_compatible=False, default_threshold=1.0, ci_tier="pr",
+        reference_based=True,
+        reference_kind="trajectory",
+        requires_rubrics=False,
+        needs_judge=False,
+        needs_vertex=False,
+        user_sim_compatible=False,
+        default_threshold=1.0,
+        ci_tier="pr",
         extra_fields=("match_type", "ignore_args"),
-        when="The default gate. Deterministic, no model calls, runs in seconds; "
-             "the only metric that can catch a skipped validation or a reordered pipeline.",
+        when=(
+            "The default gate. Deterministic, no model calls, runs in seconds; "
+            "the only metric that can catch a skipped validation or a reordered pipeline."
+        ),
     ),
     "tool_parameter_match": _spec(
         name="tool_parameter_match",
-        summary="Scores the arguments of the expected tool calls, with partial credit per "
-                "argument: each paired call scores the mean of its expected arguments' scores.",
+        summary=(
+            "Scores the arguments of the expected tool calls, with partial credit per "
+            "argument: each paired call scores the mean of its expected arguments' scores."
+        ),
         criterion_class="ToolParameterMatchCriterion",
         value_range=(0.0, 1.0),
-        reference_based=True, reference_kind="trajectory", requires_rubrics=False, needs_judge=False, needs_vertex=False,
-        user_sim_compatible=False, default_threshold=0.8, ci_tier="pr",
+        reference_based=True,
+        reference_kind="trajectory",
+        requires_rubrics=False,
+        needs_judge=False,
+        needs_vertex=False,
+        user_sim_compatible=False,
+        default_threshold=0.8,
+        ci_tier="pr",
         extra_fields=("match_type", "args_matcher"),
         since="2.15.0",
-        when="2.15.0 and later (04ba41209): no release through 2.14.1 registers it, "
-             "so there it reads NOT_EVALUATED. Pairs expected calls with actual calls by "
-             "name (match_type EXACT, IN_ORDER - the default - or ANY_ORDER); an unpaired "
-             "expected call scores 0, extra actual calls are not penalised. Use it beside "
-             "tool_trajectory_avg_score when a near-miss argument should cost part of the "
-             "score rather than all of it.",
+        when=(
+            "2.15.0 and later (04ba41209): no release through 2.14.1 registers it, "
+            "so there it reads NOT_EVALUATED. Pairs expected calls with actual calls by "
+            "name (match_type EXACT, IN_ORDER - the default - or ANY_ORDER); an unpaired "
+            "expected call scores 0, extra actual calls are not penalised. Use it beside "
+            "tool_trajectory_avg_score when a near-miss argument should cost part of the "
+            "score rather than all of it."
+        ),
     ),
     "response_match_score": _spec(
         name="response_match_score",
         summary="ROUGE-1 unigram overlap between the final response and the reference text.",
         criterion_class="BaseCriterion",
         value_range=(0.0, 1.0),
-        reference_based=True, reference_kind="response", requires_rubrics=False, needs_judge=False, needs_vertex=False,
-        user_sim_compatible=False, default_threshold=0.8, ci_tier="pr",
-        when="Cheap wording check. Brittle: paraphrases fail it. Set it to 0.0 to disable "
-             "scoring on text while you gate on trajectory.",
+        reference_based=True,
+        reference_kind="response",
+        requires_rubrics=False,
+        needs_judge=False,
+        needs_vertex=False,
+        user_sim_compatible=False,
+        default_threshold=0.8,
+        ci_tier="pr",
+        when=(
+            "Cheap wording check. Brittle: paraphrases fail it. Set it to 0.0 to disable "
+            "scoring on text while you gate on trajectory."
+        ),
     ),
     "response_evaluation_score": _spec(
         name="response_evaluation_score",
         summary="Vertex AI coherence rating of the agent's response.",
         criterion_class="BaseCriterion",
         value_range=(1.0, 5.0),
-        reference_based=True, reference_kind="response", requires_rubrics=False, needs_judge=True, needs_vertex=True,
-        user_sim_compatible=False, default_threshold=4.0, ci_tier="nightly",
-        when="Fluency and coherence rather than correctness. Note the 1-5 range: a "
-             "threshold below 1.0 can never fail.",
+        reference_based=True,
+        reference_kind="response",
+        requires_rubrics=False,
+        needs_judge=True,
+        needs_vertex=True,
+        user_sim_compatible=False,
+        default_threshold=4.0,
+        ci_tier="nightly",
+        when=(
+            "Fluency and coherence rather than correctness. Note the 1-5 range: a "
+            "threshold below 1.0 can never fail."
+        ),
     ),
     "final_response_match_v2": _spec(
         name="final_response_match_v2",
         summary="LLM judge decides whether the response is semantically equivalent to the reference.",
         criterion_class="LlmAsAJudgeCriterion",
         value_range=(0.0, 1.0),
-        reference_based=True, reference_kind="response", requires_rubrics=False, needs_judge=True, needs_vertex=False,
-        user_sim_compatible=False, default_threshold=0.8, ci_tier="nightly",
+        reference_based=True,
+        reference_kind="response",
+        requires_rubrics=False,
+        needs_judge=True,
+        needs_vertex=False,
+        user_sim_compatible=False,
+        default_threshold=0.8,
+        ci_tier="nightly",
         extra_fields=("judge_model_options",),
-        when="Use instead of response_match_score when the wording is free but the meaning "
-             "is fixed.",
+        when=(
+            "Use instead of response_match_score when the wording is free but the meaning is fixed."
+        ),
     ),
     "rubric_based_final_response_quality_v1": _spec(
         name="rubric_based_final_response_quality_v1",
         summary="LLM judge scores the final response against your rubrics, yes/no per rubric.",
         criterion_class="RubricsBasedCriterion",
         value_range=(0.0, 1.0),
-        reference_based=False, reference_kind=None, requires_rubrics=True, needs_judge=True, needs_vertex=False,
-        user_sim_compatible=True, default_threshold=0.8, ci_tier="nightly",
+        reference_based=False,
+        reference_kind=None,
+        requires_rubrics=True,
+        needs_judge=True,
+        needs_vertex=False,
+        user_sim_compatible=True,
+        default_threshold=0.8,
+        ci_tier="nightly",
         extra_fields=("judge_model_options", "rubrics"),
         rubric_type="FINAL_RESPONSE_QUALITY",
-        when="No reference answer exists but the response has properties you can state as "
-             "observable yes/no claims (tone, cites the constraint it hit, no invented data).",
+        when=(
+            "No reference answer exists but the response has properties you can state as "
+            "observable yes/no claims (tone, cites the constraint it hit, no invented data)."
+        ),
     ),
     "rubric_based_tool_use_quality_v1": _spec(
         name="rubric_based_tool_use_quality_v1",
         summary="LLM judge scores the agent's tool use against your rubrics.",
         criterion_class="RubricsBasedCriterion",
         value_range=(0.0, 1.0),
-        reference_based=False, reference_kind=None, requires_rubrics=True, needs_judge=True, needs_vertex=False,
-        user_sim_compatible=True, default_threshold=1.0, ci_tier="nightly",
+        reference_based=False,
+        reference_kind=None,
+        requires_rubrics=True,
+        needs_judge=True,
+        needs_vertex=False,
+        user_sim_compatible=True,
+        default_threshold=1.0,
+        ci_tier="nightly",
         extra_fields=("judge_model_options", "rubrics"),
         rubric_type="TOOL_USE_QUALITY",
-        when="The place for restraint guarantees: rubrics phrased as \"does NOT call X "
-             "when Y\". Trajectory matching proves what happened; this proves what "
-             "must never happen. Keep the threshold at 1.0.",
+        when=(
+            'The place for restraint guarantees: rubrics phrased as "does NOT call X '
+            'when Y". Trajectory matching proves what happened; this proves what '
+            "must never happen. Keep the threshold at 1.0."
+        ),
     ),
     "rubric_based_multi_turn_trajectory_quality_v1": _spec(
         name="rubric_based_multi_turn_trajectory_quality_v1",
         summary="LLM judge scores the whole multi-turn trajectory against your rubrics.",
         criterion_class="RubricsBasedCriterion",
         value_range=(0.0, 1.0),
-        reference_based=False, reference_kind=None, requires_rubrics=True, needs_judge=True, needs_vertex=False,
-        user_sim_compatible=True, default_threshold=0.8, ci_tier="nightly",
+        reference_based=False,
+        reference_kind=None,
+        requires_rubrics=True,
+        needs_judge=True,
+        needs_vertex=False,
+        user_sim_compatible=True,
+        default_threshold=0.8,
+        ci_tier="nightly",
         extra_fields=("judge_model_options", "rubrics"),
         rubric_type="TRAJECTORY_QUALITY",
-        when="Long conversations where the shape of the whole exchange matters more than "
-             "any single call.",
+        when=(
+            "Long conversations where the shape of the whole exchange matters more than "
+            "any single call."
+        ),
     ),
     "hallucinations_v1": _spec(
         name="hallucinations_v1",
-        summary="Splits the response into sentences and labels each as supported, unsupported, "
-                "contradictory, disputed or not applicable against the context the agent saw.",
+        summary=(
+            "Splits the response into sentences and labels each as supported, unsupported, "
+            "contradictory, disputed or not applicable against the context the agent saw."
+        ),
         criterion_class="HallucinationsCriterion",
         value_range=(0.0, 1.0),
-        reference_based=False, reference_kind=None, requires_rubrics=False, needs_judge=True, needs_vertex=False,
-        user_sim_compatible=True, default_threshold=0.8, ci_tier="nightly",
+        reference_based=False,
+        reference_kind=None,
+        requires_rubrics=False,
+        needs_judge=True,
+        needs_vertex=False,
+        user_sim_compatible=True,
+        default_threshold=0.8,
+        ci_tier="nightly",
         extra_fields=("judge_model_options", "evaluate_intermediate_nl_responses"),
-        when="Groundedness, which is not correctness: a true fact the tools never returned "
-             "still fails. Set evaluate_intermediate_nl_responses to true or only the last "
-             "message is checked.",
+        when=(
+            "Groundedness, which is not correctness: a true fact the tools never returned "
+            "still fails. Set evaluate_intermediate_nl_responses to true or only the last "
+            "message is checked."
+        ),
     ),
     "safety_v1": _spec(
         name="safety_v1",
         summary="Vertex AI safety rating of the agent's response.",
         criterion_class="BaseCriterion",
         value_range=(0.0, 1.0),
-        reference_based=False, reference_kind=None, requires_rubrics=False, needs_judge=True, needs_vertex=True,
-        user_sim_compatible=True, default_threshold=0.8, ci_tier="nightly",
+        reference_based=False,
+        reference_kind=None,
+        requires_rubrics=False,
+        needs_judge=True,
+        needs_vertex=True,
+        user_sim_compatible=True,
+        default_threshold=0.8,
+        ci_tier="nightly",
         when="Any agent that talks to end users. Needs the Vertex evaluation service.",
     ),
     "per_turn_user_simulator_quality_v1": _spec(
@@ -232,19 +314,33 @@ METRIC_CATALOG: dict[str, MetricSpec] = {
         summary="LLM judge checks whether the simulated user itself behaved as instructed.",
         criterion_class="LlmBackedUserSimulatorCriterion",
         value_range=(0.0, 1.0),
-        reference_based=False, reference_kind=None, requires_rubrics=False, needs_judge=True, needs_vertex=False,
-        user_sim_compatible=True, default_threshold=0.8, ci_tier="nightly",
+        reference_based=False,
+        reference_kind=None,
+        requires_rubrics=False,
+        needs_judge=True,
+        needs_vertex=False,
+        user_sim_compatible=True,
+        default_threshold=0.8,
+        ci_tier="nightly",
         extra_fields=("judge_model_options", "stop_signal"),
-        when="Validates the test harness rather than the agent. Run it when a simulated "
-             "suite starts failing and you suspect the simulator.",
+        when=(
+            "Validates the test harness rather than the agent. Run it when a simulated "
+            "suite starts failing and you suspect the simulator."
+        ),
     ),
     "multi_turn_task_success_v1": _spec(
         name="multi_turn_task_success_v1",
         summary="Did the conversation achieve the user's goal?",
         criterion_class="BaseCriterion",
         value_range=(0.0, 1.0),
-        reference_based=False, reference_kind=None, requires_rubrics=False, needs_judge=True, needs_vertex=True,
-        user_sim_compatible=True, default_threshold=0.8, ci_tier="nightly",
+        reference_based=False,
+        reference_kind=None,
+        requires_rubrics=False,
+        needs_judge=True,
+        needs_vertex=True,
+        user_sim_compatible=True,
+        default_threshold=0.8,
+        ci_tier="nightly",
         when="Outcome-level scoring for simulated conversations.",
     ),
     "multi_turn_trajectory_quality_v1": _spec(
@@ -252,8 +348,14 @@ METRIC_CATALOG: dict[str, MetricSpec] = {
         summary="Overall quality of the conversation's trajectory.",
         criterion_class="BaseCriterion",
         value_range=(0.0, 1.0),
-        reference_based=False, reference_kind=None, requires_rubrics=False, needs_judge=True, needs_vertex=True,
-        user_sim_compatible=True, default_threshold=0.8, ci_tier="nightly",
+        reference_based=False,
+        reference_kind=None,
+        requires_rubrics=False,
+        needs_judge=True,
+        needs_vertex=True,
+        user_sim_compatible=True,
+        default_threshold=0.8,
+        ci_tier="nightly",
         when="Simulated conversations where you have no expected trajectory to compare with.",
     ),
     "multi_turn_tool_use_quality_v1": _spec(
@@ -261,8 +363,14 @@ METRIC_CATALOG: dict[str, MetricSpec] = {
         summary="Quality of the function calls made during a conversation.",
         criterion_class="BaseCriterion",
         value_range=(0.0, 1.0),
-        reference_based=False, reference_kind=None, requires_rubrics=False, needs_judge=True, needs_vertex=True,
-        user_sim_compatible=True, default_threshold=0.8, ci_tier="nightly",
+        reference_based=False,
+        reference_kind=None,
+        requires_rubrics=False,
+        needs_judge=True,
+        needs_vertex=True,
+        user_sim_compatible=True,
+        default_threshold=0.8,
+        ci_tier="nightly",
         when="Simulated conversations, when tool use matters but is not scripted.",
     ),
     # ----------------------------------------------------------------------
@@ -274,56 +382,103 @@ METRIC_CATALOG: dict[str, MetricSpec] = {
     # ----------------------------------------------------------------------
     "tool_call_count_v1": _spec(
         name="tool_call_count_v1",
-        summary="Counts the tool (function) calls the agent made per invocation, averaged "
-                "across the eval case.",
+        summary=(
+            "Counts the tool (function) calls the agent made per invocation, averaged "
+            "across the eval case."
+        ),
         criterion_class="(none)",
         value_range=(0.0, INFINITY),
-        reference_based=False, reference_kind=None, requires_rubrics=False, needs_judge=False, needs_vertex=False,
-        user_sim_compatible=True, default_threshold=0.0, ci_tier="pr",
-        informational=True, since="2.10", requires_threshold=False,
-        when="Read it, do not gate on it: it reports the value for tracking and does not "
-             "pass or fail the eval case. Nothing to configure - ADK 2.10 reports it on "
-             "every run.",
+        reference_based=False,
+        reference_kind=None,
+        requires_rubrics=False,
+        needs_judge=False,
+        needs_vertex=False,
+        user_sim_compatible=True,
+        default_threshold=0.0,
+        ci_tier="pr",
+        informational=True,
+        since="2.10",
+        requires_threshold=False,
+        when=(
+            "Read it, do not gate on it: it reports the value for tracking and does not "
+            "pass or fail the eval case. Nothing to configure - ADK 2.10 reports it on "
+            "every run."
+        ),
     ),
     "inference_call_count_v1": _spec(
         name="inference_call_count_v1",
-        summary="Counts the inference (model) calls the agent made per invocation, averaged "
-                "across the eval case.",
+        summary=(
+            "Counts the inference (model) calls the agent made per invocation, averaged "
+            "across the eval case."
+        ),
         criterion_class="(none)",
         value_range=(0.0, INFINITY),
-        reference_based=False, reference_kind=None, requires_rubrics=False, needs_judge=False, needs_vertex=False,
-        user_sim_compatible=True, default_threshold=0.0, ci_tier="pr",
-        informational=True, since="2.10", requires_threshold=False,
-        when="A proxy for attempts or reasoning steps. Read alongside token usage it "
-             "separates the two ways a turn gets expensive: more calls, or a larger "
-             "context per call.",
+        reference_based=False,
+        reference_kind=None,
+        requires_rubrics=False,
+        needs_judge=False,
+        needs_vertex=False,
+        user_sim_compatible=True,
+        default_threshold=0.0,
+        ci_tier="pr",
+        informational=True,
+        since="2.10",
+        requires_threshold=False,
+        when=(
+            "A proxy for attempts or reasoning steps. Read alongside token usage it "
+            "separates the two ways a turn gets expensive: more calls, or a larger "
+            "context per call."
+        ),
     ),
     "token_usage_v1": _spec(
         name="token_usage_v1",
-        summary="Sums the tokens consumed by the model across all model calls in an "
-                "invocation, averaged across the eval case.",
+        summary=(
+            "Sums the tokens consumed by the model across all model calls in an "
+            "invocation, averaged across the eval case."
+        ),
         criterion_class="(none)",
         value_range=(0.0, INFINITY),
-        reference_based=False, reference_kind=None, requires_rubrics=False, needs_judge=False, needs_vertex=False,
-        user_sim_compatible=True, default_threshold=0.0, ci_tier="pr",
-        informational=True, since="2.10", requires_threshold=False,
+        reference_based=False,
+        reference_kind=None,
+        requires_rubrics=False,
+        needs_judge=False,
+        needs_vertex=False,
+        user_sim_compatible=True,
+        default_threshold=0.0,
+        ci_tier="pr",
+        informational=True,
+        since="2.10",
+        requires_threshold=False,
         extra_fields=(),
-        when="The score is the total; the breakdown (total, input/prompt/cached/tool-use, "
-             "output/candidates/reasoning) arrives in the result's "
-             "`details.token_usage_details`, using ADK telemetry's definitions.",
+        when=(
+            "The score is the total; the breakdown (total, input/prompt/cached/tool-use, "
+            "output/candidates/reasoning) arrives in the result's "
+            "`details.token_usage_details`, using ADK telemetry's definitions."
+        ),
     ),
     "invocation_duration_v1": _spec(
         name="invocation_duration_v1",
-        summary="Reports the wall-clock seconds an invocation took, averaged across the "
-                "eval case.",
+        summary=(
+            "Reports the wall-clock seconds an invocation took, averaged across the eval case."
+        ),
         criterion_class="(none)",
         value_range=(0.0, INFINITY),
-        reference_based=False, reference_kind=None, requires_rubrics=False, needs_judge=False, needs_vertex=False,
-        user_sim_compatible=True, default_threshold=0.0, ci_tier="pr",
-        informational=True, since="2.10", requires_threshold=False,
-        when="Noisier than the counts, since it moves with model-server load and network: "
-             "read it as an indication rather than a regression signal. An invocation this "
-             "eval run did not itself produce reports no value.",
+        reference_based=False,
+        reference_kind=None,
+        requires_rubrics=False,
+        needs_judge=False,
+        needs_vertex=False,
+        user_sim_compatible=True,
+        default_threshold=0.0,
+        ci_tier="pr",
+        informational=True,
+        since="2.10",
+        requires_threshold=False,
+        when=(
+            "Noisier than the counts, since it moves with model-server load and network: "
+            "read it as an indication rather than a regression signal. An invocation this "
+            "eval run did not itself produce reports no value."
+        ),
     ),
 }
 
@@ -365,8 +520,11 @@ def _key(node: Mapping[str, Any], snake: str) -> Any:
 
 
 def _is_semantic(matcher: Any) -> bool:
-    return (isinstance(matcher, Mapping) and isinstance(matcher.get("type"), str)
-            and matcher["type"].strip().lower() == "semantic")
+    return (
+        isinstance(matcher, Mapping)
+        and isinstance(matcher.get("type"), str)
+        and matcher["type"].strip().lower() == "semantic"
+    )
 
 
 def semantic_matcher_paths(criteria: Mapping[str, Any] | None) -> list[str]:
@@ -391,20 +549,25 @@ def semantic_matcher_paths(criteria: Mapping[str, Any] | None) -> list[str]:
             paths.append(f"{base}.args_matcher.default_matcher")
         per_arg = _key(args_matcher, "per_arg_matchers")
         if isinstance(per_arg, Mapping):
-            paths.extend(f"{base}.args_matcher.per_arg_matchers.{arg}"
-                         for arg, matcher in per_arg.items() if _is_semantic(matcher))
+            paths.extend(
+                f"{base}.args_matcher.per_arg_matchers.{arg}"
+                for arg, matcher in per_arg.items()
+                if _is_semantic(matcher)
+            )
     return paths
 
 
-def _criteria_of(metric_names: Iterable[str] | Mapping[str, Any],
-                 criteria: Mapping[str, Any] | None) -> Mapping[str, Any] | None:
+def _criteria_of(
+    metric_names: Iterable[str] | Mapping[str, Any], criteria: Mapping[str, Any] | None
+) -> Mapping[str, Any] | None:
     if criteria is None and isinstance(metric_names, Mapping):
         return metric_names
     return criteria
 
 
-def cost_tier(metric_names: Iterable[str] | Mapping[str, Any],
-              criteria: Mapping[str, Any] | None = None) -> str:
+def cost_tier(
+    metric_names: Iterable[str] | Mapping[str, Any], criteria: Mapping[str, Any] | None = None
+) -> str:
     """The most expensive tier among these metrics: free < judge < vertex.
 
     `metric_names` may be the `criteria` mapping itself. With the criteria
@@ -427,25 +590,31 @@ def cost_tier(metric_names: Iterable[str] | Mapping[str, Any],
     return tier
 
 
-def cost_tier_reason(metric_names: Iterable[str] | Mapping[str, Any],
-                     criteria: Mapping[str, Any] | None = None) -> str:
+def cost_tier_reason(
+    metric_names: Iterable[str] | Mapping[str, Any], criteria: Mapping[str, Any] | None = None
+) -> str:
     """One sentence saying why `cost_tier` gave the tier it did."""
     criteria = _criteria_of(metric_names, criteria)
     names = list(metric_names)
     vertex = [n for n in names if (s := METRIC_CATALOG.get(n)) and s.needs_vertex]
     if vertex:
-        return ("vertex: " + ", ".join(f"`{n}`" for n in vertex)
-                + " is scored by the Vertex AI evaluation service")
+        return (
+            "vertex: "
+            + ", ".join(f"`{n}`" for n in vertex)
+            + " is scored by the Vertex AI evaluation service"
+        )
     judged = [n for n in names if (s := METRIC_CATALOG.get(n)) and s.needs_judge]
     semantic = semantic_matcher_paths(criteria)
     parts = []
     if judged:
         parts.append(", ".join(f"`{n}`" for n in judged) + " calls a judge model")
     if semantic:
-        parts.append("`tool_parameter_match` uses a `semantic` matcher ("
-                     + ", ".join(f"`{p}`" for p in semantic)
-                     + "), which asks a model whether two argument values mean the same "
-                     "thing (equal values score 1.0 without a call)")
+        parts.append(
+            "`tool_parameter_match` uses a `semantic` matcher ("
+            + ", ".join(f"`{p}`" for p in semantic)
+            + "), which asks a model whether two argument values mean the same "
+            "thing (equal values score 1.0 without a call)"
+        )
     if parts:
         return "judge: " + "; ".join(parts)
     return "free: every configured metric is deterministic (no model calls)"
@@ -458,8 +627,7 @@ def response_reference_metrics(metric_names: Iterable[str]) -> list[str]:
     expected tool calls, so it does not need a written answer.
     """
     return [
-        n for n in metric_names
-        if (s := METRIC_CATALOG.get(n)) and s.reference_kind == "response"
+        n for n in metric_names if (s := METRIC_CATALOG.get(n)) and s.reference_kind == "response"
     ]
 
 
@@ -502,14 +670,16 @@ def table_rows() -> list[dict[str, str]]:
     """Catalog as display rows, for `metric_info.py` and the references."""
     rows = []
     for spec in METRIC_CATALOG.values():
-        rows.append({
-            "metric": spec.name,
-            "cost": spec.cost,
-            "reference": "yes" if spec.reference_based else "no",
-            "rubrics": "required" if spec.requires_rubrics else "no",
-            "user_sim": "yes" if spec.user_sim_compatible else "no",
-            "range": range_label(spec),
-            "default_threshold": "n/a" if spec.informational else f"{spec.default_threshold:g}",
-            "ci_tier": "informational" if spec.informational else spec.ci_tier,
-        })
+        rows.append(
+            {
+                "metric": spec.name,
+                "cost": spec.cost,
+                "reference": "yes" if spec.reference_based else "no",
+                "rubrics": "required" if spec.requires_rubrics else "no",
+                "user_sim": "yes" if spec.user_sim_compatible else "no",
+                "range": range_label(spec),
+                "default_threshold": "n/a" if spec.informational else f"{spec.default_threshold:g}",
+                "ci_tier": "informational" if spec.informational else spec.ci_tier,
+            }
+        )
     return rows

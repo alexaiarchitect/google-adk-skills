@@ -64,11 +64,15 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from adk_skills.adk_subprocess import describe_runner, run_adk  # noqa: E402
-from adk_skills.env import resolve_runner  # noqa: E402
-from adk_skills.layout import detect_layout  # noqa: E402
-from adk_skills.report import (  # noqa: E402
-    EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport, exit_code_for,
+from adk_skills.adk_subprocess import describe_runner, run_adk
+from adk_skills.env import resolve_runner
+from adk_skills.layout import detect_layout
+from adk_skills.report import (
+    EXIT_FINDINGS,
+    EXIT_OK,
+    EXIT_USAGE,
+    GapReport,
+    exit_code_for,
 )
 
 RECORDINGS_PLUGIN = "google.adk.cli.plugins.recordings_plugin.RecordingsPlugin"
@@ -98,6 +102,7 @@ _SRC_SPEC = "adk-python: cli/conformance/test_case.py (TestSpec, UserMessage)"
 # a deliberately small spec reader
 # ---------------------------------------------------------------------------
 
+
 def read_spec_shape(path: Path) -> dict[str, Any]:
     """Top-level keys and the shape of `user_messages`, without a YAML parser.
 
@@ -123,12 +128,14 @@ def read_spec_shape(path: Path) -> dict[str, Any]:
             if item:
                 body = item.group(1).strip()
                 mapping = re.match(r"^([A-Za-z_][A-Za-z0-9_]*):", body)
-                entries.append({
-                    "line": number,
-                    "mapping": bool(mapping) or body == "",
-                    "field": mapping.group(1) if mapping else None,
-                    "raw": body,
-                })
+                entries.append(
+                    {
+                        "line": number,
+                        "mapping": bool(mapping) or body == "",
+                        "field": mapping.group(1) if mapping else None,
+                        "raw": body,
+                    }
+                )
     return {"keys": keys, "user_messages": entries}
 
 
@@ -138,37 +145,64 @@ def validate_spec(path: Path, report: GapReport) -> None:
 
     for required in REQUIRED_KEYS:
         if required not in keys:
-            report.add("CNF010", "error", "conformance",
-                       f"`{required}` is required in {SPEC_NAME}",
-                       path=str(path), source=_SRC_SPEC)
+            report.add(
+                "CNF010",
+                "error",
+                "conformance",
+                f"`{required}` is required in {SPEC_NAME}",
+                path=str(path),
+                source=_SRC_SPEC,
+            )
     unknown = sorted(set(keys) - SPEC_KEYS)
     if unknown:
-        report.add("CNF011", "error", "conformance",
-                   f"unrecognized key(s): {', '.join(unknown)}",
-                   path=str(path),
-                   fix="TestSpec sets extra=\"forbid\", so ADK rejects the file rather "
-                       "than ignoring the key",
-                   source=_SRC_SPEC)
+        report.add(
+            "CNF011",
+            "error",
+            "conformance",
+            f"unrecognized key(s): {', '.join(unknown)}",
+            path=str(path),
+            fix=(
+                'TestSpec sets extra="forbid", so ADK rejects the file rather than ignoring the key'
+            ),
+            source=_SRC_SPEC,
+        )
 
     entries = shape["user_messages"]
     if "user_messages" in keys and not entries:
-        report.add("CNF012", "warn", "conformance",
-                   "`user_messages` is empty: the recording will have no turns",
-                   path=str(path), source=_SRC_SPEC)
+        report.add(
+            "CNF012",
+            "warn",
+            "conformance",
+            "`user_messages` is empty: the recording will have no turns",
+            path=str(path),
+            source=_SRC_SPEC,
+        )
     for entry in entries:
         if not entry["mapping"]:
-            report.add("CNF013", "error", "conformance",
-                       "a user message must be an object, not a bare string",
-                       path=str(path), locator=f"line {entry['line']}",
-                       fix='write `- text: "..."` (UserMessage has `text`, `content` '
-                           'and `state_delta`, not a scalar form)',
-                       source=_SRC_SPEC)
+            report.add(
+                "CNF013",
+                "error",
+                "conformance",
+                "a user message must be an object, not a bare string",
+                path=str(path),
+                locator=f"line {entry['line']}",
+                fix=(
+                    'write `- text: "..."` (UserMessage has `text`, `content` '
+                    "and `state_delta`, not a scalar form)"
+                ),
+                source=_SRC_SPEC,
+            )
         elif entry["field"] not in (None, "text", "content", "state_delta"):
-            report.add("CNF014", "error", "conformance",
-                       f"unrecognized user-message field {entry['field']!r}",
-                       path=str(path), locator=f"line {entry['line']}",
-                       fix="UserMessage accepts `text`, `content` and `state_delta`",
-                       source=_SRC_SPEC)
+            report.add(
+                "CNF014",
+                "error",
+                "conformance",
+                f"unrecognized user-message field {entry['field']!r}",
+                path=str(path),
+                locator=f"line {entry['line']}",
+                fix="UserMessage accepts `text`, `content` and `state_delta`",
+                source=_SRC_SPEC,
+            )
 
 
 def recordings_file(case_dir: Path, streaming_mode: str | None) -> Path:
@@ -190,15 +224,22 @@ def check_recordings(specs: list[Path], report: GapReport, *, streaming_mode: st
         if target.is_file():
             continue
         report.add(
-            "CNF020", "error", "conformance",
+            "CNF020",
+            "error",
+            "conformance",
             f"no {target.name} for this case, so replay skips it",
-            path=str(case_dir), locator=target.name,
-            fix=f"record it first: `conformance.py record {case_dir} --mode {mode}` "
+            path=str(case_dir),
+            locator=target.name,
+            fix=(
+                f"record it first: `conformance.py record {case_dir} --mode {mode}` "
                 "(needs a dev server started with the recordings plugin). ADK (2.9-2.11.0) "
                 "only warns and moves on, and a streaming mode left with no cases still "
-                "exits 0",
-            source="adk-python: cli/conformance/cli_test.py "
-                   "(ConformanceTestRunner._discover_test_cases)",
+                "exits 0"
+            ),
+            source=(
+                "adk-python: cli/conformance/cli_test.py "
+                "(ConformanceTestRunner._discover_test_cases)"
+            ),
         )
 
 
@@ -232,21 +273,26 @@ def no_spec_message(targets: list[Path]) -> str:
             f"{SPEC_NAME} (TestSpec). Rename the file to {SPEC_NAME}."
         )
     else:
-        message += (f" A conformance case is a directory holding {SPEC_NAME}; write one "
-                    "from eval-run's template.")
+        message += (
+            f" A conformance case is a directory holding {SPEC_NAME}; write one "
+            "from eval-run's template."
+        )
     return message
 
 
 def unsupported_mode_message(mode: str) -> str:
-    return (f"error: [CNF021] streaming mode {mode!r} cannot be recorded or replayed: the "
-            "CLI accepts it, but ADK's conformance recorder and replayer (2.9-2.11.0) "
-            "implement only none and sse and raise \"Unsupported streaming mode\". "
-            "Use --mode none or sse.")
+    return (
+        f"error: [CNF021] streaming mode {mode!r} cannot be recorded or replayed: the "
+        "CLI accepts it, but ADK's conformance recorder and replayer (2.9-2.11.0) "
+        'implement only none and sse and raise "Unsupported streaming mode". '
+        "Use --mode none or sse."
+    )
 
 
 # ---------------------------------------------------------------------------
 # the dev server the recorder drives
 # ---------------------------------------------------------------------------
+
 
 def port_answers(host: str, port: int, *, timeout: float = 1.0) -> bool:
     try:
@@ -257,13 +303,13 @@ def port_answers(host: str, port: int, *, timeout: float = 1.0) -> bool:
 
 
 def web_command(agents_dir: str | None) -> str:
-    return (f"adk web {agents_dir or '<agents-dir>'} -v "
-            f"--extra_plugins={RECORDINGS_PLUGIN}")
+    return f"adk web {agents_dir or '<agents-dir>'} -v --extra_plugins={RECORDINGS_PLUGIN}"
 
 
 # ---------------------------------------------------------------------------
 # subcommands
 # ---------------------------------------------------------------------------
+
 
 def cmd_record(args: argparse.Namespace) -> int:
     case_dir = Path(args.case_dir)
@@ -349,8 +395,10 @@ def cmd_record(args: argparse.Namespace) -> int:
             print("recorded:")
             for path in payload["generated"]:
                 print(f"  {path}")
-            print("Review the recordings before committing them: a recording of the "
-                  "agent doing the wrong thing pins the wrong thing.")
+            print(
+                "Review the recordings before committing them: a recording of the "
+                "agent doing the wrong thing pins the wrong thing."
+            )
     return EXIT_OK if outcome.ok else EXIT_FINDINGS
 
 
@@ -358,8 +406,10 @@ def cmd_test(args: argparse.Namespace) -> int:
     dirs = [Path(d) for d in (args.dirs or ["tests"])]
     missing = [str(d) for d in dirs if not d.exists()]
     if missing:
-        print(f"error: no such director{'y' if len(missing) == 1 else 'ies'}: "
-              f"{', '.join(missing)}", file=sys.stderr)
+        print(
+            f"error: no such director{'y' if len(missing) == 1 else 'ies'}: {', '.join(missing)}",
+            file=sys.stderr,
+        )
         return EXIT_USAGE
 
     if args.streaming_mode and args.streaming_mode not in SUPPORTED_STREAMING:
@@ -397,8 +447,7 @@ def cmd_test(args: argparse.Namespace) -> int:
         command.append(f"--streaming-mode={args.streaming_mode}")
 
     if args.dry_run:
-        payload = {"command": "adk " + " ".join(command),
-                   "specs": [str(s) for s in specs]}
+        payload = {"command": "adk " + " ".join(command), "specs": [str(s) for s in specs]}
         print(json.dumps(payload, indent=2) if args.json else payload["command"])
         return EXIT_OK
 
@@ -432,9 +481,11 @@ def cmd_test(args: argparse.Namespace) -> int:
         print(outcome.combined)
         if not outcome.ok:
             print()
-            print("A conformance failure means the agent's interactions changed. "
-                  "That is a regression if the change was unintended, and a recording "
-                  "to refresh if it was deliberate.")
+            print(
+                "A conformance failure means the agent's interactions changed. "
+                "That is a regression if the change was unintended, and a recording "
+                "to refresh if it was deliberate."
+            )
     return EXIT_OK if outcome.ok else EXIT_FINDINGS
 
 
@@ -457,7 +508,9 @@ def cmd_check(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     parser.add_argument("--dry-run", action="store_true", help="print the command and stop")
 
@@ -467,31 +520,48 @@ def main(argv: list[str] | None = None) -> int:
 
     subparsers = parser.add_subparsers(dest="command", metavar="<command>")
 
-    record = subparsers.add_parser("record", parents=[common],
-                                   help="record a case against a running dev server")
+    record = subparsers.add_parser(
+        "record", parents=[common], help="record a case against a running dev server"
+    )
     record.add_argument("case_dir")
-    record.add_argument("--mode", choices=("none", "sse", "bidi"), default="none",
-                        help="streaming mode; passed as the trailing positional ADK expects")
+    record.add_argument(
+        "--mode",
+        choices=("none", "sse", "bidi"),
+        default="none",
+        help="streaming mode; passed as the trailing positional ADK expects",
+    )
     record.add_argument("--host", default="127.0.0.1")
     record.add_argument("--port", type=int, default=8000)
-    record.add_argument("--no-port-check", action="store_true",
-                        help="skip the dev-server check (for tests and unusual setups)")
+    record.add_argument(
+        "--no-port-check",
+        action="store_true",
+        help="skip the dev-server check (for tests and unusual setups)",
+    )
     record.set_defaults(func=cmd_record)
 
     test = subparsers.add_parser("test", parents=[common], help="replay recorded cases")
     test.add_argument("dirs", nargs="*", help="directories holding cases (default: tests)")
-    test.add_argument("--mode", choices=("replay", "live"),
-                      help="replay compares against recordings; live is not implemented yet")
+    test.add_argument(
+        "--mode",
+        choices=("replay", "live"),
+        help="replay compares against recordings; live is not implemented yet",
+    )
     test.add_argument("--generate-report", action="store_true", help="write a markdown report")
     test.add_argument("--report-dir", help="where to write the report")
     test.add_argument("--streaming-mode", choices=("none", "sse", "bidi"))
-    test.add_argument("--skip-recordings-check", action="store_true",
-                      help="replay even where a case has no recordings file (ADK will skip "
-                           "those cases and can still exit 0)")
+    test.add_argument(
+        "--skip-recordings-check",
+        action="store_true",
+        help=(
+            "replay even where a case has no recordings file (ADK will skip "
+            "those cases and can still exit 0)"
+        ),
+    )
     test.set_defaults(func=cmd_test)
 
-    check = subparsers.add_parser("check", parents=[common],
-                                  help="validate spec.yaml files without running anything")
+    check = subparsers.add_parser(
+        "check", parents=[common], help="validate spec.yaml files without running anything"
+    )
     check.add_argument("case_dir", nargs="?", default="tests")
     check.set_defaults(func=cmd_check)
 

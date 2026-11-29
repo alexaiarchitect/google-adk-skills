@@ -13,7 +13,9 @@ def test_planted_problems_are_all_reported(run_script, fixtures, agent_dir):
     result = run_script(
         "skills/eval-review/scripts/validate_evalset.py",
         fixtures / "evalsets/broken.evalset.json",
-        "--agent-dir", agent_dir("flat_good"), "--json",
+        "--agent-dir",
+        agent_dir("flat_good"),
+        "--json",
     )
     found = {f["id"] for f in json.loads(result.stdout)["findings"]}
     assert {"EVS003", "EVS012", "EVS014", "EVS036"} <= found
@@ -46,15 +48,18 @@ def test_crosscheck_catches_schema_violations_in_expected_calls(run_script, tmp_
     evalset = agent / "tests/eval/evalsets/happy.evalset.json"
     doc = json.loads(evalset.read_text())
     calls = doc["eval_cases"][0]["conversation"][0]["intermediate_data"]["tool_uses"]
-    calls[0]["args"]["req"]["category"] = "stationery"        # not in the Literal
-    calls[2]["args"]["req"]["claim_id"] = "CLM-42"            # fails the pattern
-    calls[2]["args"]["req"]["amount_usd"] = -5                # breaks ge=0
-    calls.append({"name": "notify_finance", "args": {}})      # no such tool
+    calls[0]["args"]["req"]["category"] = "stationery"  # not in the Literal
+    calls[2]["args"]["req"]["claim_id"] = "CLM-42"  # fails the pattern
+    calls[2]["args"]["req"]["amount_usd"] = -5  # breaks ge=0
+    calls.append({"name": "notify_finance", "args": {}})  # no such tool
     evalset.write_text(json.dumps(doc, indent=2))
 
     result = run_script(
-        "skills/eval-review/scripts/crosscheck_tools.py", evalset,
-        "--agent-dir", agent / "app", "--json",
+        "skills/eval-review/scripts/crosscheck_tools.py",
+        evalset,
+        "--agent-dir",
+        agent / "app",
+        "--json",
     )
     found = {f["id"] for f in json.loads(result.stdout)["findings"]}
     assert "EVS044" in found, "value outside a Literal"
@@ -69,12 +74,15 @@ def test_crosscheck_requires_nested_args_for_model_parameters(run_script, tmp_ag
     evalset = agent / "tests/eval/evalsets/happy.evalset.json"
     doc = json.loads(evalset.read_text())
     calls = doc["eval_cases"][0]["conversation"][0]["intermediate_data"]["tool_uses"]
-    calls[0]["args"] = {"category": "travel"}                 # flat, should be {"req": {...}}
+    calls[0]["args"] = {"category": "travel"}  # flat, should be {"req": {...}}
     evalset.write_text(json.dumps(doc, indent=2))
 
     result = run_script(
-        "skills/eval-review/scripts/crosscheck_tools.py", evalset,
-        "--agent-dir", agent / "app", "--json",
+        "skills/eval-review/scripts/crosscheck_tools.py",
+        evalset,
+        "--agent-dir",
+        agent / "app",
+        "--json",
     )
     assert "EVS039" in {f["id"] for f in json.loads(result.stdout)["findings"]}
 
@@ -83,7 +91,8 @@ def test_crosscheck_passes_a_correct_suite(run_script, agent_dir):
     result = run_script(
         "skills/eval-review/scripts/crosscheck_tools.py",
         agent_dir("recipes_good") / "tests/eval/evalsets",
-        "--agent-dir", agent_dir("recipes_good") / "app",
+        "--agent-dir",
+        agent_dir("recipes_good") / "app",
     )
     assert result.returncode == 0
 

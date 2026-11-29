@@ -31,12 +31,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from adk_skills.jsonl_trace import load_trace, model_texts, tool_calls, tool_errors  # noqa: E402
-from adk_skills.layout import detect_layout  # noqa: E402
-from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE  # noqa: E402
-from adk_skills.results import find_result_files, parse_result  # noqa: E402
-from adk_skills.tools_ast import extract_module  # noqa: E402
-from adk_skills.trajectory import cascade_suspect, detect_signatures, diff  # noqa: E402
+from adk_skills.jsonl_trace import load_trace, model_texts, tool_calls, tool_errors
+from adk_skills.layout import detect_layout
+from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE
+from adk_skills.results import find_result_files, parse_result
+from adk_skills.tools_ast import extract_module
+from adk_skills.trajectory import cascade_suspect, detect_signatures, diff
 
 LAYER_NOTES = {
     "tool": "the tool layer: deterministic code, schemas, and the messages tools return",
@@ -51,9 +51,7 @@ def from_trace(path: Path, known_tools: set[str] | None) -> dict:
     if not events:
         return {}
     calls = tool_calls(events)
-    signatures = detect_signatures(
-        calls, model_texts=model_texts(events), known_tools=known_tools
-    )
+    signatures = detect_signatures(calls, model_texts=model_texts(events), known_tools=known_tools)
     return {
         "source": str(path),
         "kind": "trace",
@@ -94,23 +92,32 @@ def from_result(path: Path, eval_id: str | None, known_tools: set[str] | None) -
                         signatures.append(cascade.to_dict())
                     divergences.append(payload)
         if case.status == "NOT_EVALUATED":
-            signatures.append({
-                "kind": "not_evaluated", "layer": "eval",
-                "detail": "the metric never produced a score, so this is a configuration "
-                          "problem rather than an agent regression",
-                "evidence": [m.name for m in case.unevaluated_metrics()],
-                "fix": "check judge credentials, the reference response, and that the "
-                       "effective rubric list is non-empty",
-            })
-        entries.append({
-            "source": str(path),
-            "kind": "result",
-            "eval_id": case.eval_id,
-            "status": case.status,
-            "trajectory": [t["name"] for inv in case.invocations for t in inv.actual_tools],
-            "divergences": divergences,
-            "signatures": signatures,
-        })
+            signatures.append(
+                {
+                    "kind": "not_evaluated",
+                    "layer": "eval",
+                    "detail": (
+                        "the metric never produced a score, so this is a configuration "
+                        "problem rather than an agent regression"
+                    ),
+                    "evidence": [m.name for m in case.unevaluated_metrics()],
+                    "fix": (
+                        "check judge credentials, the reference response, and that the "
+                        "effective rubric list is non-empty"
+                    ),
+                }
+            )
+        entries.append(
+            {
+                "source": str(path),
+                "kind": "result",
+                "eval_id": case.eval_id,
+                "status": case.status,
+                "trajectory": [t["name"] for inv in case.invocations for t in inv.actual_tools],
+                "divergences": divergences,
+                "signatures": signatures,
+            }
+        )
     return entries
 
 
@@ -132,23 +139,29 @@ def render(entries: list[dict]) -> str:
             times = "" if count == 1 else f" (x{count})"
             lines.append(f"- tool error from `{tool}`{times}: {payload}")
         if seen:
-            lines.append("  (a tool failure is returned as a result, not raised, so the run "
-                         "continued past it)")
+            lines.append(
+                "  (a tool failure is returned as a result, not raised, so the run "
+                "continued past it)"
+            )
 
         for divergence in entry.get("divergences", []):
             lines.append(f"- turn {divergence['turn']}: {divergence['explanation']}")
 
         if not entry["signatures"]:
             lines.append("")
-            lines.append("No known failure shape. Work from the first divergence, and if the "
-                         "trajectory looks right, suspect the arguments before the sequence.")
+            lines.append(
+                "No known failure shape. Work from the first divergence, and if the "
+                "trajectory looks right, suspect the arguments before the sequence."
+            )
             lines.append("")
             continue
 
         lines.append("")
         for signature in entry["signatures"]:
             lines.append(f"**{signature['kind']}** — {signature['detail']}")
-            lines.append(f"- layer: {signature['layer']} ({LAYER_NOTES.get(signature['layer'], '')})")
+            lines.append(
+                f"- layer: {signature['layer']} ({LAYER_NOTES.get(signature['layer'], '')})"
+            )
             if signature.get("evidence"):
                 evidence = ", ".join(str(e) for e in signature["evidence"][:4])
                 lines.append(f"- evidence: {evidence}")
@@ -158,7 +171,9 @@ def render(entries: list[dict]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--trace", help="an `adk run --jsonl` file or a saved session")
     parser.add_argument("--result", help="an eval result file, or a directory of them")
     parser.add_argument("--eval-id", help="with --result, only this case")
@@ -193,8 +208,10 @@ def main(argv: list[str] | None = None) -> int:
             return EXIT_USAGE
         entry = from_trace(path, known_tools)
         if not entry:
-            print(f"error: no events in {path}. `adk run` needs --jsonl to emit tool calls",
-                  file=sys.stderr)
+            print(
+                f"error: no events in {path}. `adk run` needs --jsonl to emit tool calls",
+                file=sys.stderr,
+            )
             return EXIT_USAGE
         entries.append(entry)
 
@@ -214,8 +231,12 @@ def main(argv: list[str] | None = None) -> int:
             return EXIT_OK
 
     if args.format == "json":
-        print(json.dumps({"known_tools": sorted(known_tools) if known_tools else None,
-                          "entries": entries}, indent=2))
+        print(
+            json.dumps(
+                {"known_tools": sorted(known_tools) if known_tools else None, "entries": entries},
+                indent=2,
+            )
+        )
     else:
         print(render(entries))
 

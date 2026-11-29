@@ -1,11 +1,14 @@
 """Trajectory comparison, failure signatures, the quadrant, and pass@k."""
 
 import pytest
-
 from adk_skills.passk import aggregate, classify, pass_at_k, resolution_warning
-from adk_skills.results import group_runs, find_result_files
+from adk_skills.results import find_result_files, group_runs
 from adk_skills.trajectory import (
-    cascade_suspect, detect_signatures, diff, quadrant, tool_seq,
+    cascade_suspect,
+    detect_signatures,
+    diff,
+    quadrant,
+    tool_seq,
 )
 
 EXPECTED = [
@@ -36,7 +39,11 @@ def test_wrong_argument_with_the_right_tool_is_reported_as_an_argument_mismatch(
 
 
 def test_in_order_tolerates_an_extra_retry_between_expected_calls():
-    actual = [EXPECTED[0], {"name": "lookup_policy", "args": {"req": {"category": "travel"}}}, *EXPECTED[1:]]
+    actual = [
+        EXPECTED[0],
+        {"name": "lookup_policy", "args": {"req": {"category": "travel"}}},
+        *EXPECTED[1:],
+    ]
     assert diff(EXPECTED, actual, match_type="IN_ORDER").match is True
     assert diff(EXPECTED, actual, match_type="EXACT").match is False
 
@@ -70,7 +77,9 @@ def test_signatures_match_each_trace_fixture(fixtures):
 
     known = {"lookup_policy", "check_cost_centre_funds", "submit_claim", "reject_claim"}
     expected = {
-        "loop": "loop", "oscillation": "oscillation", "stall": "stall",
+        "loop": "loop",
+        "oscillation": "oscillation",
+        "stall": "stall",
         "unknown_tool": "unknown_tool",
     }
     for name, kind in expected.items():
@@ -85,10 +94,19 @@ def test_the_happy_trace_produces_no_signature(fixtures):
     from adk_skills.jsonl_trace import load_trace, model_texts, tool_calls
 
     events = load_trace(fixtures / "traces/happy.jsonl")
-    assert detect_signatures(
-        tool_calls(events), model_texts=model_texts(events),
-        known_tools={"lookup_policy", "check_cost_centre_funds", "submit_claim", "reject_claim"},
-    ) == []
+    assert (
+        detect_signatures(
+            tool_calls(events),
+            model_texts=model_texts(events),
+            known_tools={
+                "lookup_policy",
+                "check_cost_centre_funds",
+                "submit_claim",
+                "reject_claim",
+            },
+        )
+        == []
+    )
 
 
 def test_each_signature_names_the_layer_to_fix():
@@ -118,10 +136,17 @@ def test_tool_seq_flattens_names():
     assert tool_seq(EXPECTED) == ["lookup_policy", "check_cost_centre_funds", "submit_claim"]
 
 
-@pytest.mark.parametrize("n,c,k,expected", [
-    (5, 5, 1, 1.0), (5, 0, 1, 0.0), (5, 0, 5, 0.0),
-    (5, 3, 1, 0.6), (5, 1, 5, 1.0), (1, 1, 1, 1.0),
-])
+@pytest.mark.parametrize(
+    "n,c,k,expected",
+    [
+        (5, 5, 1, 1.0),
+        (5, 0, 1, 0.0),
+        (5, 0, 5, 0.0),
+        (5, 3, 1, 0.6),
+        (5, 1, 5, 1.0),
+        (1, 1, 1, 1.0),
+    ],
+)
 def test_pass_at_k_values(n, c, k, expected):
     assert pass_at_k(n, c, k) == pytest.approx(expected)
 

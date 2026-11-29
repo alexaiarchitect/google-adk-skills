@@ -1,7 +1,5 @@
 """Layout detection across every shape the ADK loader accepts."""
 
-import pytest
-
 from adk_skills.layout import detect_layout, find_agent_dirs, is_agent_dir, scan_exports
 
 

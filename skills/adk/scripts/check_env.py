@@ -32,24 +32,34 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from adk_skills import ADK_TARGET  # noqa: E402
-from adk_skills.adk_subprocess import describe_runner  # noqa: E402
-from adk_skills.env import (  # noqa: E402
-    ADK_REQUIREMENT, NOOP_KNOBS, OPTIONAL_KNOBS, detail_table_crash_finding, detect_backend,
-    dotenv_value, resolve_runner, version_is_supported,
+from adk_skills import ADK_TARGET
+from adk_skills.adk_subprocess import describe_runner
+from adk_skills.env import (
+    ADK_REQUIREMENT,
+    NOOP_KNOBS,
+    OPTIONAL_KNOBS,
+    detail_table_crash_finding,
+    detect_backend,
+    dotenv_value,
+    resolve_runner,
+    version_is_supported,
 )
-from adk_skills.eval_config import load_config  # noqa: E402
-from adk_skills.layout import detect_layout  # noqa: E402
-from adk_skills.metrics import METRIC_CATALOG  # noqa: E402
-from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE  # noqa: E402
+from adk_skills.eval_config import load_config
+from adk_skills.layout import detect_layout
+from adk_skills.metrics import METRIC_CATALOG
+from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("path", nargs="?", default=".", help="agent directory or project root")
     parser.add_argument("--config", help="eval config to check the backend against")
     parser.add_argument("--json", action="store_true")
-    parser.add_argument("--no-probe", action="store_true", help="do not run an interpreter to check ADK")
+    parser.add_argument(
+        "--no-probe", action="store_true", help="do not run an interpreter to check ADK"
+    )
     args = parser.parse_args(argv)
 
     target = Path(args.path)
@@ -74,7 +84,8 @@ def main(argv: list[str] | None = None) -> int:
     elif runner.kind == "uv":
         notes.append(f"ADK will be installed on demand via {ADK_REQUIREMENT}")
     detail_table = detail_table_crash_finding(
-        runner, has_pytest_evals=bool(layout.pytest_eval_files))
+        runner, has_pytest_evals=bool(layout.pytest_eval_files)
+    )
     if detail_table:
         # ENV016 never blocks `adk eval`; it is a note about the pytest path.
         notes.append(f"ENV016 {detail_table['message']} (fix: {detail_table['fix']})")
@@ -116,8 +127,10 @@ def main(argv: list[str] | None = None) -> int:
         from_dotenv = dotenv_value(agent_dir, name)
         value = from_dotenv if from_dotenv is not None else os.environ.get(name)
         if value is not None:
-            knobs[name] = {"value": value,
-                           "from": ".env" if from_dotenv is not None else "environment"}
+            knobs[name] = {
+                "value": value,
+                "from": ".env" if from_dotenv is not None else "environment",
+            }
     for name, knob in knobs.items():
         notes.append(f"{name}={knob['value']} is set ({knob['from']}): {OPTIONAL_KNOBS[name]}")
 
@@ -140,8 +153,10 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print(f"Agent:    {agent_dir} ({layout.style} layout)")
         print(f"Runner:   {describe_runner(runner)}")
-        print(f"Backend:  {backend.backend}" + (f" project={backend.project} location={backend.location}"
-                                                if backend.project else ""))
+        print(
+            f"Backend:  {backend.backend}"
+            + (f" project={backend.project} location={backend.location}" if backend.project else "")
+        )
         if metrics:
             print(f"Criteria: {', '.join(metrics)} (cost tier: {payload['cost_tier']})")
         print(f"Ready:    {'yes' if payload['ready'] else 'no'}")

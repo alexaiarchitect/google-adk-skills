@@ -18,8 +18,9 @@ Exit codes (identical in every script):
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field, asdict
-from typing import Any, Iterable, Literal
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass, field
+from typing import Any, Literal
 
 SCHEMA = "adk-skills.gap-report/1"
 
@@ -75,7 +76,7 @@ class Finding:
                 if full == base:
                     path = ""
                 elif full.startswith(base.rstrip(os.sep) + os.sep):
-                    path = full[len(base.rstrip(os.sep)) + 1:]
+                    path = full[len(base.rstrip(os.sep)) + 1 :]
             except (OSError, ValueError):
                 pass
         where = f"{path} {self.locator}".strip() if self.locator else path
@@ -218,9 +219,7 @@ class GapReport:
             lines.append("")
 
         if self.findings:
-            ordered = sorted(
-                self.findings, key=lambda f: (_SEVERITY_ORDER[f.severity], f.id)
-            )
+            ordered = sorted(self.findings, key=lambda f: (_SEVERITY_ORDER[f.severity], f.id))
             current: str | None = None
             for finding in ordered:
                 if finding.severity != current:
@@ -252,8 +251,7 @@ class GapReport:
 
         s = self.summary
         lines.append(
-            f"_Summary: {s['errors']} error(s), {s['warnings']} warning(s), "
-            f"{s['infos']} note(s)._"
+            f"_Summary: {s['errors']} error(s), {s['warnings']} warning(s), {s['infos']} note(s)._"
         )
         return "\n".join(lines)
 
@@ -278,9 +276,7 @@ def _render_discovered(data: dict[str, Any], prefix: str = "") -> list[str]:
                 for item in value:
                     if isinstance(item, dict):
                         inline = ", ".join(
-                            f"{k}={v}"
-                            for k, v in item.items()
-                            if not isinstance(v, (dict, list))
+                            f"{k}={v}" for k, v in item.items() if not isinstance(v, (dict, list))
                         )
                         lines.append(f"  - {inline}")
                     else:

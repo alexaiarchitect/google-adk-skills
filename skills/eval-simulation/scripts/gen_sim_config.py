@@ -44,10 +44,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from adk_skills.env import default_judge_model, detect_backend  # noqa: E402
-from adk_skills.report import EXIT_OK, EXIT_USAGE  # noqa: E402
-from adk_skills.templating import WritePlan, dumps_json  # noqa: E402
-
+from adk_skills.env import default_judge_model, detect_backend
+from adk_skills.report import EXIT_OK, EXIT_USAGE
+from adk_skills.templating import WritePlan, dumps_json
 
 #: `LlmAudioUserSimulatorConfig` defaults (2.12.0 = 2.13.0).
 DEFAULT_AUDIO_MODEL = "cloud_tts"
@@ -55,9 +54,16 @@ DEFAULT_VOICE = "en-US-Studio-O"
 DEFAULT_LANGUAGE = "en-US"
 
 
-def user_config(model: str, max_invocations: int, audio: bool, *,
-                audio_model: str | None = None, voice: str | None = None,
-                language: str | None = None, live_timeout: int | None = None) -> dict:
+def user_config(
+    model: str,
+    max_invocations: int,
+    audio: bool,
+    *,
+    audio_model: str | None = None,
+    voice: str | None = None,
+    language: str | None = None,
+    live_timeout: int | None = None,
+) -> dict:
     simulator: dict = {
         "type": "llm_audio" if audio else "llm_backed",
         "model": model,
@@ -108,8 +114,10 @@ def env_config(tools: list[str], model: str) -> dict:
                         "injection_probability": 0.0,
                         "injected_error": {
                             "injected_http_error_code": 503,
-                            "error_message": f"TODO: the error {tool} should return when the "
-                                             "backend is unavailable.",
+                            "error_message": (
+                                f"TODO: the error {tool} should return when the "
+                                "backend is unavailable."
+                            ),
                         },
                     },
                     # Latency attaches to an error or response entry; a
@@ -142,22 +150,37 @@ def generation_config(count: int, model: str) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--kind", choices=("user", "env", "generate"), required=True)
     parser.add_argument("--model", help="defaults to MODEL_NAME from the agent's .env")
     parser.add_argument("--agent-dir")
     parser.add_argument("--max-invocations", type=int, default=8)
     parser.add_argument("--audio", action="store_true", help="llm_audio simulator")
-    parser.add_argument("--audio-model",
-                        help=f"with --audio: cloud_tts or a Gemini TTS model (default "
-                             f"{DEFAULT_AUDIO_MODEL})")
-    parser.add_argument("--voice", metavar="NAME",
-                        help=f"with --audio: prebuilt voice name (default {DEFAULT_VOICE})")
-    parser.add_argument("--language", metavar="CODE",
-                        help=f"with --audio: speech language code (default {DEFAULT_LANGUAGE})")
-    parser.add_argument("--live-timeout", type=int, metavar="SECONDS",
-                        help="add live_model_config.timeout_seconds: run inference over the "
-                             "Live API (ADK default 300)")
+    parser.add_argument(
+        "--audio-model",
+        help=(f"with --audio: cloud_tts or a Gemini TTS model (default {DEFAULT_AUDIO_MODEL})"),
+    )
+    parser.add_argument(
+        "--voice",
+        metavar="NAME",
+        help=f"with --audio: prebuilt voice name (default {DEFAULT_VOICE})",
+    )
+    parser.add_argument(
+        "--language",
+        metavar="CODE",
+        help=f"with --audio: speech language code (default {DEFAULT_LANGUAGE})",
+    )
+    parser.add_argument(
+        "--live-timeout",
+        type=int,
+        metavar="SECONDS",
+        help=(
+            "add live_model_config.timeout_seconds: run inference over the "
+            "Live API (ADK default 300)"
+        ),
+    )
     parser.add_argument("--tools", default="", help="comma-separated, for --kind env")
     parser.add_argument("--count", type=int, default=10, help="scenarios to generate")
     parser.add_argument("--out")
@@ -168,9 +191,15 @@ def main(argv: list[str] | None = None) -> int:
     backend = detect_backend(args.agent_dir) if args.agent_dir else None
     model = args.model or default_judge_model(backend)
 
-    voice_flags = [flag for flag, value in (("--audio-model", args.audio_model),
-                                            ("--voice", args.voice),
-                                            ("--language", args.language)) if value]
+    voice_flags = [
+        flag
+        for flag, value in (
+            ("--audio-model", args.audio_model),
+            ("--voice", args.voice),
+            ("--language", args.language),
+        )
+        if value
+    ]
     if voice_flags and not (args.kind == "user" and args.audio):
         print(f"error: {', '.join(voice_flags)} need --kind user --audio", file=sys.stderr)
         return EXIT_USAGE
@@ -182,12 +211,20 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_USAGE
 
     if args.kind == "user":
-        document = user_config(model, args.max_invocations, args.audio,
-                               audio_model=args.audio_model, voice=args.voice,
-                               language=args.language, live_timeout=args.live_timeout)
-        note = ("Merge this into your eval config. Reference-based metrics cannot score "
-                "simulated conversations; use rubric-based, hallucinations_v1, safety_v1 "
-                "or multi_turn_* instead.")
+        document = user_config(
+            model,
+            args.max_invocations,
+            args.audio,
+            audio_model=args.audio_model,
+            voice=args.voice,
+            language=args.language,
+            live_timeout=args.live_timeout,
+        )
+        note = (
+            "Merge this into your eval config. Reference-based metrics cannot score "
+            "simulated conversations; use rubric-based, hallucinations_v1, safety_v1 "
+            "or multi_turn_* instead."
+        )
     elif args.kind == "env":
         tools = [t.strip() for t in args.tools.split(",") if t.strip()]
         if not tools:
@@ -210,9 +247,11 @@ def main(argv: list[str] | None = None) -> int:
         )
     else:
         document = generation_config(args.count, model)
-        note = ("Use with `adk eval_set generate_eval_cases <agent-dir> <eval_set_id> "
-                "--user_simulation_config_file <this file>`. It calls the Vertex AI "
-                "evaluation SDK, so it needs a project and location.")
+        note = (
+            "Use with `adk eval_set generate_eval_cases <agent-dir> <eval_set_id> "
+            "--user_simulation_config_file <this file>`. It calls the Vertex AI "
+            "evaluation SDK, so it needs a project and location."
+        )
 
     rendered = dumps_json(document)
     plan = WritePlan()
@@ -221,8 +260,18 @@ def main(argv: list[str] | None = None) -> int:
     written = plan.apply() if args.out else []
 
     if args.json:
-        print(json.dumps({"kind": args.kind, "config": document, "model": model,
-                          "written": written, "note": note}, indent=2))
+        print(
+            json.dumps(
+                {
+                    "kind": args.kind,
+                    "config": document,
+                    "model": model,
+                    "written": written,
+                    "note": note,
+                },
+                indent=2,
+            )
+        )
     else:
         print(rendered)
         print(note)

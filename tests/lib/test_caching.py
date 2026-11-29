@@ -6,14 +6,17 @@ import textwrap
 from pathlib import Path
 
 import pytest
-
 from adk_skills.tools_ast import (
-    CACHE_CONFIG_BOUNDS, cache_config_problems, cache_suite_findings, extract_module,
+    CACHE_CONFIG_BOUNDS,
+    cache_config_problems,
+    cache_suite_findings,
+    extract_module,
 )
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[2]
-UPSTREAM_SAMPLES = PLUGIN_ROOT.parent / "tmp" / "adk-python" / "contributing" / "samples" / \
-    "context_management"
+UPSTREAM_SAMPLES = (
+    PLUGIN_ROOT.parent / "tmp" / "adk-python" / "contributing" / "samples" / "context_management"
+)
 CACHE_IDS = {"AGT060", "AGT061", "AGT062", "AGT063", "AGT064", "AGT065", "AGT066", "AGT067"}
 
 
@@ -31,6 +34,7 @@ def project(tmp_path: Path, source: str) -> Path:
 
 # -- extraction ---------------------------------------------------------------
 
+
 def test_cached_fixture_static_instruction_follows_content_part_and_a_constant(agent_dir):
     facts = extract_module(agent_dir("cached_agent"))
     agent = facts.root_agent()
@@ -40,7 +44,9 @@ def test_cached_fixture_static_instruction_follows_content_part_and_a_constant(a
     assert "{claimant_name?}" in agent.instruction_text, "placeholders belong in instruction"
     assert facts.app.context_cache_set is True
     assert facts.app.context_cache_config == {
-        "min_tokens": 2048, "ttl_seconds": 600, "cache_intervals": 5,
+        "min_tokens": 2048,
+        "ttl_seconds": 600,
+        "cache_intervals": 5,
     }
     assert not CACHE_IDS & set(ids(facts))
 
@@ -70,18 +76,23 @@ def test_broken_fixture_reports_a_dynamic_prefix_and_an_invalid_config(agent_dir
     assert "cache_intervals=0 is outside 1..100" in found["AGT062"].message
 
 
-@pytest.mark.parametrize("expression, reason", [
-    ('f"Today is {date.today()}. " + RULES', "an f-string"),
-    ('RULES.format(day="Monday")', "`.format()`"),
-    ('"Shift: %s" % SHIFT', "`%` formatting"),
-    ('"Ticket " + str(uuid.uuid4())', "`uuid.uuid4()`"),
-    ('"Greet {user_name} first."', "`{user_name}` placeholder"),
-    ("build_rules", "InstructionProvider callable `build_rules`"),
-    ("lambda ctx: RULES", "InstructionProvider (lambda)"),
-    ('types.Part.from_text(text=f"{RULES} at {time.time()}")', "`time.time()`"),
-])
+@pytest.mark.parametrize(
+    "expression, reason",
+    [
+        ('f"Today is {date.today()}. " + RULES', "an f-string"),
+        ('RULES.format(day="Monday")', "`.format()`"),
+        ('"Shift: %s" % SHIFT', "`%` formatting"),
+        ('"Ticket " + str(uuid.uuid4())', "`uuid.uuid4()`"),
+        ('"Greet {user_name} first."', "`{user_name}` placeholder"),
+        ("build_rules", "InstructionProvider callable `build_rules`"),
+        ("lambda ctx: RULES", "InstructionProvider (lambda)"),
+        ('types.Part.from_text(text=f"{RULES} at {time.time()}")', "`time.time()`"),
+    ],
+)
 def test_dynamic_static_instruction_shapes_are_reported(tmp_path, expression, reason):
-    agent = project(tmp_path, f'''
+    agent = project(
+        tmp_path,
+        f"""
         import time
         import uuid
         from datetime import date
@@ -96,120 +107,160 @@ def test_dynamic_static_instruction_shapes_are_reported(tmp_path, expression, re
 
         root_agent = Agent(name="a", model="gemini-flash-latest",
                            static_instruction={expression}, instruction="Go.")
-    ''')
+    """,
+    )
     facts = extract_module(agent)
     finding = next(f for f in facts.findings if f.id == "AGT060")
     assert reason in finding.message
 
 
 def test_a_placeholder_in_instruction_is_not_a_cache_problem(tmp_path):
-    agent = project(tmp_path, '''
+    agent = project(
+        tmp_path,
+        '''
         from google.adk.agents import Agent
         STATIC = """Always call lookup_policy first. Reply with {"status": "ok"} JSON."""
         root_agent = Agent(name="a", model="gemini-flash-latest",
                            static_instruction=STATIC, instruction="User is {user_name}.")
-    ''')
+    ''',
+    )
     assert "AGT060" not in ids(extract_module(agent)), "JSON braces are not placeholders"
 
 
 def test_static_instruction_only_does_not_count_as_a_missing_instruction(tmp_path):
-    agent = project(tmp_path, '''
+    agent = project(
+        tmp_path,
+        """
         from google.adk.agents import Agent
         root_agent = Agent(name="a", model="gemini-flash-latest",
                            static_instruction="Always call lookup_policy first.")
-    ''')
+    """,
+    )
     assert "AGT020" not in ids(extract_module(agent))
 
 
 # -- AGT061 -------------------------------------------------------------------
 
-LARGE = "Step: always check the policy before acting on a claim. " * 160   # ~9k chars
+LARGE = "Step: always check the policy before acting on a claim. " * 160  # ~9k chars
 
 
 def test_a_large_uncached_instruction_is_noted(tmp_path):
-    agent = project(tmp_path, f'''
+    agent = project(
+        tmp_path,
+        f'''
         from google.adk.agents import Agent
         from google.adk.apps import App
         PROCEDURE = """{LARGE}"""
         root_agent = Agent(name="a", model="gemini-flash-latest", instruction=PROCEDURE)
         app = App(name="agent_pkg", root_agent=root_agent)
-    ''')
+    ''',
+    )
     finding = next(f for f in extract_module(agent).findings if f.id == "AGT061")
     assert finding.severity == "info"
     assert "nothing caches it" in finding.message
     assert "second turn" in finding.fix
 
 
-@pytest.mark.parametrize("extra, app_kwargs", [
-    ("", ", context_cache_config=ContextCacheConfig()"),
-    ('static_instruction="Fixed rules.", ', ""),
-])
-def test_a_large_instruction_with_caching_or_a_static_split_is_not_noted(tmp_path, extra, app_kwargs):
-    agent = project(tmp_path, f'''
+@pytest.mark.parametrize(
+    "extra, app_kwargs",
+    [
+        ("", ", context_cache_config=ContextCacheConfig()"),
+        ('static_instruction="Fixed rules.", ', ""),
+    ],
+)
+def test_a_large_instruction_with_caching_or_a_static_split_is_not_noted(
+    tmp_path, extra, app_kwargs
+):
+    agent = project(
+        tmp_path,
+        f'''
         from google.adk.agents import Agent
         from google.adk.agents.context_cache_config import ContextCacheConfig
         from google.adk.apps import App
         PROCEDURE = """{LARGE}"""
         root_agent = Agent(name="a", model="gemini-flash-latest", {extra}instruction=PROCEDURE)
         app = App(name="agent_pkg", root_agent=root_agent{app_kwargs})
-    ''')
+    ''',
+    )
     assert "AGT061" not in ids(extract_module(agent))
 
 
 # -- AGT062 -------------------------------------------------------------------
 
-@pytest.mark.parametrize("config, problem", [
-    ({"cache_intervals": 0}, "cache_intervals=0 is outside 1..100"),
-    ({"cache_intervals": 101}, "cache_intervals=101 is outside 1..100"),
-    ({"ttl_seconds": 0}, "ttl_seconds=0 must be greater than 0"),
-    ({"min_tokens": -1}, "min_tokens=-1 must be at least 0"),
-    ({"ttl": 60}, "has no field(s) ttl"),
-])
+
+@pytest.mark.parametrize(
+    "config, problem",
+    [
+        ({"cache_intervals": 0}, "cache_intervals=0 is outside 1..100"),
+        ({"cache_intervals": 101}, "cache_intervals=101 is outside 1..100"),
+        ({"ttl_seconds": 0}, "ttl_seconds=0 must be greater than 0"),
+        ({"min_tokens": -1}, "min_tokens=-1 must be at least 0"),
+        ({"ttl": 60}, "has no field(s) ttl"),
+    ],
+)
 def test_cache_config_bounds_match_the_pydantic_model(config, problem):
     assert any(problem in p for p in cache_config_problems(config))
 
 
 def test_valid_and_unreadable_cache_configs_raise_nothing():
-    assert cache_config_problems({"min_tokens": 4096, "ttl_seconds": 600, "cache_intervals": 3}) == []
+    assert (
+        cache_config_problems({"min_tokens": 4096, "ttl_seconds": 600, "cache_intervals": 3}) == []
+    )
     assert cache_config_problems({"ttl_seconds": "TTL"}) == [], "an expression is not judged"
     assert cache_config_problems(None) == []
     assert set(CACHE_CONFIG_BOUNDS) == {
-        "cache_intervals", "ttl_seconds", "min_tokens", "create_http_options",
+        "cache_intervals",
+        "ttl_seconds",
+        "min_tokens",
+        "create_http_options",
     }
 
 
 def test_a_cache_config_held_in_a_constant_is_followed(tmp_path):
-    agent = project(tmp_path, '''
+    agent = project(
+        tmp_path,
+        """
         from google.adk.agents import Agent
         from google.adk.agents.context_cache_config import ContextCacheConfig
         from google.adk.apps import App
         CACHE = ContextCacheConfig(ttl_seconds=-5)
         root_agent = Agent(name="a", model="gemini-flash-latest", instruction="Go.")
         app = App(name="agent_pkg", root_agent=root_agent, context_cache_config=CACHE)
-    ''')
+    """,
+    )
     facts = extract_module(agent)
     assert facts.app.context_cache_config == {"ttl_seconds": -5}
     assert "AGT062" in ids(facts)
 
 
 def test_an_explicit_none_cache_config_is_off(tmp_path):
-    agent = project(tmp_path, '''
+    agent = project(
+        tmp_path,
+        """
         from google.adk.agents import Agent
         from google.adk.apps import App
         root_agent = Agent(name="a", model="gemini-flash-latest", instruction="Go.")
         app = App(name="agent_pkg", root_agent=root_agent, context_cache_config=None)
-    ''')
+    """,
+    )
     assert extract_module(agent).app.context_cache_set is False
 
 
 # -- AGT063 -------------------------------------------------------------------
 
+
 def _case(turns: int, tools: bool) -> dict:
     tool_uses = [{"name": "lookup_policy", "args": {}}] if tools else []
-    return {"eval_id": "c", "conversation": [
-        {"user_content": {"parts": [{"text": "x"}]},
-         "intermediate_data": {"tool_uses": tool_uses}} for _ in range(turns)
-    ]}
+    return {
+        "eval_id": "c",
+        "conversation": [
+            {
+                "user_content": {"parts": [{"text": "x"}]},
+                "intermediate_data": {"tool_uses": tool_uses},
+            }
+            for _ in range(turns)
+        ],
+    }
 
 
 def test_caching_with_only_one_request_per_case_is_noted(agent_dir):
@@ -220,43 +271,57 @@ def test_caching_with_only_one_request_per_case_is_noted(agent_dir):
     assert "cannot show a cache hit" in found[0].message
 
 
-@pytest.mark.parametrize("cases", [
-    [_case(2, False)],
-    [_case(1, True)],
-    [{"eval_id": "s", "conversation_scenario": {"starting_prompt": "hi"}}],
-])
+@pytest.mark.parametrize(
+    "cases",
+    [
+        [_case(2, False)],
+        [_case(1, True)],
+        [{"eval_id": "s", "conversation_scenario": {"starting_prompt": "hi"}}],
+    ],
+)
 def test_a_case_with_a_second_request_satisfies_agt063(agent_dir, cases):
     facts = extract_module(agent_dir("cached_agent"))
     assert cache_suite_findings(facts, [{"eval_cases": cases}]) == []
 
 
 def test_agt063_needs_caching_and_cases(agent_dir):
-    assert cache_suite_findings(extract_module(agent_dir("flat_good")),
-                                [{"eval_cases": [_case(1, False)]}]) == []
+    assert (
+        cache_suite_findings(
+            extract_module(agent_dir("flat_good")), [{"eval_cases": [_case(1, False)]}]
+        )
+        == []
+    )
     assert cache_suite_findings(extract_module(agent_dir("cached_agent")), []) == []
 
 
 # -- AGT064 / AGT065 ----------------------------------------------------------
 
+
 def test_global_instruction_stays_on_agt002_not_a_new_id(tmp_path):
-    agent = project(tmp_path, '''
+    agent = project(
+        tmp_path,
+        """
         from google.adk.agents import Agent
         root_agent = Agent(name="a", model="gemini-flash-latest", instruction="Go.",
                            global_instruction="Be terse.")
-    ''')
+    """,
+    )
     facts = extract_module(agent)
     assert facts.root_agent().has_global_instruction is True
     assert "AGT002" in ids(facts) and "AGT064" not in ids(facts)
 
 
 def test_a_plugin_imported_from_its_private_module_is_reported(tmp_path):
-    agent = project(tmp_path, '''
+    agent = project(
+        tmp_path,
+        """
         from google.adk.agents import Agent
         from google.adk.apps import App
         from google.adk.plugins._tool_call_integrity_plugin import ToolCallIntegrityPlugin
         root_agent = Agent(name="a", model="gemini-flash-latest", instruction="Go.")
         app = App(name="agent_pkg", root_agent=root_agent, plugins=[ToolCallIntegrityPlugin()])
-    ''')
+    """,
+    )
     finding = next(f for f in extract_module(agent).findings if f.id == "AGT065")
     assert finding.severity == "warn"
     assert "from google.adk.plugins import ToolCallIntegrityPlugin" in finding.fix
@@ -264,20 +329,26 @@ def test_a_plugin_imported_from_its_private_module_is_reported(tmp_path):
 
 
 def test_the_public_plugin_import_is_clean(tmp_path):
-    agent = project(tmp_path, '''
+    agent = project(
+        tmp_path,
+        """
         from google.adk.agents import Agent
         from google.adk.plugins import ToolCallIntegrityPlugin
         root_agent = Agent(name="a", model="gemini-flash-latest", instruction="Go.")
-    ''')
+    """,
+    )
     assert "AGT065" not in ids(extract_module(agent))
 
 
 # -- the upstream samples' shapes ---------------------------------------------
 
+
 def test_upstream_static_instruction_sample_shape_is_clean(tmp_path):
     """Content/Part wrapping a module constant, plus an InstructionProvider for
     the dynamic part and no App: the static_instruction sample's shape."""
-    agent = project(tmp_path, '''
+    agent = project(
+        tmp_path,
+        '''
         from google.adk.agents import Agent
         from google.genai import types
 
@@ -298,7 +369,8 @@ def test_upstream_static_instruction_sample_shape_is_clean(tmp_path):
             instruction=provide_dynamic_instruction,
             tools=[eat],
         )
-    ''')
+    ''',
+    )
     facts = extract_module(agent)
     agent_spec = facts.root_agent()
     assert agent_spec.static_instruction_len == len("You are a digital pet. Stay in character.")
@@ -309,7 +381,9 @@ def test_upstream_static_instruction_sample_shape_is_clean(tmp_path):
 def test_upstream_cache_analysis_sample_shape_is_clean(tmp_path):
     """A large literal `instruction`, no static_instruction, and an App with a
     ContextCacheConfig: caching is on, so AGT061 has nothing to say."""
-    agent = project(tmp_path, f'''
+    agent = project(
+        tmp_path,
+        f'''
         from google.adk.agents import Agent
         from google.adk.agents.context_cache_config import ContextCacheConfig
         from google.adk.apps.app import App
@@ -323,10 +397,13 @@ def test_upstream_cache_analysis_sample_shape_is_clean(tmp_path):
         )
         app = cache_analysis_app
         root_agent = cache_analysis_agent
-    ''')
+    ''',
+    )
     facts = extract_module(agent)
     assert facts.app.context_cache_config == {
-        "min_tokens": 4096, "ttl_seconds": 600, "cache_intervals": 3,
+        "min_tokens": 4096,
+        "ttl_seconds": 600,
+        "cache_intervals": 3,
     }
     # ~9k chars is ~2.2k tokens, under its own min_tokens=4096: AGT067 is a
     # legitimate note there, and nothing else fires.
@@ -347,6 +424,7 @@ def test_the_real_upstream_samples_raise_no_caching_finding(sample):
 
 
 # -- AGT067 -------------------------------------------------------------------
+
 
 def test_a_prefix_below_the_floor_is_noted(agent_dir):
     facts = extract_module(agent_dir("cached_agent_broken"))
@@ -369,14 +447,20 @@ def test_the_clean_fixture_prefix_clears_the_floor(agent_dir):
     assert agent.cache_prefix_tokens_estimate == agent.static_instruction_len // 4 + 4 * 60
 
 
-@pytest.mark.parametrize("chars, min_tokens, fires", [
-    (9000, 0, False),        # 2,250 tokens >= the 2048 floor
-    (7000, 0, True),         # 1,750 tokens < 2048
-    (9000, 4096, True),      # above the floor, below its own min_tokens
-])
-def test_agt067_threshold_is_the_larger_of_min_tokens_and_the_floor(tmp_path, chars, min_tokens,
-                                                                    fires):
-    agent = project(tmp_path, f'''
+@pytest.mark.parametrize(
+    "chars, min_tokens, fires",
+    [
+        (9000, 0, False),  # 2,250 tokens >= the 2048 floor
+        (7000, 0, True),  # 1,750 tokens < 2048
+        (9000, 4096, True),  # above the floor, below its own min_tokens
+    ],
+)
+def test_agt067_threshold_is_the_larger_of_min_tokens_and_the_floor(
+    tmp_path, chars, min_tokens, fires
+):
+    agent = project(
+        tmp_path,
+        f'''
         from google.adk.agents import Agent
         from google.adk.agents.context_cache_config import ContextCacheConfig
         from google.adk.apps import App
@@ -385,12 +469,15 @@ def test_agt067_threshold_is_the_larger_of_min_tokens_and_the_floor(tmp_path, ch
                            instruction="Go.")
         app = App(name="agent_pkg", root_agent=root_agent,
                   context_cache_config=ContextCacheConfig(min_tokens={min_tokens}))
-    ''')
+    ''',
+    )
     assert ("AGT067" in ids(extract_module(agent))) is fires
 
 
 def test_agt067_skips_a_runtime_built_prefix(tmp_path):
-    agent = project(tmp_path, '''
+    agent = project(
+        tmp_path,
+        """
         from google.adk.agents import Agent
         from google.adk.agents.context_cache_config import ContextCacheConfig
         from google.adk.apps import App
@@ -399,5 +486,6 @@ def test_agt067_skips_a_runtime_built_prefix(tmp_path):
         root_agent = Agent(name="a", model="gemini-flash-latest", instruction=build)
         app = App(name="agent_pkg", root_agent=root_agent,
                   context_cache_config=ContextCacheConfig())
-    ''')
+    """,
+    )
     assert "AGT067" not in ids(extract_module(agent))

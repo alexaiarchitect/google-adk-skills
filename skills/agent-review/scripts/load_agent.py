@@ -23,12 +23,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from adk_skills.adk_subprocess import describe_runner, run_command  # noqa: E402
-from adk_skills.env import resolve_runner  # noqa: E402
-from adk_skills.layout import detect_layout  # noqa: E402
-from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE  # noqa: E402
+from adk_skills.adk_subprocess import describe_runner, run_command
+from adk_skills.env import resolve_runner
+from adk_skills.layout import detect_layout
+from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE
 
-PROBE = r'''
+PROBE = r"""
 import asyncio, importlib, inspect, json, os, sys, traceback
 
 agents_dir, agent_name, module_path = sys.argv[1:4]
@@ -114,29 +114,41 @@ except Exception as exc:
     result["traceback"] = traceback.format_exc().splitlines()[-12:]
 
 print(json.dumps(result))
-'''
+"""
 
 HINTS = {
-    "ModuleNotFoundError": "a dependency is missing from the interpreter that ran this, "
-                           "or the agent package is not importable from the working directory",
-    "ImportError": "check the import paths; several ADK symbols moved in 2.x (see the "
-                   "migration reference). A toolset that imports cleanly elsewhere may need "
-                   "an optional extra in this interpreter: `mcp` for McpToolset, "
-                   "`google-adk[a2a]` for remote agents",
-    "ValidationError": "a field was rejected at construction: a reserved name, a sampling "
-                       "kwarg passed directly, or generate_content_config carrying tools, "
-                       "system_instruction or response_schema",
-    "AttributeError": "the module loads but exposes nothing ADK recognises; export "
-                      "`app = App(...)` or `root_agent`",
-    "ValueError": "the ADK loader found no `app`, `root_agent` or `root_agent.yaml` under the "
-                  "agent directory; export one, or check the directory name is a valid "
-                  "identifier",
+    "ModuleNotFoundError": (
+        "a dependency is missing from the interpreter that ran this, "
+        "or the agent package is not importable from the working directory"
+    ),
+    "ImportError": (
+        "check the import paths; several ADK symbols moved in 2.x (see the "
+        "migration reference). A toolset that imports cleanly elsewhere may need "
+        "an optional extra in this interpreter: `mcp` for McpToolset, "
+        "`google-adk[a2a]` for remote agents"
+    ),
+    "ValidationError": (
+        "a field was rejected at construction: a reserved name, a sampling "
+        "kwarg passed directly, or generate_content_config carrying tools, "
+        "system_instruction or response_schema"
+    ),
+    "AttributeError": (
+        "the module loads but exposes nothing ADK recognises; export "
+        "`app = App(...)` or `root_agent`"
+    ),
+    "ValueError": (
+        "the ADK loader found no `app`, `root_agent` or `root_agent.yaml` under the "
+        "agent directory; export one, or check the directory name is a valid "
+        "identifier"
+    ),
     "TypeError": "an argument does not match the constructor; check what moved in ADK 2.x",
 }
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("path", nargs="?", default=".")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--timeout", type=float, default=180.0)
@@ -158,8 +170,16 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_USAGE
 
     outcome = run_command(
-        [*runner.python_argv(), "-c", PROBE, str(layout.agents_dir), Path(layout.agent_dir).name, layout.module_path],
-        cwd=layout.agents_dir, timeout=args.timeout,
+        [
+            *runner.python_argv(),
+            "-c",
+            PROBE,
+            str(layout.agents_dir),
+            Path(layout.agent_dir).name,
+            layout.module_path,
+        ],
+        cwd=layout.agents_dir,
+        timeout=args.timeout,
     )
 
     payload: dict = {"runner": describe_runner(runner), "module": layout.module_path}
@@ -183,8 +203,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Loaded   {payload['module']} via `{payload.get('export')}`")
         print(f"Runner   {payload['runner']}")
         if payload.get("app_name"):
-            print(f"App      {payload['app_name']}"
-                  + (f"  plugins: {', '.join(payload['plugins'])}" if payload.get("plugins") else ""))
+            print(
+                f"App      {payload['app_name']}"
+                + (f"  plugins: {', '.join(payload['plugins'])}" if payload.get("plugins") else "")
+            )
         print(f"Agent    {payload.get('agent_name')} ({payload.get('agent_type')})")
         print(f"Model    {payload.get('model')}")
         print(f"Tools    {', '.join(payload.get('tools') or []) or '(none)'}")

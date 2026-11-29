@@ -56,13 +56,23 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from adk_skills.layout import detect_layout  # noqa: E402
-from adk_skills.report import (  # noqa: E402
-    EXIT_FINDINGS, EXIT_INCONCLUSIVE, EXIT_OK, EXIT_USAGE,
+from adk_skills.layout import detect_layout
+from adk_skills.report import (
+    EXIT_FINDINGS,
+    EXIT_INCONCLUSIVE,
+    EXIT_OK,
+    EXIT_USAGE,
 )
-from adk_skills.results import (  # noqa: E402
-    CaseResult, RunResult, cache_hit_ratio, cross_run_means_reading, find_result_files,
-    latest_per_evalset, parse_result, run_strip, summarize_cross_run_criteria,
+from adk_skills.results import (
+    CaseResult,
+    RunResult,
+    cache_hit_ratio,
+    cross_run_means_reading,
+    find_result_files,
+    latest_per_evalset,
+    parse_result,
+    run_strip,
+    summarize_cross_run_criteria,
 )
 from adk_skills.trajectory import cascade_suspect, diff, quadrant
 
@@ -70,21 +80,27 @@ TRAJECTORY_METRIC = "tool_trajectory_avg_score"
 RESPONSE_METRICS = ("response_match_score", "final_response_match_v2", "response_evaluation_score")
 
 INFERENCE_FAILED_CAUSES = (
-    "the model could not be reached: an invalid or missing API key, no Application "
-    "Default Credentials, or a project without the Vertex AI API enabled",
+    (
+        "the model could not be reached: an invalid or missing API key, no Application "
+        "Default Credentials, or a project without the Vertex AI API enabled"
+    ),
     "the model id does not exist or is not available in this project or region",
     "a tool raised instead of returning an error, which ends the invocation",
     "the agent module failed to import (check with /adk:agent-review's load_agent.py)",
 )
 
 NOT_EVALUATED_CAUSES = (
-    "the judge model could not be reached (credentials, quota, or a Vertex-only "
-    "metric without a project)",
+    (
+        "the judge model could not be reached (credentials, quota, or a Vertex-only "
+        "metric without a project)"
+    ),
     "no reference response, for a metric that compares against one",
     "an empty rubric list: criterion-level rubrics plus type-matching per-case rubrics",
-    "from ADK 2.14.0 (`d1f2add4f`): every judge sample left a rubric without a "
-    "yes/no verdict (skipped it, named an unknown rubric, or answered neither yes nor no); "
-    "through 2.13.0 the remaining rubrics are averaged instead",
+    (
+        "from ADK 2.14.0 (`d1f2add4f`): every judge sample left a rubric without a "
+        "yes/no verdict (skipped it, named an unknown rubric, or answered neither yes nor no); "
+        "through 2.13.0 the remaining rubrics are averaged instead"
+    ),
 )
 
 
@@ -107,8 +123,11 @@ def analyze_case(case: CaseResult) -> dict:
 
     entry: dict = {
         "eval_id": case.eval_id,
-        **({"run_label": case.run_label, "repetition_index": case.repetition_index}
-           if case.run_label else {}),
+        **(
+            {"run_label": case.run_label, "repetition_index": case.repetition_index}
+            if case.run_label
+            else {}
+        ),
         "status": case.status,
         # Gate metrics only. The informational ones report a value and never a
         # verdict, so mixing them in would read as extra passes.
@@ -124,7 +143,8 @@ def analyze_case(case: CaseResult) -> dict:
 
     if trajectory and response:
         entry["quadrant"] = quadrant(
-            trajectory.score, response.score,
+            trajectory.score,
+            response.score,
             trajectory_threshold=trajectory.threshold or 1.0,
             response_threshold=response.threshold or 0.8,
         )
@@ -147,15 +167,20 @@ def analyze_case(case: CaseResult) -> dict:
     rubrics = []
     for metric in case.gate_metrics():
         for score in metric.rubric_scores:
-            rubrics.append({
-                "metric": metric.name, "rubric_id": score.get("rubric_id"),
-                "score": score.get("score"), "rationale": score.get("rationale"),
-            })
+            rubrics.append(
+                {
+                    "metric": metric.name,
+                    "rubric_id": score.get("rubric_id"),
+                    "score": score.get("score"),
+                    "rationale": score.get("rationale"),
+                }
+            )
     if rubrics:
         entry["rubric_scores"] = rubrics
     explanations = [
         {"metric": metric.name, "explanation": metric.explanation}
-        for metric in case.gate_metrics() if metric.explanation
+        for metric in case.gate_metrics()
+        if metric.explanation
     ]
     if explanations:
         # Vertex rubric metrics (ADK 2.13+) add one rationale for the
@@ -183,11 +208,13 @@ def efficiency_table(metrics: list[dict]) -> list[str]:
         return []
     lines = [
         "",
-        "**Efficiency (informational, lower is better).** Reported by ADK 2.10+ on every "
-        "run, per invocation, averaged over the case (`token_usage_v1`: 2.13.0 averages "
-        "over every invocation; 2.14.0 leaves no-usage turns out). No "
-        "thresholds, no pass or fail: "
-        "compare against your own earlier runs (`compare_runs.py`).",
+        (
+            "**Efficiency (informational, lower is better).** Reported by ADK 2.10+ on every "
+            "run, per invocation, averaged over the case (`token_usage_v1`: 2.13.0 averages "
+            "over every invocation; 2.14.0 leaves no-usage turns out). No "
+            "thresholds, no pass or fail: "
+            "compare against your own earlier runs (`compare_runs.py`)."
+        ),
         "",
         "| metric | value | unit | cached |",
         "|---|---|---|---|",
@@ -204,8 +231,8 @@ def efficiency_table(metrics: list[dict]) -> list[str]:
             ratio_line = (
                 f"Cache-hit ratio: {ratio:.1%} of prompt tokens came from the context cache "
                 f"(cached {usage['cached_tokens']:g} / prompt {usage['prompt_tokens']:g})."
-                if ratio is not None else
-                "Cache-hit ratio: n/a (no cached or prompt token count reported)."
+                if ratio is not None
+                else "Cache-hit ratio: n/a (no cached or prompt token count reported)."
             )
         lines.append(
             f"| `{metric['name']}` | {score} | "
@@ -219,11 +246,14 @@ def efficiency_table(metrics: list[dict]) -> list[str]:
         if split:
             parts = ", ".join(
                 f"{key.replace('_seconds', '')} {split[key]:g}s"
-                for key in ("model_seconds", "tool_seconds", "framework_seconds") if key in split
+                for key in ("model_seconds", "tool_seconds", "framework_seconds")
+                if key in split
             )
             lines.append("")
-            lines.append(f"Duration split ({metric['name']}): {parts} "
-                         "(the parts add up to the total; reported by ADK 2.13+).")
+            lines.append(
+                f"Duration split ({metric['name']}): {parts} "
+                "(the parts add up to the total; reported by ADK 2.13+)."
+            )
     for metric in metrics:
         usage = metric.get("token_usage") or {}
         if usage:
@@ -250,59 +280,78 @@ def multi_run_section(run: RunResult, eval_ids: set[str]) -> list[str]:
     lines = ["## Across runs (ADK's multi-run summary)", ""]
     every = run.multi_run_summaries or []
     verdicts = [s.status for s in every]
-    lines.append(f"`{run.eval_set_id}` across runs: {verdicts.count('PASSED')} passed, "
-                 f"{verdicts.count('FAILED')} failed of {len(every)} case(s) (ADK's verdict "
-                 "per case).")
+    lines.append(
+        f"`{run.eval_set_id}` across runs: {verdicts.count('PASSED')} passed, "
+        f"{verdicts.count('FAILED')} failed of {len(every)} case(s) (ADK's verdict "
+        "per case)."
+    )
     means = summarize_cross_run_criteria(every)
     if means:
         lines.append("")
-        lines.append("Mean of each cross-run criterion over the eval set's cases (from ADK's "
-                     "per-case `cross_run_results`; `adk eval` 2.15.0 and later print these lines and "
-                     "do not persist them; report-only, the exit code does not change):")
+        lines.append(
+            "Mean of each cross-run criterion over the eval set's cases (from ADK's "
+            "per-case `cross_run_results`; `adk eval` 2.15.0 and later print these lines and "
+            "do not persist them; report-only, the exit code does not change):"
+        )
         lines.extend(f"- {m.line}" for m in means)
         reading = cross_run_means_reading(means)
         if reading:
             lines.extend(["", reading])
-    lines.extend(["",
-                  "| case | status | runs | passed/decided | pass rate | crashed | not evaluated |",
-                  "|---|---|---|---|---|---|---|"])
+    lines.extend(
+        [
+            "",
+            "| case | status | runs | passed/decided | pass rate | crashed | not evaluated |",
+            "|---|---|---|---|---|---|---|",
+        ]
+    )
     for s in summaries:
         rate = "n/a" if s.pass_rate is None else f"{s.pass_rate:.0%}"
         strip = run_strip(groups.get(s.eval_id, [])) or "-"
-        lines.append(f"| `{s.eval_id}` | {s.status} | `{strip}` | {s.passed_runs}/"
-                     f"{s.decided_runs} | {rate} | {s.crashed_runs} (max "
-                     f"{s.max_crashed_runs}) | {s.not_evaluated_runs} |")
+        lines.append(
+            f"| `{s.eval_id}` | {s.status} | `{strip}` | {s.passed_runs}/"
+            f"{s.decided_runs} | {rate} | {s.crashed_runs} (max "
+            f"{s.max_crashed_runs}) | {s.not_evaluated_runs} |"
+        )
     for s in summaries:
-        rules = [*s.cross_run_results,
-                 *(m for _, m in sorted(s.metric_methods.items()))]
+        rules = [*s.cross_run_results, *(m for _, m in sorted(s.metric_methods.items()))]
         if not rules:
             continue
         lines.append("")
         lines.append(f"`{s.eval_id}`:")
         for rule in s.cross_run_results:
             note = f" ({rule.note})" if rule.note else ""
-            lines.append(f"- cross-run `{rule.name}` {_fmt(rule.value)} vs "
-                         f"{_fmt(rule.threshold)} -> {rule.status}{note}")
+            lines.append(
+                f"- cross-run `{rule.name}` {_fmt(rule.value)} vs "
+                f"{_fmt(rule.threshold)} -> {rule.status}{note}"
+            )
         for metric, rule in sorted(s.metric_methods.items()):
             note = f" ({rule.note})" if rule.note else ""
-            lines.append(f"- `{metric}` by `{rule.name}` {_fmt(rule.value)} vs "
-                         f"{_fmt(rule.threshold)} -> {rule.status}{note}")
+            lines.append(
+                f"- `{metric}` by `{rule.name}` {_fmt(rule.value)} vs "
+                f"{_fmt(rule.threshold)} -> {rule.status}{note}"
+            )
     lines.append("")
     return lines
 
 
 def render(run: RunResult, cases: list[dict], *, filtered: bool = False) -> str:
     lines = [f"# {Path(run.path).name}", ""]
-    lines.append(f"`{run.eval_set_id}`: **{run.passed} passed, {run.failed} failed, "
-                 f"{run.not_evaluated} never scored** of {len(run.cases)} case(s).")
+    lines.append(
+        f"`{run.eval_set_id}`: **{run.passed} passed, {run.failed} failed, "
+        f"{run.not_evaluated} never scored** of {len(run.cases)} case(s)."
+    )
     if run.multi_run_summaries:
-        lines.append("The file holds ADK's multi-run summary (`multi_run_case_summaries`, "
-                     "2.15.0 and later): the counts above are per run, and the verdict per "
-                     "case is the one under \"Across runs\".")
+        lines.append(
+            "The file holds ADK's multi-run summary (`multi_run_case_summaries`, "
+            "2.15.0 and later): the counts above are per run, and the verdict per "
+            'case is the one under "Across runs".'
+        )
     elif run.repeated:
         groups = run.case_groups()
-        lines.append(f"The file holds repeated runs ({len(groups)} distinct case(s)); the "
-                     "counts above are per run. Per-case means: `compare_runs.py`.")
+        lines.append(
+            f"The file holds repeated runs ({len(groups)} distinct case(s)); the "
+            "counts above are per run. Per-case means: `compare_runs.py`."
+        )
     ratio = run.token_means()["cache_hit_ratio"]
     if ratio is not None:
         lines.append(f"Context cache served {ratio:.1%} of this run's prompt tokens.")
@@ -313,7 +362,9 @@ def render(run: RunResult, cases: list[dict], *, filtered: bool = False) -> str:
     lines.extend(multi_run_section(run, {entry["eval_id"] for entry in cases}))
 
     for entry in cases:
-        marker = {"PASSED": "PASS", "FAILED": "FAIL", "NOT_EVALUATED": "SKIP"}.get(entry["status"], "?")
+        marker = {"PASSED": "PASS", "FAILED": "FAIL", "NOT_EVALUATED": "SKIP"}.get(
+            entry["status"], "?"
+        )
         label = f" ({entry['run_label']})" if entry.get("run_label") else ""
         lines.append(f"## [{marker}] `{entry['eval_id']}`{label}")
         lines.append("")
@@ -341,24 +392,29 @@ def render(run: RunResult, cases: list[dict], *, filtered: bool = False) -> str:
             lines.append(f"- expected: {' -> '.join(divergence['expected']) or '(none)'}")
             lines.append(f"- actual:   {' -> '.join(divergence['actual']) or '(none)'}")
             for mismatch in divergence.get("arg_mismatches", []):
-                lines.append(f"- argument mismatch in `{mismatch['tool']}`: "
-                             f"expected {mismatch['expected']}, got {mismatch['actual']}")
+                lines.append(
+                    f"- argument mismatch in `{mismatch['tool']}`: "
+                    f"expected {mismatch['expected']}, got {mismatch['actual']}"
+                )
             if divergence.get("cascade"):
                 lines.append(f"- {divergence['cascade']['detail']}")
                 lines.append(f"  Fix: {divergence['cascade']['fix']}")
 
         if entry.get("inference_failed"):
             lines.append("")
-            lines.append("**The run failed before any metric could score it** - there are no "
-                         "metric results at all, so this is not a score regression. Usual "
-                         "causes:")
+            lines.append(
+                "**The run failed before any metric could score it** - there are no "
+                "metric results at all, so this is not a score regression. Usual "
+                "causes:"
+            )
             for cause in INFERENCE_FAILED_CAUSES:
                 lines.append(f"- {cause}")
 
         if entry["status"] == "NOT_EVALUATED" or entry["unevaluated_metrics"]:
             lines.append("")
-            lines.append("**Never scored.** This is a configuration problem, not a regression. "
-                         "Usual causes:")
+            lines.append(
+                "**Never scored.** This is a configuration problem, not a regression. Usual causes:"
+            )
             for cause in NOT_EVALUATED_CAUSES:
                 lines.append(f"- {cause}")
         lines.append("")
@@ -367,22 +423,28 @@ def render(run: RunResult, cases: list[dict], *, filtered: bool = False) -> str:
     if failing and all(c.get("inference_failed") for c in failing):
         lines.append("## Next")
         lines.append("")
-        lines.append("- Nothing was scored, so there is nothing to diagnose about the agent's "
-                     "behaviour yet. Fix the environment first: "
-                     "`check_env.py <agent-dir> --config <config>`.")
+        lines.append(
+            "- Nothing was scored, so there is nothing to diagnose about the agent's "
+            "behaviour yet. Fix the environment first: "
+            "`check_env.py <agent-dir> --config <config>`."
+        )
         return "\n".join(lines)
     if failing:
         lines.append("## Next")
         lines.append("")
         lines.append("- Fix the **first** divergence in each case; later calls follow from it.")
         lines.append("- Triage which layer to fix with `/adk:agent-debug`.")
-        lines.append("- Before trusting a fix, re-run several times: "
-                     "`/adk:eval-run --runs 5`, then `pass_at_k.py`.")
+        lines.append(
+            "- Before trusting a fix, re-run several times: "
+            "`/adk:eval-run --runs 5`, then `pass_at_k.py`."
+        )
     return "\n".join(lines)
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("path", nargs="?", default=".", help="agent dir, project, or a result file")
     parser.add_argument("--dir", help="an eval_history directory")
     parser.add_argument("--latest", action="store_true", help="only the newest run per eval set")
@@ -402,8 +464,9 @@ def main(argv: list[str] | None = None) -> int:
         for history in layout.eval_history_dirs:
             files.extend(find_result_files(history))
     if not files:
-        print(f"error: no eval results under {source}. Run some with /adk:eval-run.",
-              file=sys.stderr)
+        print(
+            f"error: no eval results under {source}. Run some with /adk:eval-run.", file=sys.stderr
+        )
         return EXIT_USAGE
 
     if args.latest:
@@ -419,7 +482,8 @@ def main(argv: list[str] | None = None) -> int:
     any_failed = any_skipped = False
     for run in runs:
         cases = [
-            analyze_case(case) for case in run.cases
+            analyze_case(case)
+            for case in run.cases
             if not args.eval_id or case.eval_id == args.eval_id
         ]
         if not cases:
@@ -436,9 +500,7 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_USAGE
 
     if args.format == "json":
-        print(json.dumps(
-            [{"run": p["run"], "cases": p["cases"]} for p in payloads], indent=2
-        ))
+        print(json.dumps([{"run": p["run"], "cases": p["cases"]} for p in payloads], indent=2))
     else:
         for index, payload in enumerate(payloads):
             if index:

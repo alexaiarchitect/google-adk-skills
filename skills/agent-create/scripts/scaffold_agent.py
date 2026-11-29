@@ -49,17 +49,15 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from adk_skills.layout import APP_NAME_RE  # noqa: E402
-from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE  # noqa: E402
-from adk_skills.templating import WritePlan, render  # noqa: E402
+from adk_skills.layout import APP_NAME_RE
+from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE
+from adk_skills.templating import WritePlan, render
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "assets" / "templates"
 #: The pytest gate is the same file whether it is scaffolded with a new agent
 #: or added to one that exists, so eval-run owns the single copy and this
 #: skill reads it rather than keeping a second one that can drift.
-EVAL_RUN_TEMPLATES = (
-    Path(__file__).resolve().parents[2] / "eval-run" / "assets" / "templates"
-)
+EVAL_RUN_TEMPLATES = Path(__file__).resolve().parents[2] / "eval-run" / "assets" / "templates"
 
 TYPE_MAP = {"str": "str", "int": "int", "float": "float", "bool": "bool"}
 
@@ -95,8 +93,8 @@ def parse_tools(spec: str) -> list[dict[str, Any]]:
             type_text = (type_text or "str").strip()
             if not field_name.isidentifier():
                 raise ValueError(f"{field_name!r} is not a valid field name")
-            literal = re.match(r"literal\((.*)\)$", type_text, re.I)
-            pattern = re.match(r"pattern\((.*)\)$", type_text, re.I)
+            literal = re.match(r"literal\((.*)\)$", type_text, re.IGNORECASE)
+            pattern = re.match(r"pattern\((.*)\)$", type_text, re.IGNORECASE)
             if literal:
                 values = [v.strip() for v in literal.group(1).split("|") if v.strip()]
                 if not values:
@@ -120,25 +118,24 @@ def model_name_for(tool_name: str) -> str:
 
 
 def render_schema(tool: dict[str, Any]) -> str:
-    lines = [f'class {tool["model"]}(BaseModel):',
-             f'    """Arguments for `{tool["name"]}`."""', ""]
+    lines = [f"class {tool['model']}(BaseModel):", f'    """Arguments for `{tool["name"]}`."""', ""]
     if not tool["fields"]:
         lines.append("    pass")
         return "\n".join(lines)
     for field in tool["fields"]:
         if field["kind"] == "literal":
             values = ", ".join(json.dumps(v) for v in field["values"])
-            lines.append(f'    {field["name"]}: Literal[{values}] = Field(')
+            lines.append(f"    {field['name']}: Literal[{values}] = Field(")
             lines.append(f'        description="One of: {", ".join(field["values"])}."')
             lines.append("    )")
         elif field["kind"] == "pattern":
-            lines.append(f'    {field["name"]}: str = Field(')
+            lines.append(f"    {field['name']}: str = Field(")
             lines.append(f'        pattern=r"{field["pattern"]}",')
             lines.append(f'        description="Must match {field["pattern"]}.",')
             lines.append("    )")
         else:
             extra = "ge=0.0, " if field["type"] == "float" else ""
-            lines.append(f'    {field["name"]}: {field["type"]} = Field(')
+            lines.append(f"    {field['name']}: {field['type']} = Field(")
             lines.append(f'        {extra}description="TODO: say what this means to the model.",')
             lines.append("    )")
     return "\n".join(lines)
@@ -172,98 +169,150 @@ def render_tool(tool: dict[str, Any]) -> str:
 def build_instruction(description: str, tools: list[dict[str, Any]], sop: str | None) -> str:
     if sop:
         return sop.strip()
-    steps = "\n".join(
-        f"{index}. Call `{tool['name']}` when TODO: state the condition."
-        for index, tool in enumerate(tools, start=1)
-    ) or "1. TODO: state the first step."
-    prohibitions = "\n".join(
-        f"Do NOT call `{tool['name']}` when TODO: state the condition."
-        for tool in tools[1:]
-    ) or "Do NOT act when TODO: state the condition."
-    return DEFAULT_INSTRUCTION.format(description=description, steps=steps, prohibitions=prohibitions)
+    steps = (
+        "\n".join(
+            f"{index}. Call `{tool['name']}` when TODO: state the condition."
+            for index, tool in enumerate(tools, start=1)
+        )
+        or "1. TODO: state the first step."
+    )
+    prohibitions = (
+        "\n".join(
+            f"Do NOT call `{tool['name']}` when TODO: state the condition." for tool in tools[1:]
+        )
+        or "Do NOT act when TODO: state the condition."
+    )
+    return DEFAULT_INSTRUCTION.format(
+        description=description, steps=steps, prohibitions=prohibitions
+    )
 
 
-def starter_evalset(agent_name: str, app_name: str, tools: list[dict[str, Any]],
-                    *, multi_turn: bool = False) -> str:
-    calls = [{"name": tool["name"], "args": {"req": {
-        field["name"]: (field["values"][0] if field["kind"] == "literal"
-                        else "TODO" if field["kind"] == "pattern"
-                        else (0 if field["type"] in ("int", "float") else "TODO"))
-        for field in tool["fields"]
-    }}} for tool in tools[:2]]
+def starter_evalset(
+    agent_name: str, app_name: str, tools: list[dict[str, Any]], *, multi_turn: bool = False
+) -> str:
+    calls = [
+        {
+            "name": tool["name"],
+            "args": {
+                "req": {
+                    field["name"]: (
+                        field["values"][0]
+                        if field["kind"] == "literal"
+                        else "TODO"
+                        if field["kind"] == "pattern"
+                        else (0 if field["type"] in ("int", "float") else "TODO")
+                    )
+                    for field in tool["fields"]
+                }
+            },
+        }
+        for tool in tools[:2]
+    ]
     document = {
         "eval_set_id": "happy",
         "name": f"{agent_name} happy path",
         "description": "Replace the placeholders with a request that should succeed end to end.",
-        "eval_cases": [{
-            "eval_id": "happy_TODO_full_pipeline",
-            "conversation": [{
-                "invocation_id": "inv_1",
-                "user_content": {"parts": [{"text": "TODO: a request that should succeed."}],
-                                 "role": "user"},
-                "final_response": {"parts": [{"text": ""}], "role": "model"},
-                "intermediate_data": {"intermediate_responses": [], "tool_uses": calls},
-            }],
-            "session_input": {"app_name": app_name, "user_id": "evaluator", "state": {}},
-        }],
+        "eval_cases": [
+            {
+                "eval_id": "happy_TODO_full_pipeline",
+                "conversation": [
+                    {
+                        "invocation_id": "inv_1",
+                        "user_content": {
+                            "parts": [{"text": "TODO: a request that should succeed."}],
+                            "role": "user",
+                        },
+                        "final_response": {"parts": [{"text": ""}], "role": "model"},
+                        "intermediate_data": {"intermediate_responses": [], "tool_uses": calls},
+                    }
+                ],
+                "session_input": {"app_name": app_name, "user_id": "evaluator", "state": {}},
+            }
+        ],
     }
     if multi_turn:
         # A cache is never created on a session's first request, so only a case
         # with a second turn can show `cached_tokens` in the results.
-        document["eval_cases"].append({
-            "eval_id": "happy_TODO_follow_up_turn",
-            "conversation": [
-                {
-                    "invocation_id": "inv_1",
-                    "user_content": {"parts": [{"text": "TODO: a request that should succeed."}],
-                                     "role": "user"},
-                    "final_response": {"parts": [{"text": ""}], "role": "model"},
-                    "intermediate_data": {"intermediate_responses": [], "tool_uses": calls},
-                },
-                {
-                    "invocation_id": "inv_2",
-                    "user_content": {"parts": [{"text": "TODO: a follow-up question about "
-                                                        "the same request."}],
-                                     "role": "user"},
-                    "final_response": {"parts": [{"text": ""}], "role": "model"},
-                    "intermediate_data": {"intermediate_responses": [], "tool_uses": []},
-                },
-            ],
-            "session_input": {"app_name": app_name, "user_id": "evaluator", "state": {}},
-        })
+        document["eval_cases"].append(
+            {
+                "eval_id": "happy_TODO_follow_up_turn",
+                "conversation": [
+                    {
+                        "invocation_id": "inv_1",
+                        "user_content": {
+                            "parts": [{"text": "TODO: a request that should succeed."}],
+                            "role": "user",
+                        },
+                        "final_response": {"parts": [{"text": ""}], "role": "model"},
+                        "intermediate_data": {"intermediate_responses": [], "tool_uses": calls},
+                    },
+                    {
+                        "invocation_id": "inv_2",
+                        "user_content": {
+                            "parts": [
+                                {"text": ("TODO: a follow-up question about the same request.")}
+                            ],
+                            "role": "user",
+                        },
+                        "final_response": {"parts": [{"text": ""}], "role": "model"},
+                        "intermediate_data": {"intermediate_responses": [], "tool_uses": []},
+                    },
+                ],
+                "session_input": {"app_name": app_name, "user_id": "evaluator", "state": {}},
+            }
+        )
     return json.dumps(document, indent=2) + "\n"
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--name", required=True, help="the agent's name (a Python identifier)")
     parser.add_argument("--dir", required=True, help="project directory to create")
     parser.add_argument("--layout", choices=("recipes", "flat"), default="recipes")
-    parser.add_argument("--workflow", action="store_true",
-                        help="scaffold a graph workflow (two function nodes plus an "
-                             "Agent node) instead of a single prompted agent")
-    parser.add_argument("--with-cache", action="store_true",
-                        help="put the SOP in static_instruction and enable context caching "
-                             "on the App (ContextCacheConfig min_tokens=2048, ttl_seconds=600, "
-                             "cache_intervals=5)")
+    parser.add_argument(
+        "--workflow",
+        action="store_true",
+        help=(
+            "scaffold a graph workflow (two function nodes plus an "
+            "Agent node) instead of a single prompted agent"
+        ),
+    )
+    parser.add_argument(
+        "--with-cache",
+        action="store_true",
+        help=(
+            "put the SOP in static_instruction and enable context caching "
+            "on the App (ContextCacheConfig min_tokens=2048, ttl_seconds=600, "
+            "cache_intervals=5)"
+        ),
+    )
     parser.add_argument("--tools", default="", help="name:field=type,...;name:...")
     parser.add_argument("--description", default="", help="one line; the routing model reads this")
     parser.add_argument("--sop-file", help="a file holding the instruction, instead of a template")
-    parser.add_argument("--app-name", help="App name / agent directory name (recipes: defaults to `app`)")
+    parser.add_argument(
+        "--app-name", help="App name / agent directory name (recipes: defaults to `app`)"
+    )
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
     if not args.name.isidentifier() or args.name == "user":
-        print(f"error: agent name {args.name!r} must be a Python identifier and not \"user\"",
-              file=sys.stderr)
+        print(
+            f'error: agent name {args.name!r} must be a Python identifier and not "user"',
+            file=sys.stderr,
+        )
         return EXIT_FINDINGS
 
     if args.with_cache and args.workflow:
-        print("error: --with-cache does not combine with --workflow; scaffold the workflow, "
-              "then set static_instruction on the Agent node and context_cache_config on "
-              "the App by hand", file=sys.stderr)
+        print(
+            "error: --with-cache does not combine with --workflow; scaffold the workflow, "
+            "then set static_instruction on the Agent node and context_cache_config on "
+            "the App by hand",
+            file=sys.stderr,
+        )
         return EXIT_USAGE
 
     try:
@@ -272,15 +321,20 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_USAGE
     if not tools:
-        print("error: --tools is required; an agent with no tools has no trajectory to evaluate",
-              file=sys.stderr)
+        print(
+            "error: --tools is required; an agent with no tools has no trajectory to evaluate",
+            file=sys.stderr,
+        )
         return EXIT_USAGE
 
     root = Path(args.dir)
     app_name = args.app_name or ("app" if args.layout == "recipes" else root.name)
     if not APP_NAME_RE.match(app_name):
-        print(f"error: app name {app_name!r} must start with a letter and use only "
-              "letters, digits, underscores and hyphens", file=sys.stderr)
+        print(
+            f"error: app name {app_name!r} must start with a letter and use only "
+            "letters, digits, underscores and hyphens",
+            file=sys.stderr,
+        )
         return EXIT_FINDINGS
 
     sop = Path(args.sop_file).read_text(encoding="utf-8") if args.sop_file else None
@@ -319,9 +373,13 @@ def main(argv: list[str] | None = None) -> int:
     # The workflow module inlines its schemas and tools, so the split
     # tools.py / schemas.py pair would be a second, diverging copy.
     agent_file = "agent_cached.py.tmpl" if args.with_cache else "agent.py.tmpl"
-    agent_template = ("workflow/agent_workflow.py.tmpl" if args.workflow
-                      else f"flat/{agent_file}"
-                      if args.layout == "flat" else f"recipes/app/{agent_file}")
+    agent_template = (
+        "workflow/agent_workflow.py.tmpl"
+        if args.workflow
+        else f"flat/{agent_file}"
+        if args.layout == "flat"
+        else f"recipes/app/{agent_file}"
+    )
 
     if args.layout == "recipes":
         add_template("recipes/app/__init__.py.tmpl", root / app_name / "__init__.py")
@@ -332,52 +390,87 @@ def main(argv: list[str] | None = None) -> int:
         add_template("recipes/.env.example.tmpl", root / ".env.example")
         add_template("recipes/pyproject.toml.tmpl", root / "pyproject.toml")
         add_template("recipes/README.md.tmpl", root / "README.md")
-        add_template("recipes/tests/eval/eval_config.json.tmpl", root / "tests/eval/eval_config.json")
-        add_template("test_eval.py.tmpl", root / "tests/eval/test_eval.py",
-                     base=EVAL_RUN_TEMPLATES)
-        plan.add(root / "tests/eval/evalsets/happy.evalset.json",
-                 starter_evalset(args.name, app_name, tools, multi_turn=args.with_cache),
-                 force=args.force)
+        add_template(
+            "recipes/tests/eval/eval_config.json.tmpl", root / "tests/eval/eval_config.json"
+        )
+        add_template("test_eval.py.tmpl", root / "tests/eval/test_eval.py", base=EVAL_RUN_TEMPLATES)
+        plan.add(
+            root / "tests/eval/evalsets/happy.evalset.json",
+            starter_evalset(args.name, app_name, tools, multi_turn=args.with_cache),
+            force=args.force,
+        )
     else:
         add_template("flat/__init__.py.tmpl", root / app_name / "__init__.py")
         add_template(agent_template, root / app_name / "agent.py")
         add_template("flat/.env.example.tmpl", root / app_name / ".env.example")
         add_template("flat/test_config.json.tmpl", root / app_name / "test_config.json")
-        plan.add(root / app_name / "happy.test.json",
-                 starter_evalset(args.name, app_name, tools, multi_turn=args.with_cache),
-                 force=args.force)
+        plan.add(
+            root / app_name / "happy.test.json",
+            starter_evalset(args.name, app_name, tools, multi_turn=args.with_cache),
+            force=args.force,
+        )
 
-    next_steps = [
-        "fill in the TODOs in the tool docstrings: they are the model's only description",
-    ] + ([
-        "move the deterministic rules into `apply_policy`: every rule decided in a "
-        "node is a branch the eval suite does not have to cover",
-        "read references/workflow-graphs.md before adding nodes - a node that sets "
-        "its output twice raises",
-    ] if args.workflow else []) + ([
-        "keep `STATIC_INSTRUCTION` free of anything that varies (dates, names, "
-        "f-strings): it is the cached prefix; per-turn context goes in `INSTRUCTION`",
-        "add a multi-turn eval case: caching starts on the second turn, and "
-        "`cached_tokens` in the results is how you see it working",
-        "the cache only engages once the static prefix passes the model floor (2048 "
-        "tokens on Gemini 2.5, 4096 on Gemini 3); a short procedure gets AGT067 from "
-        "/adk:agent-review, and then caching is overhead rather than a saving",
-    ] if args.with_cache else []) + [
-        "state the real ordering and refusal rules in the instruction",
-        "replace the placeholder eval case with a request that should succeed",
-        "then: /adk:eval-create to cover each branch, /adk:eval-criteria to choose metrics",
-    ]
+    next_steps = (
+        [
+            "fill in the TODOs in the tool docstrings: they are the model's only description",
+        ]
+        + (
+            [
+                (
+                    "move the deterministic rules into `apply_policy`: every rule decided in a "
+                    "node is a branch the eval suite does not have to cover"
+                ),
+                (
+                    "read references/workflow-graphs.md before adding nodes - a node that sets "
+                    "its output twice raises"
+                ),
+            ]
+            if args.workflow
+            else []
+        )
+        + (
+            [
+                (
+                    "keep `STATIC_INSTRUCTION` free of anything that varies (dates, names, "
+                    "f-strings): it is the cached prefix; per-turn context goes in `INSTRUCTION`"
+                ),
+                (
+                    "add a multi-turn eval case: caching starts on the second turn, and "
+                    "`cached_tokens` in the results is how you see it working"
+                ),
+                (
+                    "the cache only engages once the static prefix passes the model floor (2048 "
+                    "tokens on Gemini 2.5, 4096 on Gemini 3); a short procedure gets AGT067 from "
+                    "/adk:agent-review, and then caching is overhead rather than a saving"
+                ),
+            ]
+            if args.with_cache
+            else []
+        )
+        + [
+            "state the real ordering and refusal rules in the instruction",
+            "replace the placeholder eval case with a request that should succeed",
+            "then: /adk:eval-create to cover each branch, /adk:eval-criteria to choose metrics",
+        ]
+    )
 
     if args.json:
-        print(json.dumps({
-            "agent": args.name, "app_name": app_name, "layout": args.layout,
-            "workflow": args.workflow,
-            "with_cache": args.with_cache,
-            "tools": [t["name"] for t in tools],
-            "write_plan": plan.to_dict(),
-            "written": [] if args.dry_run else plan.apply(),
-            "next_steps": next_steps,
-        }, indent=2))
+        print(
+            json.dumps(
+                {
+                    "agent": args.name,
+                    "app_name": app_name,
+                    "layout": args.layout,
+                    "workflow": args.workflow,
+                    "with_cache": args.with_cache,
+                    "tools": [t["name"] for t in tools],
+                    "write_plan": plan.to_dict(),
+                    "written": [] if args.dry_run else plan.apply(),
+                    "next_steps": next_steps,
+                },
+                indent=2,
+            )
+        )
         return EXIT_OK
 
     print(plan.to_md())

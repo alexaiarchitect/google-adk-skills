@@ -55,7 +55,11 @@ def run_script():
         assert script.is_file(), f"no such script: {script}"
         proc = subprocess.run(
             [sys.executable, str(script), *[str(a) for a in args]],
-            capture_output=True, text=True, cwd=str(cwd) if cwd else None, timeout=300,
+            capture_output=True,
+            text=True,
+            cwd=str(cwd) if cwd else None,
+            timeout=300,
+            check=False,
         )
         return ScriptRun(proc.returncode, proc.stdout, proc.stderr)
 

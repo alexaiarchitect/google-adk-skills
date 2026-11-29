@@ -36,7 +36,9 @@ _FALSE = {"false", "False", "FALSE", "no", "No", "NO", "off", "Off", "OFF", "n",
 _INT = re.compile(r"^[-+]?(?:0|[1-9][0-9_]*)$")
 _HEX = re.compile(r"^0x[0-9a-fA-F_]+$")
 _OCT = re.compile(r"^0o[0-7_]+$")
-_FLOAT = re.compile(r"^[-+]?(?:[0-9][0-9_]*)?\.[0-9_]*(?:[eE][-+]?[0-9]+)?$|^[-+]?[0-9][0-9_]*[eE][-+]?[0-9]+$")
+_FLOAT = re.compile(
+    r"^[-+]?(?:[0-9][0-9_]*)?\.[0-9_]*(?:[eE][-+]?[0-9]+)?$|^[-+]?[0-9][0-9_]*[eE][-+]?[0-9]+$"
+)
 
 
 def _resolve_plain(text: str) -> Any:
@@ -66,9 +68,24 @@ def _resolve_plain(text: str) -> Any:
 
 
 _ESCAPES = {
-    "0": "\0", "a": "\a", "b": "\b", "t": "\t", "\t": "\t", "n": "\n", "v": "\v",
-    "f": "\f", "r": "\r", "e": "\x1b", " ": " ", '"': '"', "/": "/", "\\": "\\",
-    "N": "\x85", "_": "\xa0", "L": " ", "P": " ",
+    "0": "\0",
+    "a": "\a",
+    "b": "\b",
+    "t": "\t",
+    "\t": "\t",
+    "n": "\n",
+    "v": "\v",
+    "f": "\f",
+    "r": "\r",
+    "e": "\x1b",
+    " ": " ",
+    '"': '"',
+    "/": "/",
+    "\\": "\\",
+    "N": "\x85",
+    "_": "\xa0",
+    "L": " ",
+    "P": " ",
 }
 
 
@@ -90,7 +107,7 @@ def _double_quoted(body: str, line: int) -> str:
             index += 1
         elif code in "xuU":
             width = {"x": 2, "u": 4, "U": 8}[code]
-            digits = body[index + 1:index + 1 + width]
+            digits = body[index + 1 : index + 1 + width]
             try:
                 out.append(chr(int(digits, 16)))
             except ValueError as exc:
@@ -142,7 +159,7 @@ def _strip_comment(text: str) -> str:
     if text.startswith("#"):
         return ""
     match = re.search(r"\s#", text)
-    return text[:match.start()] if match else text
+    return text[: match.start()] if match else text
 
 
 def _split_key(content: str) -> tuple[str, str] | None:
@@ -158,19 +175,19 @@ def _split_key(content: str) -> tuple[str, str] | None:
         end = _find_closing_quote(content, 0, content[0])
         if end < 0:
             return None
-        after = content[end + 1:]
+        after = content[end + 1 :]
         match = re.match(r"\s*:(?:\s|$)", after)
         if not match:
             return None
         raw = content[1:end]
         key = _double_quoted(raw, 0) if content[0] == '"' else raw.replace("''", "'")
-        return key, after[match.end():].strip()
+        return key, after[match.end() :].strip()
     for match in re.finditer(r":(?:\s|$)", content):
-        key = content[:match.start()]
+        key = content[: match.start()]
         if re.search(r"\s#", key) or key.startswith("#"):
             return None
         if key.strip():
-            return key.strip(), content[match.end():].strip()
+            return key.strip(), content[match.end() :].strip()
     return None
 
 
@@ -212,7 +229,7 @@ class _Parser:
     def node(self, index: int, indent: int) -> tuple[Any, int]:
         line = self.lines[index]
         content = line.strip()
-        if content == "-" or content.startswith("- ") or content.startswith("-\t"):
+        if content == "-" or content.startswith(("- ", "-\t")):
             return self.sequence(index, self.indent_of(line))
         if _split_key(content) is not None:
             return self.mapping(index, self.indent_of(line))
@@ -307,12 +324,12 @@ class _Parser:
             value, position = _Flow(text, index + 1).parse_value(0)
             trailing = _strip_comment(text[position:]).strip()
             if trailing:
-                raise YamlError(f"unexpected text after a flow collection: {trailing[:30]!r}",
-                                index + 1)
+                raise YamlError(
+                    f"unexpected text after a flow collection: {trailing[:30]!r}", index + 1
+                )
             return value, end
-        if rest[0] in "&*!":
-            if rest[0] == "*" or rest[0] == "&":
-                raise YamlError("anchors and aliases are not supported", index + 1)
+        if rest[0] in "&*!" and (rest[0] == "*" or rest[0] == "&"):
+            raise YamlError("anchors and aliases are not supported", index + 1)
         plain = _strip_comment(rest).rstrip()
         index += 1
         # A plain scalar may continue on more-indented lines.
@@ -349,7 +366,7 @@ class _Parser:
             text += "\n" + self.lines[index]
             end = _find_closing_quote(text, 0, quote)
         raw = _fold_quoted(text[1:end])
-        trailing = _strip_comment(text[end + 1:]).strip()
+        trailing = _strip_comment(text[end + 1 :]).strip()
         if trailing:
             raise YamlError(f"unexpected text after a quoted scalar: {trailing[:30]!r}", index + 1)
         value = _double_quoted(raw, start + 1) if quote == '"' else raw.replace("''", "'")
@@ -470,12 +487,14 @@ class _Flow:
             end = _find_closing_quote(self.text, position, char)
             if end < 0:
                 raise YamlError("unterminated quoted scalar", self.line)
-            raw = self.text[position + 1:end]
+            raw = self.text[position + 1 : end]
             value = _double_quoted(raw, self.line) if char == '"' else raw.replace("''", "'")
             return value, end + 1
         end = position
         while end < len(self.text) and self.text[end] not in ",]}":
-            if self.text[end] == ":" and (end + 1 >= len(self.text) or self.text[end + 1] in " ,]}"):
+            if self.text[end] == ":" and (
+                end + 1 >= len(self.text) or self.text[end + 1] in " ,]}"
+            ):
                 break
             end += 1
         return _resolve_plain(self.text[position:end]), end

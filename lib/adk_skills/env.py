@@ -28,14 +28,14 @@ import re
 import shlex
 import shutil
 import subprocess
-from dataclasses import dataclass, field, asdict
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
 from . import ADK_TARGET, DEFAULT_MODEL, DEPRECATED_MODELS
 
 #: Pin used when the runner has to install ADK on the fly.
-ADK_REQUIREMENT = f'google-adk[eval]=={ADK_TARGET}.*'
+ADK_REQUIREMENT = f"google-adk[eval]=={ADK_TARGET}.*"
 
 _ENV_LINE = re.compile(r"""^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$""")
 
@@ -74,8 +74,8 @@ def _truthy(value: str | None) -> bool:
 class BackendInfo:
     """Which GenAI backend an agent is configured for, and what is missing."""
 
-    backend: str = "unknown"          # vertex | api_key | unknown
-    source: str | None = None          # the .env file the values came from
+    backend: str = "unknown"  # vertex | api_key | unknown
+    source: str | None = None  # the .env file the values came from
     project: str | None = None
     location: str | None = None
     has_api_key: bool = False
@@ -129,9 +129,14 @@ def detect_backend(agent_dir: Path | str | None, *, include_os_environ: bool = T
 
     if include_os_environ:
         for key in (
-            "GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_CLOUD_PROJECT", "GOOGLE_CLOUD_LOCATION",
-            "GOOGLE_API_KEY", "GEMINI_API_KEY", "MODEL_NAME",
-            "GOOGLE_APPLICATION_CREDENTIALS", "GOOGLE_GENAI_USE_ENTERPRISE",
+            "GOOGLE_GENAI_USE_VERTEXAI",
+            "GOOGLE_CLOUD_PROJECT",
+            "GOOGLE_CLOUD_LOCATION",
+            "GOOGLE_API_KEY",
+            "GEMINI_API_KEY",
+            "MODEL_NAME",
+            "GOOGLE_APPLICATION_CREDENTIALS",
+            "GOOGLE_GENAI_USE_ENTERPRISE",
         ):
             if os.environ.get(key):
                 merged[key] = os.environ[key]
@@ -212,18 +217,18 @@ def dotenv_value(agent_dir: Path | str | None, name: str) -> str | None:
 #: Optional environment variables worth knowing about, with what each does.
 #: None of them is needed to run evals; check_env.py reports the ones set.
 OPTIONAL_KNOBS: dict[str, str] = {
-    "ADK_SUPPRESS_EXPERIMENTAL_FEATURE_WARNINGS":
+    "ADK_SUPPRESS_EXPERIMENTAL_FEATURE_WARNINGS": (
         "silences ADK's [EXPERIMENTAL] warnings (the YAML loader's through 2.13.0, dropped "
         "in 2.14.0; the feature registry's from 2.13; 48 `@experimental` APIs still warn on "
-        "2.14.0). It does not silence the `LlmAgentConfig is deprecated` DeprecationWarning",
-    "ADK_SUPPRESS_A2A_EXPERIMENTAL_FEATURE_WARNINGS":
+        "2.14.0). It does not silence the `LlmAgentConfig is deprecated` DeprecationWarning"
+    ),
+    "ADK_SUPPRESS_A2A_EXPERIMENTAL_FEATURE_WARNINGS": (
         "silenced the A2A [EXPERIMENTAL] warnings through 2.13.0; still read but a no-op "
-        "from 2.14.0, where A2A is no longer experimental",
+        "from 2.14.0, where A2A is no longer experimental"
+    ),
     "ADK_ENABLE_SKILL_LIFECYCLE": "turns on skill lifecycles (unload_skill), experimental",
-    "ADK_TELEMETRY_SCHEMA_VERSION_OPT_IN":
-        "otel_semconv_1_36 brings back the v1 span schema from 2.13 (call_llm, llm_request)",
-    "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT":
-        "SPAN_ONLY puts prompts and responses on the v2 spans (2.13 and later)",
+    "ADK_TELEMETRY_SCHEMA_VERSION_OPT_IN": "otel_semconv_1_36 brings back the v1 span schema from 2.13 (call_llm, llm_request)",
+    "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT": "SPAN_ONLY puts prompts and responses on the v2 spans (2.13 and later)",
 }
 
 
@@ -242,7 +247,7 @@ BACKEND_REQUIREMENT = (
 #: Live API model ids: `gemini-3.8-live`, `gemini-3.8-live-extended-thinking`,
 #: `gemini-3.1-flash-live-preview`, `gemini-live-2.5-flash-native-audio`,
 #: `gemini-2.5-flash-native-audio-preview-12-2025` (adk-docs docs/live/models.md).
-_LIVE_MODEL = re.compile(r"(?:^|[-/])live(?:-|$)|native-audio", re.I)
+_LIVE_MODEL = re.compile(r"(?:^|[-/])live(?:-|$)|native-audio", re.IGNORECASE)
 
 
 def is_live_model_id(model: str | None) -> bool:
@@ -274,7 +279,7 @@ def classify_model_id(model: str | None) -> str:
 class RunnerSpec:
     """How to invoke a Python that can import `google.adk`."""
 
-    kind: str                      # explicit | venv | system | uv | missing
+    kind: str  # explicit | venv | system | uv | missing
     argv: list[str] = field(default_factory=list)
     source: str | None = None
     adk_version: str | None = None
@@ -312,20 +317,24 @@ class RunnerSpec:
 #: whether `AgentEvaluator._print_details` has main's `0cbbe7ca4` fix (ENV016).
 #: The two extra lines are best effort: a missing tabulate or an unreadable
 #: source file prints an empty value, never an error.
-_RUNNER_PROBE = "\n".join([
-    "import google.adk as a, os",
-    "print(a.version.__version__)",
-    "try:",
-    "    import importlib.metadata as m; print('tabulate=' + m.version('tabulate'))",
-    "except Exception:",
-    "    print('tabulate=')",
-    "try:",
-    "    p = os.path.join(os.path.dirname(a.__file__), 'evaluation', 'agent_evaluator.py')",
-    "    print('detail_fix=' + ('1' if 'threshold if threshold is not None else \"\"' "
-    "in open(p, encoding='utf-8').read() else '0'))",
-    "except Exception:",
-    "    print('detail_fix=')",
-])
+_RUNNER_PROBE = "\n".join(
+    [
+        "import google.adk as a, os",
+        "print(a.version.__version__)",
+        "try:",
+        "    import importlib.metadata as m; print('tabulate=' + m.version('tabulate'))",
+        "except Exception:",
+        "    print('tabulate=')",
+        "try:",
+        "    p = os.path.join(os.path.dirname(a.__file__), 'evaluation', 'agent_evaluator.py')",
+        (
+            "    print('detail_fix=' + ('1' if 'threshold if threshold is not None else \"\"' "
+            "in open(p, encoding='utf-8').read() else '0'))"
+        ),
+        "except Exception:",
+        "    print('detail_fix=')",
+    ]
+)
 
 
 @dataclass
@@ -366,7 +375,10 @@ def _probe_runner(argv: list[str], *, timeout: float = 90.0) -> RunnerProbe | No
     try:
         proc = subprocess.run(
             [*argv, "-c", _RUNNER_PROBE],
-            capture_output=True, text=True, timeout=timeout,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
         )
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -382,7 +394,9 @@ def _has_adk(argv: list[str], *, timeout: float = 90.0) -> str | None:
     return probe.adk_version if probe else None
 
 
-def candidate_pythons(agent_dir: Path | str | None, project_root: Path | str | None = None) -> list[tuple[str, list[str], str]]:
+def candidate_pythons(
+    agent_dir: Path | str | None, project_root: Path | str | None = None
+) -> list[tuple[str, list[str], str]]:
     """Interpreters worth probing, most specific first."""
     candidates: list[tuple[str, list[str], str]] = []
 
@@ -431,14 +445,21 @@ def resolve_runner(
     for kind, argv, source in candidate_pythons(agent_dir, project_root):
         if not probe:
             return RunnerSpec(
-                kind=kind, argv=argv, source=source, verified=False,
+                kind=kind,
+                argv=argv,
+                source=source,
+                verified=False,
                 note="not verified: run without --no-probe to confirm google.adk imports",
             )
         probe = _probe_runner(argv)
         if probe:
             return RunnerSpec(
-                kind=kind, argv=argv, source=source, adk_version=probe.adk_version,
-                verified=True, tabulate_version=probe.tabulate_version,
+                kind=kind,
+                argv=argv,
+                source=source,
+                adk_version=probe.adk_version,
+                verified=True,
+                tabulate_version=probe.tabulate_version,
                 detail_table_fixed=probe.detail_table_fixed,
             )
 
@@ -546,16 +567,20 @@ ENV016_FIX = (
     "or pass `print_detailed_results=False` to `AgentEvaluator.evaluate` / "
     "`evaluate_eval_set` until the runner has main's `0cbbe7ca4`"
 )
-ENV016_SOURCE = ("adk-python `0cbbe7ca4` (main after 2.15.1): evaluation/agent_evaluator.py "
-                 "(`_print_details`, `maxcolwidths=25`); tabulate 0.9.0")
+ENV016_SOURCE = (
+    "adk-python `0cbbe7ca4` (main after 2.15.1): evaluation/agent_evaluator.py "
+    "(`_print_details`, `maxcolwidths=25`); tabulate 0.9.0"
+)
 _ENV016_EFFECT = (
     "`AgentEvaluator`'s detail table (`print_detailed_results=True`, the default) raises "
     "`TypeError: NoneType takes no arguments` after scoring {when}, so the pytest eval "
     "reports that TypeError instead of its result: the real `AssertionError` with the "
     "failed cases is lost and the `output_file` CSV is not written"
 )
-_ENV016_EVERY_RUN = ("on every run since 2.10.0 (`2d428ead3`), because the always-on "
-                     "efficiency metrics have no threshold and their cell is `None`")
+_ENV016_EVERY_RUN = (
+    "on every run since 2.10.0 (`2d428ead3`), because the always-on "
+    "efficiency metrics have no threshold and their cell is `None`"
+)
 
 
 def tabulate_is_old(version: str | None) -> bool:
@@ -589,24 +614,34 @@ def detail_table_crash_finding(
     version = runner.adk_version
     if not version or not tabulate_is_old(runner.tabulate_version):
         return None
-    if runner.detail_table_fixed or runner_at_least(version, DETAIL_TABLE_FIX_AFTER, unprobed=False):
+    if runner.detail_table_fixed or runner_at_least(
+        version, DETAIL_TABLE_FIX_AFTER, unprobed=False
+    ):
         return None
     every_run = runner_at_least(version, DETAIL_TABLE_EVERY_RUN_SINCE, unprobed=False)
     head = f"tabulate {runner.tabulate_version} in the runner's environment (ADK {version}): "
     if every_run:
-        effect = _ENV016_EFFECT.format(when="on a column of `None` cells") + "; " + _ENV016_EVERY_RUN
+        effect = (
+            _ENV016_EFFECT.format(when="on a column of `None` cells") + "; " + _ENV016_EVERY_RUN
+        )
     else:
-        effect = (_ENV016_EFFECT.format(when="when a metric produces no score for any invocation")
-                  + "; from 2.10.0 (`2d428ead3`) every run hits it")
+        effect = (
+            _ENV016_EFFECT.format(when="when a metric produces no score for any invocation")
+            + "; from 2.10.0 (`2d428ead3`) every run hits it"
+        )
     severity = "warn" if every_run and (running or has_pytest_evals) else "info"
     if severity == "info" and every_run:
-        effect += ("; this project has no pytest eval suite yet, so it matters once one "
-                   "uses `AgentEvaluator`")
+        effect += (
+            "; this project has no pytest eval suite yet, so it matters once one "
+            "uses `AgentEvaluator`"
+        )
     effect += ". `adk eval` is not affected"
     python = shlex.join(runner.argv) if runner.argv else ""
     cmd = f": `{python} -m pip install 'tabulate>=0.10'`" if python else ""
     return {
-        "id": "ENV016", "severity": severity, "area": "environment",
+        "id": "ENV016",
+        "severity": severity,
+        "area": "environment",
         "message": head + effect,
         "path": path,
         "fix": ENV016_FIX.format(cmd=cmd),
@@ -628,7 +663,7 @@ def default_judge_model(backend: BackendInfo | None = None) -> str:
 _ADK_REQUIREMENT = re.compile(
     r"""google[-_]adk(?![\w-])(?:\[[^\]]*\])?\s*(?:=\s*["'])?\s*"""
     r"""((?:===?|~=|>=|<=|!=|[<>^~])\s*[\d][\w.*]*(?:\s*,\s*(?:===?|~=|>=|<=|!=|[<>^~])\s*[\d][\w.*]*)*)""",
-    re.I,
+    re.IGNORECASE,
 )
 _SPEC_CLAUSE = re.compile(r"(===?|~=|>=|<=|!=|[<>^~])\s*([\d][\w.*]*)")
 

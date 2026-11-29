@@ -92,18 +92,27 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from adk_skills.coverage import branch_count, extract_sop_rules  # noqa: E402
-from adk_skills.env import classify_model_id, detect_backend, dotenv_flag, dotenv_value  # noqa: E402
-from adk_skills.eval_config import load_config  # noqa: E402
-from adk_skills.evalset import load_evalset  # noqa: E402
-from adk_skills.layout import detect_layout  # noqa: E402
-from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport  # noqa: E402
-from adk_skills.tools_ast import (  # noqa: E402
-    LLM_AGENT_CALLS, agent_tool_memory_findings, parallel_worker_findings, cache_suite_findings,
-    compaction_suite_findings, enum_tool_arg_findings, extract_module,
-    skill_lifecycle_findings, stale_marker_findings, state_placeholder_findings,
-    mcp_prompt_argument_findings, claude_sampling_findings,
-    streaming_tool_findings, thought_grading_findings,
+from adk_skills.coverage import branch_count, extract_sop_rules
+from adk_skills.env import classify_model_id, detect_backend, dotenv_flag, dotenv_value
+from adk_skills.eval_config import load_config
+from adk_skills.evalset import load_evalset
+from adk_skills.layout import detect_layout
+from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport
+from adk_skills.tools_ast import (
+    LLM_AGENT_CALLS,
+    agent_tool_memory_findings,
+    cache_suite_findings,
+    claude_sampling_findings,
+    compaction_suite_findings,
+    enum_tool_arg_findings,
+    extract_module,
+    mcp_prompt_argument_findings,
+    parallel_worker_findings,
+    skill_lifecycle_findings,
+    stale_marker_findings,
+    state_placeholder_findings,
+    streaming_tool_findings,
+    thought_grading_findings,
 )
 
 
@@ -124,22 +133,28 @@ def _compaction_config(facts) -> dict | None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("path", nargs="?", default=".", help="agent directory or project root")
     parser.add_argument("--format", choices=("json", "md"), default="md")
     parser.add_argument("--json", action="store_const", const="json", dest="format")
     parser.add_argument("--strict", action="store_true", help="treat warnings as failures")
     parser.add_argument("--no-backend", action="store_true", help="skip the .env checks")
-    parser.add_argument("--adk-version",
-                        help="the ADK release the agent runs on, when known (e.g. 2.9.2, "
-                             "2.13.0, 2.14.1, 2.15.0, 2.15.1, main); AGT074 then says when SkillLifecycleConfig "
-                             "does not exist yet, 2.13.0 or earlier turns AGT082 into a warning "
-                             "and AGT086 into an info, and 2.15.0 or later (or main, or no "
-                             "version: the 2.15 target) relaxes AGT085, turns AGT087 into an "
-                             "info and enables AGT089; 2.14.1 or earlier keeps AGT085's error "
-                             "and AGT087's warning and silences AGT089; AGT090 is an error "
-                             "on 2.15.0 or earlier and a warning from 2.15.1 (or main, or "
-                             "no version)")
+    parser.add_argument(
+        "--adk-version",
+        help=(
+            "the ADK release the agent runs on, when known (e.g. 2.9.2, "
+            "2.13.0, 2.14.1, 2.15.0, 2.15.1, main); AGT074 then says when SkillLifecycleConfig "
+            "does not exist yet, 2.13.0 or earlier turns AGT082 into a warning "
+            "and AGT086 into an info, and 2.15.0 or later (or main, or no "
+            "version: the 2.15 target) relaxes AGT085, turns AGT087 into an "
+            "info and enables AGT089; 2.14.1 or earlier keeps AGT085's error "
+            "and AGT087's warning and silences AGT089; AGT090 is an error "
+            "on 2.15.0 or earlier and a warning from 2.15.1 (or main, or "
+            "no version)"
+        ),
+    )
     args = parser.parse_args(argv)
 
     target = Path(args.path)
@@ -160,17 +175,23 @@ def main(argv: list[str] | None = None) -> int:
     report = GapReport(subject=str(target), skill="agent-review")
 
     if layout.style == "yaml":
-        report.add("AGT050", "warn", "agent",
-                   "this is a YAML config agent: the feature flag is stable from 2.13; the "
-                   "YAML loader prints an [EXPERIMENTAL] warning through 2.13.0 (2.14.0 drops "
-                   "it) and the config classes are deprecated (`LlmAgentConfig is deprecated` "
-                   "is a DeprecationWarning on 2.14.0 too)",
-                   path=layout.agent_module_file,
-                   fix="migrate to a Python agent; `adk create` still offers YAML, but the "
-                       "config classes behind it are deprecated (AgentConfig, LlmAgentConfig). "
-                       "ADK_SUPPRESS_EXPERIMENTAL_FEATURE_WARNINGS=1 silences the loader "
-                       "warning through 2.13.0; nothing silences the DeprecationWarning",
-                   source="adk-python: agents/config_agent_utils.py")
+        report.add(
+            "AGT050",
+            "warn",
+            "agent",
+            "this is a YAML config agent: the feature flag is stable from 2.13; the "
+            "YAML loader prints an [EXPERIMENTAL] warning through 2.13.0 (2.14.0 drops "
+            "it) and the config classes are deprecated (`LlmAgentConfig is deprecated` "
+            "is a DeprecationWarning on 2.14.0 too)",
+            path=layout.agent_module_file,
+            fix=(
+                "migrate to a Python agent; `adk create` still offers YAML, but the "
+                "config classes behind it are deprecated (AgentConfig, LlmAgentConfig). "
+                "ADK_SUPPRESS_EXPERIMENTAL_FEATURE_WARNINGS=1 silences the loader "
+                "warning through 2.13.0; nothing silences the DeprecationWarning"
+            ),
+            source="adk-python: agents/config_agent_utils.py",
+        )
         report.discovered = {"layout": layout.style, "agent_dir": layout.agent_dir}
         print(report.render(args.format))
         return EXIT_FINDINGS
@@ -185,20 +206,30 @@ def main(argv: list[str] | None = None) -> int:
     # 1. loader and naming
     exports = layout.exports
     if exports and not exports.loadable:
-        report.add("AGT051", "error", "agent",
-                   "nothing loadable is exported: ADK looks for `app`, then `root_agent`, "
-                   "then `get_agent_async`",
-                   path=layout.agent_module_file,
-                   source="adk-python: cli/utils/agent_loader.py")
+        report.add(
+            "AGT051",
+            "error",
+            "agent",
+            "nothing loadable is exported: ADK looks for `app`, then `root_agent`, "
+            "then `get_agent_async`",
+            path=layout.agent_module_file,
+            source="adk-python: cli/utils/agent_loader.py",
+        )
     mismatch = layout.app_name_mismatch()
     if mismatch:
         declared, directory = mismatch
-        report.add("ENV013", "warn", "agent",
-                   f'App(name="{declared}") does not match the agent directory "{directory}"',
-                   path=layout.agent_module_file,
-                   fix=f"`app:` state, memory and the results file all use \"{directory}\"; "
-                       "rename one so the two agree",
-                   source="adk-python: runners.py")
+        report.add(
+            "ENV013",
+            "warn",
+            "agent",
+            f'App(name="{declared}") does not match the agent directory "{directory}"',
+            path=layout.agent_module_file,
+            fix=(
+                f'`app:` state, memory and the results file all use "{directory}"; '
+                "rename one so the two agree"
+            ),
+            source="adk-python: runners.py",
+        )
     name_finding = layout.app_dir_name_finding() if layout.is_agent else None
     if name_finding:
         report.add(**name_finding)
@@ -209,28 +240,46 @@ def main(argv: list[str] | None = None) -> int:
     dynamic = bool(agent and getattr(agent, "instruction_is_dynamic", False))
     llm_root = bool(agent and agent.call in LLM_AGENT_CALLS)
     if dynamic:
-        report.add("AGT054", "info", "agent",
-                   "the instruction is built at runtime (an InstructionProvider); rule "
-                   "coverage cannot be read statically", path=agent.file)
+        report.add(
+            "AGT054",
+            "info",
+            "agent",
+            "the instruction is built at runtime (an InstructionProvider); rule "
+            "coverage cannot be read statically",
+            path=agent.file,
+        )
     elif llm_root and (agent.has_instruction or agent.has_static_instruction) and not rules:
-        report.add("AGT052", "warn", "agent",
-                   "the instruction contains no testable rule",
-                   path=agent.file,
-                   fix="state the order of operations and the refusals explicitly; each one "
-                       "becomes an eval case and a restraint rubric")
+        report.add(
+            "AGT052",
+            "warn",
+            "agent",
+            "the instruction contains no testable rule",
+            path=agent.file,
+            fix=(
+                "state the order of operations and the refusals explicitly; each one "
+                "becomes an eval case and a restraint rubric"
+            ),
+        )
     elif llm_root and branches == 0 and rules:
-        report.add("AGT053", "info", "agent",
-                   "the instruction has no conditional or prohibition, so there is only one "
-                   "path to test",
-                   path=agent.file,
-                   fix="if the agent should ever refuse, say so in the instruction")
+        report.add(
+            "AGT053",
+            "info",
+            "agent",
+            "the instruction has no conditional or prohibition, so there is only one path to test",
+            path=agent.file,
+            fix="if the agent should ever refuse, say so in the instruction",
+        )
 
     # 3. agent configuration: max_parallel_workers is not an LlmAgent field through 2.14.1
     report.extend(parallel_worker_findings(facts, adk_version=args.adk_version))
     # 4. tool contracts: Enum-annotated parameters arrive as members from 2.14.0
-    report.extend(enum_tool_arg_findings(
-        facts, adk_version=args.adk_version,
-        arg_validation=dotenv_flag(layout.agent_dir, "ADK_ENABLE_FUNCTION_TOOL_ARG_VALIDATION")))
+    report.extend(
+        enum_tool_arg_findings(
+            facts,
+            adk_version=args.adk_version,
+            arg_validation=dotenv_flag(layout.agent_dir, "ADK_ENABLE_FUNCTION_TOOL_ARG_VALIDATION"),
+        )
+    )
     # 6. caching against the suite: a cache only shows up from turn two
     docs = [load_evalset(path).doc for path in layout.evalsets]
     report.extend(cache_suite_findings(facts, docs))
@@ -247,44 +296,67 @@ def main(argv: list[str] | None = None) -> int:
     # 13. state keys: a required placeholder nothing writes raises KeyError
     report.extend(state_placeholder_findings(facts, docs, layout.agent_dir))
     # 11. skills: lifecycle modes lean on an experimental flag for unload_skill
-    report.extend(skill_lifecycle_findings(
-        facts, env_enabled=dotenv_flag(layout.agent_dir, "ADK_ENABLE_SKILL_LIFECYCLE"),
-        adk_version=args.adk_version))
+    report.extend(
+        skill_lifecycle_findings(
+            facts,
+            env_enabled=dotenv_flag(layout.agent_dir, "ADK_ENABLE_SKILL_LIFECYCLE"),
+            adk_version=args.adk_version,
+        )
+    )
 
     # 14. streaming tools: an async generator streams only under run_live
     loaded_configs = [load_config(path) for path in layout.configs]
     configs = [loaded.doc for loaded in loaded_configs]
-    report.extend(streaming_tool_findings(
-        facts, configs, env_model=dotenv_value(layout.agent_dir, "MODEL_NAME")))
+    report.extend(
+        streaming_tool_findings(
+            facts, configs, env_model=dotenv_value(layout.agent_dir, "MODEL_NAME")
+        )
+    )
     # 2. model policy: thoughts in the response, graded by an LLM judge through 2.14.1
-    report.extend(thought_grading_findings(facts, loaded_configs,
-                                           adk_version=args.adk_version))
+    report.extend(thought_grading_findings(facts, loaded_configs, adk_version=args.adk_version))
 
     if not layout.evalsets:
-        report.add_gap("GAP-EVALSET", "No evalset",
-                       "nothing states what this agent is supposed to do",
-                       "write the first cases with /adk:eval-create")
+        report.add_gap(
+            "GAP-EVALSET",
+            "No evalset",
+            "nothing states what this agent is supposed to do",
+            "write the first cases with /adk:eval-create",
+        )
 
     # 8. environment
     backend = None
     if not args.no_backend:
         backend = detect_backend(layout.agent_dir)
         if backend.backend == "unknown":
-            report.add("ENV003", "warn", "environment",
-                       "no GenAI backend configured for this agent",
-                       fix="set GOOGLE_GENAI_USE_VERTEXAI=TRUE with GOOGLE_CLOUD_PROJECT and "
-                           "GOOGLE_CLOUD_LOCATION in the agent's .env, or GOOGLE_API_KEY; an AnthropicLlm "
-                           "model reads ANTHROPIC_API_KEY, Claude on Vertex AI needs "
-                           "GOOGLE_CLOUD_PROJECT and GOOGLE_CLOUD_LOCATION")
+            report.add(
+                "ENV003",
+                "warn",
+                "environment",
+                "no GenAI backend configured for this agent",
+                fix=(
+                    "set GOOGLE_GENAI_USE_VERTEXAI=TRUE with GOOGLE_CLOUD_PROJECT and "
+                    "GOOGLE_CLOUD_LOCATION in the agent's .env, or GOOGLE_API_KEY; an AnthropicLlm "
+                    "model reads ANTHROPIC_API_KEY, Claude on Vertex AI needs "
+                    "GOOGLE_CLOUD_PROJECT and GOOGLE_CLOUD_LOCATION"
+                ),
+            )
         elif backend.missing:
-            report.add("ENV004", "error", "environment",
-                       f"backend is {backend.backend} but missing: {', '.join(backend.missing)}",
-                       fix="add the missing variables to the agent's .env")
+            report.add(
+                "ENV004",
+                "error",
+                "environment",
+                f"backend is {backend.backend} but missing: {', '.join(backend.missing)}",
+                fix="add the missing variables to the agent's .env",
+            )
         if agent and agent.model_from_env and not backend.model_name:
-            report.add("ENV006", "info", "environment",
-                       "the agent reads its model from the environment, and MODEL_NAME is not "
-                       "set here, so the code default applies",
-                       fix="set MODEL_NAME in .env to be explicit")
+            report.add(
+                "ENV006",
+                "info",
+                "environment",
+                "the agent reads its model from the environment, and MODEL_NAME is not "
+                "set here, so the code default applies",
+                fix="set MODEL_NAME in .env to be explicit",
+            )
 
     report.discovered = {
         "layout": layout.style,
@@ -313,10 +385,15 @@ def main(argv: list[str] | None = None) -> int:
         "events_compaction_config": _compaction_config(facts),
         "skills": [skill.to_dict() for skill in facts.skills],
         "skill_toolsets": [
-            {"var": t.label, "discovery_mode": t.discovery_mode or "LAZY",
-             "lifecycle_config": t.lifecycle_config, "registry": t.registry,
-             "skills_unresolved": t.skills_unresolved,
-             "unresolved_reason": t.unresolved_reason, "tools": t.tool_names}
+            {
+                "var": t.label,
+                "discovery_mode": t.discovery_mode or "LAZY",
+                "lifecycle_config": t.lifecycle_config,
+                "registry": t.registry,
+                "skills_unresolved": t.skills_unresolved,
+                "unresolved_reason": t.unresolved_reason,
+                "tools": t.tool_names,
+            }
             for t in facts.skill_toolsets
         ],
         "sop_rules": len(rules),

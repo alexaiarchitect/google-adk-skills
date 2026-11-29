@@ -1,17 +1,21 @@
 """Backend detection, model policy, and runner resolution."""
 
-import os
-
 from adk_skills import ADK_MIN_SUPPORTED, ADK_TARGET
 from adk_skills.env import (
-    ADK_REQUIREMENT, classify_model_id, default_judge_model, detect_backend, read_dotenv,
-    resolve_runner, version_at_least, version_is_supported,
+    ADK_REQUIREMENT,
+    classify_model_id,
+    default_judge_model,
+    detect_backend,
+    read_dotenv,
+    resolve_runner,
+    version_at_least,
+    version_is_supported,
 )
 
 
 def test_dotenv_parsing_handles_quotes_exports_and_comments(tmp_path):
     (tmp_path / ".env").write_text(
-        '# a comment\n'
+        "# a comment\n"
         'export GOOGLE_CLOUD_PROJECT="my-project"\n'
         "GOOGLE_CLOUD_LOCATION=us-central1  # trailing comment\n"
         "EMPTY=\n"
@@ -77,9 +81,7 @@ def test_env_example_is_noticed_but_never_treated_as_configuration(tmp_path):
     (tmp_path / ".env.example").write_text("GOOGLE_API_KEY=replace-me\n")
     backend = detect_backend(tmp_path, include_os_environ=False)
     assert backend.has_api_key is False
-    assert backend.example_files and all(
-        p.endswith(".env.example") for p in backend.example_files
-    )
+    assert backend.example_files and all(p.endswith(".env.example") for p in backend.example_files)
     assert backend.env_files == [], "an example is documentation, never configuration"
 
 
@@ -141,11 +143,11 @@ def test_the_oldest_supported_release_is_still_supported():
 
 
 def test_the_install_pin_follows_the_targeted_release():
-    assert ADK_REQUIREMENT == f'google-adk[eval]=={ADK_TARGET}.*'
+    assert ADK_REQUIREMENT == f"google-adk[eval]=={ADK_TARGET}.*"
 
 
 def test_versions_compare_per_component_not_as_strings():
-    """"2.9.2" < "2.10.0" is what a string comparison gets backwards, and that
+    """ "2.9.2" < "2.10.0" is what a string comparison gets backwards, and that
     pair is exactly the one every 2.10-only behaviour turns on."""
     assert version_at_least("2.10.0", "2.10") is True
     assert version_at_least("2.10.1", "2.10") is True
@@ -159,7 +161,9 @@ def test_explicit_adk_python_is_probed_first(tmp_path, fixtures, monkeypatch):
     monkeypatch.setenv("ADK_PYTHON", str(fixtures / "bin" / "fake_adk.py"))
     runner = resolve_runner(tmp_path)
     assert runner.kind == "explicit"
-    assert runner.adk_version == f"{ADK_TARGET}.1", "the stand-in reports the targeted release (2.15.1)"
+    assert runner.adk_version == f"{ADK_TARGET}.1", (
+        "the stand-in reports the targeted release (2.15.1)"
+    )
     assert runner.verified is True
 
 

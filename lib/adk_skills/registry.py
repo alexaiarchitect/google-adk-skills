@@ -58,7 +58,9 @@ def load_registry(path: Path | str) -> dict[str, Any] | None:
     return data
 
 
-def frozen_suites_for(evalset: Path | str, registry: Path | str | None = None) -> tuple[list[str], str | None]:
+def frozen_suites_for(
+    evalset: Path | str, registry: Path | str | None = None
+) -> tuple[list[str], str | None]:
     """(names of frozen suites that include `evalset`, the registry consulted)."""
     target = Path(evalset).resolve()
     registry_path = Path(registry) if registry else find_registry(target)

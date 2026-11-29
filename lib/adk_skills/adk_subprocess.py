@@ -22,18 +22,19 @@ import os
 import re
 import subprocess
 import time
-from dataclasses import dataclass, field, asdict
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 from .env import RunnerSpec, resolve_runner
 from .results import RESULT_SUFFIX, RunResult, parse_result
 
-SUMMARY_PASSED = re.compile(r"Tests?\s+passed:\s*(\d+)", re.I)
-SUMMARY_FAILED = re.compile(r"Tests?\s+failed:\s*(\d+)", re.I)
+SUMMARY_PASSED = re.compile(r"Tests?\s+passed:\s*(\d+)", re.IGNORECASE)
+SUMMARY_FAILED = re.compile(r"Tests?\s+failed:\s*(\d+)", re.IGNORECASE)
 SUMMARY_SET = re.compile(r"^\s*([A-Za-z0-9_./:-]+):\s*$")
 
-MISSING_EVAL_EXTRA = re.compile(r"google-adk\[eval\]|eval dependencies|MISSING_EVAL", re.I)
+MISSING_EVAL_EXTRA = re.compile(r"google-adk\[eval\]|eval dependencies|MISSING_EVAL", re.IGNORECASE)
 
 DEFAULT_TIMEOUT = 1800.0
 
@@ -90,22 +91,32 @@ def run_command(
             text=True,
             timeout=timeout,
             env=merged,
+            check=False,
         )
     except subprocess.TimeoutExpired as exc:
         return CommandOutcome(
-            argv=list(argv), returncode=124,
+            argv=list(argv),
+            returncode=124,
             stdout=exc.stdout.decode() if isinstance(exc.stdout, bytes) else (exc.stdout or ""),
             stderr=f"timed out after {timeout:g}s",
-            duration=time.monotonic() - started, timed_out=True,
+            duration=time.monotonic() - started,
+            timed_out=True,
             cwd=str(cwd) if cwd else None,
         )
     except OSError as exc:
-        return CommandOutcome(argv=list(argv), returncode=127, stderr=str(exc),
-                              duration=time.monotonic() - started,
-                              cwd=str(cwd) if cwd else None)
+        return CommandOutcome(
+            argv=list(argv),
+            returncode=127,
+            stderr=str(exc),
+            duration=time.monotonic() - started,
+            cwd=str(cwd) if cwd else None,
+        )
     return CommandOutcome(
-        argv=list(argv), returncode=proc.returncode, stdout=proc.stdout or "",
-        stderr=proc.stderr or "", duration=time.monotonic() - started,
+        argv=list(argv),
+        returncode=proc.returncode,
+        stdout=proc.stdout or "",
+        stderr=proc.stderr or "",
+        duration=time.monotonic() - started,
         cwd=str(cwd) if cwd else None,
     )
 
@@ -197,10 +208,7 @@ def _snapshot_results(agent_dir: Path) -> dict[str, float]:
     history = agent_dir / ".adk" / "eval_history"
     if not history.is_dir():
         return {}
-    return {
-        str(path): path.stat().st_mtime
-        for path in history.glob(f"*{RESULT_SUFFIX}")
-    }
+    return {str(path): path.stat().st_mtime for path in history.glob(f"*{RESULT_SUFFIX}")}
 
 
 def run_adk_eval(
@@ -253,14 +261,17 @@ def run_adk_eval(
     after = _snapshot_results(agent)
 
     outcome = EvalOutcome(command=command)
-    outcome.missing_eval_extra = bool(MISSING_EVAL_EXTRA.search(command.combined)) and not command.ok
+    outcome.missing_eval_extra = (
+        bool(MISSING_EVAL_EXTRA.search(command.combined)) and not command.ok
+    )
 
     summary = parse_summary(command.combined)
     outcome.passed = summary["passed"]
     outcome.failed = summary["failed"]
 
     fresh = [
-        path for path, mtime in sorted(after.items(), key=lambda kv: kv[1])
+        path
+        for path, mtime in sorted(after.items(), key=lambda kv: kv[1])
         if path not in before or mtime > before[path]
     ]
     outcome.new_result_files = fresh
@@ -291,7 +302,9 @@ def run_pytest(
     `AgentEvaluator` asserts on failure, so pytest's exit code is a real gate.
     """
     runner = runner or resolve_runner(cwd)
-    return run_command([*runner.python_argv(), "-m", "pytest", *args], cwd=cwd, timeout=timeout, env=env)
+    return run_command(
+        [*runner.python_argv(), "-m", "pytest", *args], cwd=cwd, timeout=timeout, env=env
+    )
 
 
 def run_adk_run_jsonl(
@@ -311,7 +324,9 @@ def run_adk_run_jsonl(
     agent = Path(agent_dir).resolve()
     runner = runner or resolve_runner(agent, agent.parent)
     args = ["run", str(agent), "--jsonl", *extra_args, prompt]
-    return run_command(build_adk_cmd(runner, args), cwd=Path(cwd) if cwd else agent.parent, timeout=timeout)
+    return run_command(
+        build_adk_cmd(runner, args), cwd=Path(cwd) if cwd else agent.parent, timeout=timeout
+    )
 
 
 def run_adk(

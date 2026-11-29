@@ -14,3 +14,27 @@ addopts = "-q"
 filterwarnings = ["error::DeprecationWarning"]
 # pytest-asyncio (present in the 2.14 verification venv) warns at load without this.
 asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+# Fixture line numbers are asserted by tests and the severity matrices; the
+# scaffold templates, eval workspaces and working notes are not plugin code; the
+# reference pages' code blocks are laid out for a 250-line budget, not for ruff.
+extend-exclude = ["tests/fixtures", "skills/*/assets", "evals", ".dev", ".venvs", "*.md"]
+# Apply the excludes to paths passed explicitly too (the pre-commit hook does).
+force-exclude = true
+
+[tool.ruff.lint]
+# The rule set is ruff 0.17's default selection; nothing is added to it.
+ignore = [
+    "FLY002",  # "\n".join over a list of source lines is how the embedded runner probe stays readable
+]
+
+[tool.ruff.lint.per-file-ignores]
+# ast.literal_eval / ast.unparse on third-party source can raise almost anything
+# (ValueError, TypeError, SyntaxError, RecursionError, MemoryError); any failure
+# means "not a literal", so the broad catch and the bare pass are deliberate.
+"lib/adk_skills/{layout,tools_ast}.py" = ["BLE001", "S110"]
+# The test executes a generated helper function, extracted by ast, on purpose.
+"tests/skills/test_caching_and_compare.py" = ["S102"]

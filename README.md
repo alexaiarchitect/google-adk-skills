@@ -310,6 +310,14 @@ Scripts are exercised as subprocesses, the way a skill runs them. ADK-backed
 scripts run against a fake interpreter in `tests/fixtures/bin/`, so the suite
 needs no network and no credentials.
 
+CI comes from [alexaiarchitect/plugin-ci](https://github.com/alexaiarchitect/plugin-ci)
+(reusable workflows pinned by commit in `.github/workflows/ci.yml`): pytest on
+Ubuntu and macOS, `claude plugin validate --strict`, ruff, shellcheck and shfmt,
+actionlint and zizmor, the pre-commit hooks in `.pre-commit-config.yaml`, Cisco
+skill-scanner over `skills/` (`.skill-scanner-policy.yaml` holds the scoped
+suppressions, each with a reason and an expiry) and gitleaks over the history.
+Locally: `pip install pre-commit pytest && pre-commit install`.
+
 ## Attribution
 
 ADK behaviour is cited from `google/adk-python`, `google/adk-docs` and

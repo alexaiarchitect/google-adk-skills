@@ -17,8 +17,13 @@ KEYS = {"id", "severity", "area", "message", "path", "fix", "source"}
 @pytest.fixture
 def fake(fixtures, monkeypatch):
     monkeypatch.setenv("ADK_PYTHON", str(fixtures / "bin" / "fake_adk.py"))
-    for name in ("FAKE_ADK_VERSION", "FAKE_TABULATE", "FAKE_DETAIL_FIX",
-                 "FAKE_ADK_PYTEST_TABULATE_CRASH", "FAKE_ADK_PYTEST_RETURNCODE"):
+    for name in (
+        "FAKE_ADK_VERSION",
+        "FAKE_TABULATE",
+        "FAKE_DETAIL_FIX",
+        "FAKE_ADK_PYTEST_TABULATE_CRASH",
+        "FAKE_ADK_PYTEST_RETURNCODE",
+    ):
         monkeypatch.delenv(name, raising=False)
     return monkeypatch
 
@@ -27,16 +32,20 @@ def _env016(result):
     return [f for f in json.loads(result.stdout)["findings"] if f["id"] == "ENV016"]
 
 
-@pytest.mark.parametrize("agent, env, expected", [
-    ("recipes_good", {"FAKE_TABULATE": "0.9.0"}, ["warn"]),
-    ("recipes_good", {"FAKE_TABULATE": "0.9.0", "FAKE_DETAIL_FIX": "1"}, []),
-    ("recipes_good", {"FAKE_TABULATE": "0.9.0", "FAKE_ADK_VERSION": "2.9.2"}, ["info"]),
-    ("flat_good", {"FAKE_TABULATE": "0.9.0"}, ["info"]),
-    ("recipes_good", {}, []),
-    ("recipes_good", {"FAKE_TABULATE": "0.10.0"}, []),
-    ("recipes_good", {"FAKE_TABULATE": ""}, []),
-    ("recipes_good", {"FAKE_TABULATE": "0.9.0", "FAKE_ADK_VERSION": "main"}, []),
-], ids=["warn", "fix", "2.9.2-info", "no-pytest-info", "default", "0.10", "absent", "main"])
+@pytest.mark.parametrize(
+    "agent, env, expected",
+    [
+        ("recipes_good", {"FAKE_TABULATE": "0.9.0"}, ["warn"]),
+        ("recipes_good", {"FAKE_TABULATE": "0.9.0", "FAKE_DETAIL_FIX": "1"}, []),
+        ("recipes_good", {"FAKE_TABULATE": "0.9.0", "FAKE_ADK_VERSION": "2.9.2"}, ["info"]),
+        ("flat_good", {"FAKE_TABULATE": "0.9.0"}, ["info"]),
+        ("recipes_good", {}, []),
+        ("recipes_good", {"FAKE_TABULATE": "0.10.0"}, []),
+        ("recipes_good", {"FAKE_TABULATE": ""}, []),
+        ("recipes_good", {"FAKE_TABULATE": "0.9.0", "FAKE_ADK_VERSION": "main"}, []),
+    ],
+    ids=["warn", "fix", "2.9.2-info", "no-pytest-info", "default", "0.10", "absent", "main"],
+)
 def test_discover_env016_matrix(run_script, agent_dir, fake, agent, env, expected):
     for key, value in env.items():
         fake.setenv(key, value)
@@ -47,7 +56,8 @@ def test_discover_env016_matrix(run_script, agent_dir, fake, agent, env, expecte
         assert set(finding) >= KEYS - {"path"} and finding["area"] == "environment"
         assert "`TypeError: NoneType takes no arguments`" in finding["message"]
         assert finding["fix"].startswith(
-            "pip install 'tabulate>=0.10' (0.10.0 was released 2026-03-04) in the runner's environment")
+            "pip install 'tabulate>=0.10' (0.10.0 was released 2026-03-04) in the runner's environment"
+        )
         assert "`0cbbe7ca4`" in finding["fix"]
     if expected == ["warn"]:
         assert found[0]["path"].endswith("test_eval.py")
@@ -62,7 +72,9 @@ def test_run_pytest_eval_warns_before_running(run_script, tmp_agent, fake):
     fake.setenv("FAKE_TABULATE", "0.9.0")
     result = run_script(PYTEST_EVAL, tmp_agent("recipes_good"))
     assert result.returncode == 0, result.combined
-    assert "warning: ENV016 tabulate 0.9.0 in the runner's environment (ADK 2.15.1)" in result.stderr
+    assert (
+        "warning: ENV016 tabulate 0.9.0 in the runner's environment (ADK 2.15.1)" in result.stderr
+    )
     assert "  fix: pip install 'tabulate>=0.10'" in result.stderr
 
 
@@ -82,17 +94,22 @@ def test_run_pytest_eval_silent(run_script, tmp_agent, fake, env):
     assert result.returncode == 0 and "ENV016" not in result.combined
 
 
-def test_run_pytest_eval_diagnoses_the_crash_and_keeps_pytest_exit_code(run_script, tmp_agent, fake):
+def test_run_pytest_eval_diagnoses_the_crash_and_keeps_pytest_exit_code(
+    run_script, tmp_agent, fake
+):
     fake.setenv("FAKE_ADK_PYTEST_TABULATE_CRASH", "1")
     fake.setenv("FAKE_ADK_PYTEST_RETURNCODE", "1")
     result = run_script(PYTEST_EVAL, tmp_agent("recipes_good"))
     assert result.returncode == 1
-    assert "note: ENV016 the `TypeError: NoneType takes no arguments` above comes from " \
-           "tabulate < 0.10" in result.stderr
+    assert (
+        "note: ENV016 the `TypeError: NoneType takes no arguments` above comes from "
+        "tabulate < 0.10" in result.stderr
+    )
 
 
-@pytest.mark.parametrize("extra", [["--dry-run"], ["--dry-run", "--detailed"],
-                                   ["--dry-run", "--print-detailed-results"]])
+@pytest.mark.parametrize(
+    "extra", [["--dry-run"], ["--dry-run", "--detailed"], ["--dry-run", "--print-detailed-results"]]
+)
 def test_run_evals_never_mentions_env016(run_script, agent_dir, fake, extra):
     fake.setenv("FAKE_TABULATE", "0.9.0")
     result = run_script(RUN, agent_dir("recipes_good"), *extra)
@@ -113,19 +130,26 @@ def test_check_env_reports_tabulate(run_script, agent_dir, fake):
 
 # -- templates ------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("template", [
-    "skills/eval-run/assets/templates/test_eval.py.tmpl",
-    "skills/agent-create/assets/templates/recipes/tests/eval/test_eval.py.tmpl",
-])
+
+@pytest.mark.parametrize(
+    "template",
+    [
+        "skills/eval-run/assets/templates/test_eval.py.tmpl",
+        "skills/agent-create/assets/templates/recipes/tests/eval/test_eval.py.tmpl",
+    ],
+)
 def test_test_eval_template_keeps_the_table_and_names_tabulate(plugin_root, template):
     text = (plugin_root / template).read_text(encoding="utf-8")
     assert "print_detailed_results=True," in text
-    assert "# Needs tabulate>=0.10 on ADK 2.10.0-2.15.1, or this table raises TypeError " \
-           "(ENV016)." in text
+    assert (
+        "# Needs tabulate>=0.10 on ADK 2.10.0-2.15.1, or this table raises TypeError "
+        "(ENV016)." in text
+    )
 
 
 def test_recipes_dependencies_pin_tabulate(plugin_root):
     base = plugin_root / "skills/agent-create/assets/templates/recipes"
     assert '"tabulate>=0.10",' in (base / "pyproject.toml.tmpl").read_text(encoding="utf-8")
-    assert '"google-adk[eval]>=2.15,<3" "tabulate>=0.10" pytest' in \
-        (base / "README.md.tmpl").read_text(encoding="utf-8")
+    assert '"google-adk[eval]>=2.15,<3" "tabulate>=0.10" pytest' in (
+        base / "README.md.tmpl"
+    ).read_text(encoding="utf-8")

@@ -44,14 +44,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from adk_skills.layout import detect_layout  # noqa: E402
-from adk_skills.passk import DEFAULT_KS, RUN_GUIDANCE, aggregate  # noqa: E402
-from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE  # noqa: E402
-from adk_skills.results import find_result_files, group_runs, result_identity  # noqa: E402
+from adk_skills.layout import detect_layout
+from adk_skills.passk import DEFAULT_KS, RUN_GUIDANCE, aggregate
+from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE
+from adk_skills.results import find_result_files, group_runs, result_identity
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("path", nargs="?", default=".", help="agent dir, project, or history dir")
     parser.add_argument("--dir", help="an eval_history directory")
     parser.add_argument("--evalset", help="eval set id (required when several are present)")
@@ -79,15 +81,17 @@ def main(argv: list[str] | None = None) -> int:
         present = {result_identity(path).get("eval_set_id") for path in files}
         present.discard(None)
         if len(present) > 1:
-            print(f"error: several eval sets here ({', '.join(sorted(present))}); "
-                  "pass --evalset", file=sys.stderr)
+            print(
+                f"error: several eval sets here ({', '.join(sorted(present))}); pass --evalset",
+                file=sys.stderr,
+            )
             return EXIT_USAGE
         eval_set_id = next(iter(present), None)
 
     runs = group_runs(files, eval_set_id=eval_set_id)
     runs = [run for run in runs if run.ok]
     if args.last:
-        runs = runs[-args.last:]
+        runs = runs[-args.last :]
     if not runs:
         print(f"error: no readable runs for {eval_set_id!r}", file=sys.stderr)
         return EXIT_USAGE
@@ -106,17 +110,23 @@ def main(argv: list[str] | None = None) -> int:
         print(report.to_md())
         print()
         if report.unreliable:
-            print("Read `pass@1` as production behaviour: one attempt per request. A case at "
-                  "0.40 fails three requests in five, whatever `pass@5` says.")
+            print(
+                "Read `pass@1` as production behaviour: one attempt per request. A case at "
+                "0.40 fails three requests in five, whatever `pass@5` says."
+            )
             print()
             print("Next:")
-            print("  - take the weakest case to /adk:agent-debug: a case that sometimes passes "
-                  "is a different diagnosis from one that never does")
+            print(
+                "  - take the weakest case to /adk:agent-debug: a case that sometimes passes "
+                "is a different diagnosis from one that never does"
+            )
             print("  - after a fix, re-run and compare, rather than trusting one green run")
         else:
-            print(f"Every case is reliable over {report.runs} run(s). For a release decision, "
-                  f"{RUN_GUIDANCE['qualification']} runs distinguish 95% from 99%; "
-                  f"{report.runs} cannot.")
+            print(
+                f"Every case is reliable over {report.runs} run(s). For a release decision, "
+                f"{RUN_GUIDANCE['qualification']} runs distinguish 95% from 99%; "
+                f"{report.runs} cannot."
+            )
 
     return EXIT_OK if report.all_reliable else EXIT_FINDINGS
 

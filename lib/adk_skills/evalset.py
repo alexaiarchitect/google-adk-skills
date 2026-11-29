@@ -56,11 +56,12 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
-from .report import Finding, GapReport
+from .report import GapReport
 
 #: `local_eval_sets_manager` enforces this when writing an eval set.
 EVAL_SET_ID_RE = re.compile(r"^[a-zA-Z0-9_]+$")
@@ -68,28 +69,54 @@ EVAL_SET_ID_RE = re.compile(r"^[a-zA-Z0-9_]+$")
 #: Subtrees whose keys belong to the user's tools or state, never to ADK.
 #: `per_arg_matchers` (an eval config's `tool_parameter_match.args_matcher`) is
 #: keyed by the tool's own argument names.
-OPAQUE_KEYS = frozenset({
-    "args", "state", "response", "final_session_state", "metadata", "labels",
-    "environment_data", "custom_metadata", "per_arg_matchers",
-})
+OPAQUE_KEYS = frozenset(
+    {
+        "args",
+        "state",
+        "response",
+        "final_session_state",
+        "metadata",
+        "labels",
+        "environment_data",
+        "custom_metadata",
+        "per_arg_matchers",
+    }
+)
 
 #: Structural fields, snake_case. `EvalSet` is a plain BaseModel, so extras are
 #: dropped silently: a typo here changes nothing and says nothing.
-EVAL_SET_KEYS = frozenset({"eval_set_id", "name", "description", "eval_cases", "creation_timestamp"})
+EVAL_SET_KEYS = frozenset(
+    {"eval_set_id", "name", "description", "eval_cases", "creation_timestamp"}
+)
 #: `EvalCase` and `SessionInput` are `extra="allow"`, so extras survive
 #: round-tripping and are equally silent.
-EVAL_CASE_KEYS = frozenset({
-    "eval_id", "conversation", "conversation_scenario", "session_input",
-    "creation_timestamp", "rubrics", "final_session_state",
-})
+EVAL_CASE_KEYS = frozenset(
+    {
+        "eval_id",
+        "conversation",
+        "conversation_scenario",
+        "session_input",
+        "creation_timestamp",
+        "rubrics",
+        "final_session_state",
+    }
+)
 #: The four models below are `extra="forbid"`: an unrecognized key raises at
 #: load, so these are errors rather than notes.
 #: `duration` is 2.10 only; it is accepted here because a case captured from a
 #: 2.10 run carries it, and a 2.9 runner is the one that would reject it.
-INVOCATION_KEYS = frozenset({
-    "invocation_id", "user_content", "final_response", "intermediate_data",
-    "creation_timestamp", "duration", "rubrics", "app_details",
-})
+INVOCATION_KEYS = frozenset(
+    {
+        "invocation_id",
+        "user_content",
+        "final_response",
+        "intermediate_data",
+        "creation_timestamp",
+        "duration",
+        "rubrics",
+        "app_details",
+    }
+)
 #: `Invocation` fields that only exist from this release on, so a finding can say
 #: which runner would refuse the file.
 INVOCATION_KEYS_SINCE = {"duration": "2.10"}
@@ -99,19 +126,33 @@ INVOCATION_KEYS_SINCE = {"duration": "2.10"}
 #: match neither member, so that is an error rather than a merge. Both lists are
 #: revisited per ADK release rather than padded for forward compatibility: adding
 #: a key ADK has not shipped turns a load-time ValidationError into silence.
-INTERMEDIATE_DATA_KEYS = frozenset({
-    "tool_uses", "tool_responses", "intermediate_responses",
-})
+INTERMEDIATE_DATA_KEYS = frozenset(
+    {
+        "tool_uses",
+        "tool_responses",
+        "intermediate_responses",
+    }
+)
 INVOCATION_EVENTS_KEYS = frozenset({"invocation_events"})
 #: `InvocationEvent`, for reference: `usage_metadata` and `model_version` are new
 #: in 2.10, and 2.10 sets `extra="ignore"` on this model alone (2.9.2 forbade
 #: extras), which is why nothing here is validated strictly.
-INVOCATION_EVENT_KEYS = frozenset({
-    "author", "content", "grounding_metadata", "usage_metadata", "model_version",
-})
-CONVERSATION_SCENARIO_KEYS = frozenset({
-    "starting_prompt", "conversation_plan", "user_persona",
-})
+INVOCATION_EVENT_KEYS = frozenset(
+    {
+        "author",
+        "content",
+        "grounding_metadata",
+        "usage_metadata",
+        "model_version",
+    }
+)
+CONVERSATION_SCENARIO_KEYS = frozenset(
+    {
+        "starting_prompt",
+        "conversation_plan",
+        "user_persona",
+    }
+)
 RUBRIC_KEYS = frozenset({"rubric_id", "rubric_content", "type", "description"})
 
 #: Rubric `type` values each rubric-based criterion accepts.
@@ -188,6 +229,7 @@ def key_style(value: Any) -> set[str]:
 # loading
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class LoadedEvalSet:
     path: str
@@ -196,7 +238,7 @@ class LoadedEvalSet:
     #: instead of silently scoring the project as having none.
     doc: Any
     raw: Any
-    fmt: str                    # evalset | legacy | invalid
+    fmt: str  # evalset | legacy | invalid
     styles: set[str] = field(default_factory=set)
     error: str | None = None
     #: wrapped | flat | None - which legacy shape the raw list was in.
@@ -256,19 +298,26 @@ def load_evalset(path: Path | str) -> LoadedEvalSet:
         shape = legacy_shape(raw)
         stem = target.name.replace(".test.json", "").replace(".evalset.json", "")
         migrated = migrate_legacy(raw, eval_set_id=sanitize_eval_set_id(stem))
-        return LoadedEvalSet(str(target), migrated, raw, "legacy", styles,
-                             legacy_shape=shape)
+        return LoadedEvalSet(str(target), migrated, raw, "legacy", styles, legacy_shape=shape)
     if not isinstance(raw, dict):
-        return LoadedEvalSet(str(target), None, raw, "invalid", styles,
-                             error="top level must be an object (eval set) or a list (legacy)")
+        return LoadedEvalSet(
+            str(target),
+            None,
+            raw,
+            "invalid",
+            styles,
+            error="top level must be an object (eval set) or a list (legacy)",
+        )
     camel_top = sorted(key for key in raw if _is_camel(key))
-    return LoadedEvalSet(str(target), normalize_keys(raw), raw, "evalset", styles,
-                         camel_top_level=camel_top)
+    return LoadedEvalSet(
+        str(target), normalize_keys(raw), raw, "evalset", styles, camel_top_level=camel_top
+    )
 
 
 # ---------------------------------------------------------------------------
 # traversal helpers
 # ---------------------------------------------------------------------------
+
 
 def iter_cases(doc: dict[str, Any]) -> Iterator[dict[str, Any]]:
     cases = doc.get("eval_cases")
@@ -356,8 +405,11 @@ def stats(doc: dict[str, Any]) -> dict[str, Any]:
         if case.get("conversation_scenario"):
             scenario_cases += 1
         session_input = case.get("session_input")
-        if isinstance(session_input, dict) and isinstance(session_input.get("state"), dict) \
-                and session_input["state"]:
+        if (
+            isinstance(session_input, dict)
+            and isinstance(session_input.get("state"), dict)
+            and session_input["state"]
+        ):
             seeded_state += 1
         for _, tool in iter_tool_uses(case):
             name = tool.get("name", "?")
@@ -390,9 +442,7 @@ _SRC_GENERATOR = "adk-python: evaluation/evaluation_generator.py"
 _SRC_RUBRICS = "adk-docs: docs/evaluate/criteria.md (rubric merge rules)"
 
 
-def _tool_checker(
-    known_tools: set[str] | None, tool_resolver: Any
-) -> Any:
+def _tool_checker(known_tools: set[str] | None, tool_resolver: Any) -> Any:
     """One predicate for "could the agent ever emit this name?".
 
     Prefers a resolver built from the agent's facts, which can tell a toolset
@@ -400,14 +450,17 @@ def _tool_checker(
     have that, and to "assume it is fine" when neither is supplied.
     """
     if tool_resolver is not None:
+
         def check(name: str) -> bool:
             return bool(tool_resolver(name).is_real)
+
         return check
     if known_tools is not None:
         allowed = set(known_tools)
 
         def check(name: str) -> bool:
             return name in allowed
+
         return check
     return None
 
@@ -456,13 +509,22 @@ def validate_evalset(
     path = loaded.path
 
     if loaded.fmt == "invalid":
-        report.add("EVS001", "error", "evalset", loaded.error or "unreadable evalset",
-                   path=path, fix="fix the JSON, or regenerate the file", source=_SRC_EVAL_SET)
+        report.add(
+            "EVS001",
+            "error",
+            "evalset",
+            loaded.error or "unreadable evalset",
+            path=path,
+            fix="fix the JSON, or regenerate the file",
+            source=_SRC_EVAL_SET,
+        )
         return report
 
     if loaded.is_legacy:
         report.add(
-            "EVS050", "warn", "evalset",
+            "EVS050",
+            "warn",
+            "evalset",
             "legacy list format: ADK converts it on read and assigns a random eval set id",
             path=path,
             fix="migrate with eval-create's migrate_legacy.py to get a stable eval_set_id",
@@ -470,85 +532,142 @@ def validate_evalset(
         )
         if loaded.is_flat_legacy:
             report.add(
-                "EVS051", "warn", "evalset",
+                "EVS051",
+                "warn",
+                "evalset",
                 "flat-turn legacy: `adk eval` cannot read it (KeyError 'data'); only "
                 "AgentEvaluator.evaluate() can - migrate first",
                 path=path,
-                fix="run eval-create's migrate_legacy.py; the whole list becomes one case, "
-                    "which is exactly what AgentEvaluator does with it today",
-                source="adk-python: evaluation/agent_evaluator.py "
-                       "(_get_eval_set_from_old_format)",
+                fix=(
+                    "run eval-create's migrate_legacy.py; the whole list becomes one case, "
+                    "which is exactly what AgentEvaluator does with it today"
+                ),
+                source=(
+                    "adk-python: evaluation/agent_evaluator.py (_get_eval_set_from_old_format)"
+                ),
             )
         return report
 
     doc = loaded.doc
     if loaded.camel_top_level:
         report.add(
-            "EVS007", "error", "evalset",
+            "EVS007",
+            "error",
+            "evalset",
             f"camelCase key(s) at the top level: {', '.join(loaded.camel_top_level)}",
             path=path,
-            fix="rename to snake_case (eval_set_id, eval_cases). Unlike every model below "
+            fix=(
+                "rename to snake_case (eval_set_id, eval_cases). Unlike every model below "
                 "it, `EvalSet` is a plain BaseModel with no alias generator, so these are "
                 "not read and the required fields come back missing. camelCase inside "
-                "cases and invocations is fine",
+                "cases and invocations is fine"
+            ),
             source=f"{_SRC_EVAL_SET} (EvalSet has no alias_generator)",
         )
     if "camel" in loaded.styles and "snake" in loaded.styles:
-        report.add("EVS041", "warn", "evalset",
-                   "file mixes camelCase and snake_case keys; both parse, but pick one",
-                   path=path, fix="normalize to snake_case (what the CLI and docs use)",
-                   source="adk-python: evaluation/common.py (alias_generator=to_camel)")
+        report.add(
+            "EVS041",
+            "warn",
+            "evalset",
+            "file mixes camelCase and snake_case keys; both parse, but pick one",
+            path=path,
+            fix="normalize to snake_case (what the CLI and docs use)",
+            source="adk-python: evaluation/common.py (alias_generator=to_camel)",
+        )
 
     eval_set_id = doc.get("eval_set_id")
     if not eval_set_id:
-        report.add("EVS002", "error", "evalset", "missing `eval_set_id`", path=path,
-                   fix="add a stable snake_case id, e.g. the filename stem",
-                   source=_SRC_EVAL_SET)
+        report.add(
+            "EVS002",
+            "error",
+            "evalset",
+            "missing `eval_set_id`",
+            path=path,
+            fix="add a stable snake_case id, e.g. the filename stem",
+            source=_SRC_EVAL_SET,
+        )
     elif not isinstance(eval_set_id, str) or not EVAL_SET_ID_RE.match(eval_set_id):
-        report.add("EVS003", "error", "evalset",
-                   f"`eval_set_id` {eval_set_id!r} must match ^[a-zA-Z0-9_]+$",
-                   path=path, fix="use letters, digits and underscores only (no dashes or dots)",
-                   source=f"{_SRC_MANAGER} (id validation on save)")
+        report.add(
+            "EVS003",
+            "error",
+            "evalset",
+            f"`eval_set_id` {eval_set_id!r} must match ^[a-zA-Z0-9_]+$",
+            path=path,
+            fix="use letters, digits and underscores only (no dashes or dots)",
+            source=f"{_SRC_MANAGER} (id validation on save)",
+        )
     if isinstance(eval_set_id, str):
-        _check_drive_qualified("eval_set_id", eval_set_id, report, path, None,
-                               adk_version=adk_version)
+        _check_drive_qualified(
+            "eval_set_id", eval_set_id, report, path, None, adk_version=adk_version
+        )
 
     unknown_top = sorted(set(doc) - EVAL_SET_KEYS)
     if unknown_top:
-        report.add("EVS040", "warn", "evalset",
-                   f"unrecognized top-level key(s): {', '.join(unknown_top)}",
-                   path=path,
-                   fix="remove or rename; EvalSet ignores unknown keys, so a typo is silent",
-                   source=_SRC_EVAL_SET)
+        report.add(
+            "EVS040",
+            "warn",
+            "evalset",
+            f"unrecognized top-level key(s): {', '.join(unknown_top)}",
+            path=path,
+            fix="remove or rename; EvalSet ignores unknown keys, so a typo is silent",
+            source=_SRC_EVAL_SET,
+        )
 
     cases = doc.get("eval_cases")
     if cases is None:
-        report.add("EVS004", "error", "evalset", "missing `eval_cases`", path=path,
-                   fix="add an `eval_cases` array (may be empty while you capture traces)",
-                   source=_SRC_EVAL_SET)
+        report.add(
+            "EVS004",
+            "error",
+            "evalset",
+            "missing `eval_cases`",
+            path=path,
+            fix="add an `eval_cases` array (may be empty while you capture traces)",
+            source=_SRC_EVAL_SET,
+        )
         return report
     if not isinstance(cases, list):
-        report.add("EVS005", "error", "evalset", "`eval_cases` must be an array",
-                   path=path, source=_SRC_EVAL_SET)
+        report.add(
+            "EVS005",
+            "error",
+            "evalset",
+            "`eval_cases` must be an array",
+            path=path,
+            source=_SRC_EVAL_SET,
+        )
         return report
     if not cases:
-        report.add("EVS006", "warn", "evalset",
-                   "`eval_cases` is empty: this evalset asserts nothing yet, and on ADK 2.10 "
-                   "the pytest path raises ValueError for this "
-                   "(`AgentEvaluator.evaluate_eval_set` refuses a run with no eval case; "
-                   "2.9 ran it and reported nothing)",
-                   path=path, fix="capture a golden trace or add a case with eval-create",
-                   source=_SRC_EVAL_SET)
+        report.add(
+            "EVS006",
+            "warn",
+            "evalset",
+            "`eval_cases` is empty: this evalset asserts nothing yet, and on ADK 2.10 "
+            "the pytest path raises ValueError for this "
+            "(`AgentEvaluator.evaluate_eval_set` refuses a run with no eval case; "
+            "2.9 ran it and reported nothing)",
+            path=path,
+            fix="capture a golden trace or add a case with eval-create",
+            source=_SRC_EVAL_SET,
+        )
 
     seen_ids: dict[str, int] = {}
     for index, case in enumerate(cases):
         locator = f"eval_cases[{index}]"
         if not isinstance(case, dict):
-            report.add("EVS010", "error", "evalset", "eval case must be an object",
-                       path=path, locator=locator, source=_SRC_EVAL_CASE)
+            report.add(
+                "EVS010",
+                "error",
+                "evalset",
+                "eval case must be an object",
+                path=path,
+                locator=locator,
+                source=_SRC_EVAL_CASE,
+            )
             continue
         _validate_case(
-            case, index, report, path,
+            case,
+            index,
+            report,
+            path,
             seen_ids=seen_ids,
             expected_app_name=expected_app_name,
             tool_known=_tool_checker(known_tools, tool_resolver),
@@ -561,12 +680,19 @@ def validate_evalset(
     _check_restraint_under_lenient_match(cases, trajectory_match_type, report, path)
     for index, case in enumerate(cases):
         if isinstance(case, dict):
-            _check_expected_call_args(case, index, report, path, adk_version=adk_version,
-                                      trajectory_args=trajectory_args)
-            _check_confirmation_calls(case, index, report, path, adk_version=adk_version,
-                                      trajectory_args=trajectory_args,
-                                      match_type=trajectory_match_type,
-                                      confirmation_tools=confirmation_tools)
+            _check_expected_call_args(
+                case, index, report, path, adk_version=adk_version, trajectory_args=trajectory_args
+            )
+            _check_confirmation_calls(
+                case,
+                index,
+                report,
+                path,
+                adk_version=adk_version,
+                trajectory_args=trajectory_args,
+                match_type=trajectory_match_type,
+                confirmation_tools=confirmation_tools,
+            )
     if registered_skills is not None:
         _check_skill_activations(cases, registered_skills, report, path)
     return report
@@ -591,7 +717,10 @@ def expected_skill_loads(case: dict[str, Any]) -> list[tuple[str, str]]:
 
 
 def _check_skill_activations(
-    cases: list[Any], registered: set[str], report: GapReport, path: str | None,
+    cases: list[Any],
+    registered: set[str],
+    report: GapReport,
+    path: str | None,
 ) -> None:
     """EVS074: a case expects the agent to load a skill it does not register."""
     for index, case in enumerate(cases):
@@ -602,13 +731,18 @@ def _check_skill_activations(
                 continue
             known = ", ".join(sorted(registered)) or "none"
             report.add(
-                "EVS074", "warn", "evalset",
+                "EVS074",
+                "warn",
+                "evalset",
                 f"expects `{tool_name}(skill_name={skill!r})`, but the agent registers no "
                 f"skill of that name (registered: {known})",
-                path=path, locator=f"eval_cases[{index}] ({case.get('eval_id')})",
-                fix="use the skill's frontmatter `name` exactly (kebab-case); a load of an "
+                path=path,
+                locator=f"eval_cases[{index}] ({case.get('eval_id')})",
+                fix=(
+                    "use the skill's frontmatter `name` exactly (kebab-case); a load of an "
                     "unknown skill returns an error, so the trajectory can only match by "
-                    "accident",
+                    "accident"
+                ),
                 source="adk-python: tools/skill_toolset.py (LoadSkillTool)",
             )
 
@@ -634,21 +768,28 @@ def _check_restraint_under_lenient_match(
         return
     restraint = [
         str(c.get("eval_id") or c.get("evalId"))
-        for c in cases if isinstance(c, dict) and _is_restraint_case(c)
+        for c in cases
+        if isinstance(c, dict) and _is_restraint_case(c)
     ]
     if not restraint:
         return
     shown = ", ".join(restraint[:4]) + (" ..." if len(restraint) > 4 else "")
     report.add(
-        "EVS062", "warn", "evalset",
+        "EVS062",
+        "warn",
+        "evalset",
         f"{len(restraint)} restraint case(s) scored with `{match_type}`, which allows "
         f"extra tool calls: the forbidden call cannot fail the case ({shown})",
         path=path,
-        fix="set `match_type` to `EXACT` for the gating config, or add a "
+        fix=(
+            "set `match_type` to `EXACT` for the gating config, or add a "
             "`rubric_based_tool_use_quality_v1` restraint rubric that names the call "
-            "that must not appear",
-        source="adk-python: evaluation/trajectory_evaluator.py (IN_ORDER and ANY_ORDER "
-               "allow additional tool calls)",
+            "that must not appear"
+        ),
+        source=(
+            "adk-python: evaluation/trajectory_evaluator.py (IN_ORDER and ANY_ORDER "
+            "allow additional tool calls)"
+        ),
     )
 
 
@@ -668,11 +809,13 @@ TRAJECTORY_FIXES_SINCE = "2.15.0"
 _SRC_NONE_ARGS = (
     "adk-python v2.14.1 (`ae1265b13`): evaluation/trajectory_evaluator.py (`args` "
     "compared with ==; an expected call without `args` loads as None); v2.15.0 "
-    f"`{NONE_ARGS_FIX}`, measured 2026-11-21")
+    f"`{NONE_ARGS_FIX}`, measured 2026-11-21"
+)
 _SRC_CLIENT_CALLS = (
     "adk-python v2.14.1 (`ae1265b13`): evaluation/eval_case.py (get_all_tool_calls keeps "
     "adk_request_confirmation / adk_request_credential), flows/llm_flows/functions.py; "
-    f"v2.15.0 `{CLIENT_CALLS_FIX}` drops them, measured 2026-11-21")
+    f"v2.15.0 `{CLIENT_CALLS_FIX}` drops them, measured 2026-11-21"
+)
 
 
 def _expected_calls(case: dict[str, Any]) -> Iterator[tuple[int, int, dict[str, Any]]]:
@@ -687,13 +830,21 @@ def _expected_calls(case: dict[str, Any]) -> Iterator[tuple[int, int, dict[str, 
 
 
 def _runner_words(adk_version: str | None) -> str:
-    return (f"runner {adk_version}" if adk_version is not None
-            else "runner not probed, so written for the 2.15 target")
+    return (
+        f"runner {adk_version}"
+        if adk_version is not None
+        else "runner not probed, so written for the 2.15 target"
+    )
 
 
 def _check_expected_call_args(
-    case: dict[str, Any], index: int, report: GapReport, path: str, *,
-    adk_version: str | None, trajectory_args: str | None,
+    case: dict[str, Any],
+    index: int,
+    report: GapReport,
+    path: str,
+    *,
+    adk_version: str | None,
+    trajectory_args: str | None,
 ) -> None:
     """EVS123: an expected tool call with no `args` key, or `args: null`.
 
@@ -706,9 +857,11 @@ def _check_expected_call_args(
     """
     if trajectory_args == "absent":
         return
-    missing = [(turn, position, tool_use) for turn, position, tool_use in _expected_calls(case)
-               if tool_use.get("args") is None
-               and str(tool_use.get("name") or "") not in ADK_CLIENT_CALLS]
+    missing = [
+        (turn, position, tool_use)
+        for turn, position, tool_use in _expected_calls(case)
+        if tool_use.get("args") is None and str(tool_use.get("name") or "") not in ADK_CLIENT_CALLS
+    ]
     if not missing:
         return
     from .env import runner_at_least  # local import: keeps this module light
@@ -716,47 +869,71 @@ def _check_expected_call_args(
     shown = ", ".join(
         f"conversation[{turn}].tool_uses[{position}] {tool_use.get('name') or '?'}"
         + (" (`args: null`)" if "args" in tool_use else "")
-        for turn, position, tool_use in missing[:4]) + (" ..." if len(missing) > 4 else "")
-    subject = (f"{len(missing)} expected tool call(s) without `args` ({shown})")
+        for turn, position, tool_use in missing[:4]
+    ) + (" ..." if len(missing) > 4 else "")
+    subject = f"{len(missing)} expected tool call(s) without `args` ({shown})"
     locator = f"eval_cases[{index}]"
-    fix = ("write `\"args\": {}` for a call that takes no arguments (and the arguments the "
-           "agent passes for one that does)")
+    fix = (
+        'write `"args": {}` for a call that takes no arguments (and the arguments the '
+        "agent passes for one that does)"
+    )
     if trajectory_args in ("custom", "ignore_args"):
-        why = ("`custom_metrics` replaces `tool_trajectory_avg_score` with your own evaluator, "
-               "so ADK's `args` comparison does not run" if trajectory_args == "custom" else
-               "`ignore_args` is on, so `tool_trajectory_avg_score` does not compare `args`")
+        why = (
+            "`custom_metrics` replaces `tool_trajectory_avg_score` with your own evaluator, "
+            "so ADK's `args` comparison does not run"
+            if trajectory_args == "custom"
+            else "`ignore_args` is on, so `tool_trajectory_avg_score` does not compare `args`"
+        )
         report.add(
-            "EVS123", "info", "evalset",
+            "EVS123",
+            "info",
+            "evalset",
             f"{subject}: {why}; the file still loads them as `args=None`, which the built-in "
             "trajectory metric scores 0.0 against a recorded `{}` through 2.14.1, should the "
             "config change",
-            path=path, locator=locator, fix=fix, source=_SRC_NONE_ARGS,
+            path=path,
+            locator=locator,
+            fix=fix,
+            source=_SRC_NONE_ARGS,
         )
         return
     if runner_at_least(adk_version, TRAJECTORY_FIXES_SINCE, unprobed=True):
         report.add(
-            "EVS123", "info", "evalset",
+            "EVS123",
+            "info",
+            "evalset",
             f"{subject}: 2.15.0 and later (`{NONE_ARGS_FIX}`) score a missing `args` like "
             f"`{{}}` ({_runner_words(adk_version)}); 2.14.1 and earlier score the call 0.0 "
             "against a recorded `{}`",
-            path=path, locator=locator,
+            path=path,
+            locator=locator,
             fix=fix + " while the suite must also run on 2.14.1 or earlier",
             source=_SRC_NONE_ARGS,
         )
         return
     report.add(
-        "EVS123", "warn", "evalset",
+        "EVS123",
+        "warn",
+        "evalset",
         f"{subject}: `tool_trajectory_avg_score` compares `args` with `==`: a call the agent "
         "records as `{}` scores 0.0 against `None` under EXACT, IN_ORDER and ANY_ORDER "
-        f"through 2.14.1 (fixed in 2.15.0, `{NONE_ARGS_FIX}`); "
-        + _runner_words(adk_version),
-        path=path, locator=locator, fix=fix, source=_SRC_NONE_ARGS,
+        f"through 2.14.1 (fixed in 2.15.0, `{NONE_ARGS_FIX}`); " + _runner_words(adk_version),
+        path=path,
+        locator=locator,
+        fix=fix,
+        source=_SRC_NONE_ARGS,
     )
 
 
 def _check_confirmation_calls(
-    case: dict[str, Any], index: int, report: GapReport, path: str, *,
-    adk_version: str | None, trajectory_args: str | None, match_type: str | None,
+    case: dict[str, Any],
+    index: int,
+    report: GapReport,
+    path: str,
+    *,
+    adk_version: str | None,
+    trajectory_args: str | None,
+    match_type: str | None,
     confirmation_tools: set[str] | frozenset[str] | None,
 ) -> None:
     """EVS124: ADK's confirmation / credential calls in a trajectory.
@@ -781,14 +958,19 @@ def _check_confirmation_calls(
         framework = [n for n in names if n in DROPPED_CLIENT_CALLS]
         for name in sorted(set(framework)):
             report.add(
-                "EVS124", "info", "evalset",
+                "EVS124",
+                "info",
+                "evalset",
                 f"expected call to `{name}`, which ADK emits itself: through 2.14.1 the "
                 "framework call is part of the trajectory and listing it is what makes EXACT "
                 f"pass; 2.15.0 and later (`{CLIENT_CALLS_FIX}`) drop it on both sides, so "
                 "the entry is ignored, never unmatched",
-                path=path, locator=locator,
-                fix="keep it while the suite runs on 2.14.1 or earlier; on 2.15.0 or later "
-                    f"(`{CLIENT_CALLS_FIX}`) it can go",
+                path=path,
+                locator=locator,
+                fix=(
+                    "keep it while the suite runs on 2.14.1 or earlier; on 2.15.0 or later "
+                    f"(`{CLIENT_CALLS_FIX}`) it can go"
+                ),
                 source=_SRC_CLIENT_CALLS,
             )
         if not gated or "adk_request_confirmation" in names:
@@ -799,43 +981,61 @@ def _check_confirmation_calls(
         from .env import runner_at_least  # local import: keeps this module light
 
         if trajectory_args is None:
-            effective = "EXACT"           # adk eval's default criteria
+            effective = "EXACT"  # adk eval's default criteria
         elif trajectory_args in ("compared", "ignore_args"):
             effective = (match_type or "EXACT").upper()
             effective = {"0": "EXACT", "1": "IN_ORDER", "2": "ANY_ORDER"}.get(effective, effective)
         else:
-            effective = None              # custom evaluator, or no trajectory metric
+            effective = None  # custom evaluator, or no trajectory metric
         newer = runner_at_least(adk_version, TRAJECTORY_FIXES_SINCE, unprobed=True)
         tools = ", ".join(f"`{n}`" for n in hit)
-        base = (f"{tools} is built with `require_confirmation=True` and this invocation "
-                "expects it without `adk_request_confirmation`: through 2.14.1 the recorded "
-                "trajectory contains `adk_request_confirmation` right after the gated call, so "
-                "an expectation without it scores 0.0 under EXACT and `tool_call_count_v1` "
-                "counts it; 2.15.0 and later ignore the call")
-        fix = ("list `{\"name\": \"adk_request_confirmation\", ...}` right after the gated call "
-               "as the agent records it, or switch `tool_trajectory_avg_score` to IN_ORDER or "
-               "ANY_ORDER")
+        base = (
+            f"{tools} is built with `require_confirmation=True` and this invocation "
+            "expects it without `adk_request_confirmation`: through 2.14.1 the recorded "
+            "trajectory contains `adk_request_confirmation` right after the gated call, so "
+            "an expectation without it scores 0.0 under EXACT and `tool_call_count_v1` "
+            "counts it; 2.15.0 and later ignore the call"
+        )
+        fix = (
+            'list `{"name": "adk_request_confirmation", ...}` right after the gated call '
+            "as the agent records it, or switch `tool_trajectory_avg_score` to IN_ORDER or "
+            "ANY_ORDER"
+        )
         if effective == "EXACT" and not newer:
             report.add(
-                "EVS124", "warn", "evalset",
+                "EVS124",
+                "warn",
+                "evalset",
                 f"{base} (`{CLIENT_CALLS_FIX}`); {_runner_words(adk_version)}",
-                path=path, locator=locator, fix=fix, source=_SRC_CLIENT_CALLS,
+                path=path,
+                locator=locator,
+                fix=fix,
+                source=_SRC_CLIENT_CALLS,
             )
             continue
         if newer:
-            why = (f"{_runner_words(adk_version)} carries `{CLIENT_CALLS_FIX}`, which drops "
-                   "the framework call on both sides")
+            why = (
+                f"{_runner_words(adk_version)} carries `{CLIENT_CALLS_FIX}`, which drops "
+                "the framework call on both sides"
+            )
         elif effective is None:
-            why = ("the built-in `tool_trajectory_avg_score` does not score this config "
-                   "(not configured, or replaced in `custom_metrics`)")
+            why = (
+                "the built-in `tool_trajectory_avg_score` does not score this config "
+                "(not configured, or replaced in `custom_metrics`)"
+            )
         else:
             why = f"`match_type` {effective} allows the extra call, so the score is unaffected"
         report.add(
-            "EVS124", "info", "evalset",
+            "EVS124",
+            "info",
+            "evalset",
             f"{base} ({CLIENT_CALLS_FIX}); {why}",
-            path=path, locator=locator,
-            fix="nothing to change for the score; expect `tool_call_count_v1` one higher per "
-                "confirmation through 2.14.1",
+            path=path,
+            locator=locator,
+            fix=(
+                "nothing to change for the score; expect `tool_call_count_v1` one higher per "
+                "confirmation through 2.14.1"
+            ),
             source=_SRC_CLIENT_CALLS,
         )
 
@@ -857,53 +1057,89 @@ def _validate_case(
     eval_id = case.get("eval_id")
 
     if not eval_id or not isinstance(eval_id, str):
-        report.add("EVS011", "error", "evalset", "case is missing `eval_id`",
-                   path=path, locator=locator,
-                   fix="name it <category>_<behaviour>, e.g. edge_frozen_budget_no_order",
-                   source=_SRC_EVAL_CASE)
+        report.add(
+            "EVS011",
+            "error",
+            "evalset",
+            "case is missing `eval_id`",
+            path=path,
+            locator=locator,
+            fix="name it <category>_<behaviour>, e.g. edge_frozen_budget_no_order",
+            source=_SRC_EVAL_CASE,
+        )
     else:
         locator = f"{locator} ({eval_id})"
         if eval_id in seen_ids:
-            report.add("EVS012", "error", "evalset",
-                       f"duplicate `eval_id` {eval_id!r} (also at index {seen_ids[eval_id]})",
-                       path=path, locator=locator,
-                       fix="ids address a case in reports and CI logs; make them unique",
-                       source=_SRC_EVAL_CASE)
+            report.add(
+                "EVS012",
+                "error",
+                "evalset",
+                f"duplicate `eval_id` {eval_id!r} (also at index {seen_ids[eval_id]})",
+                path=path,
+                locator=locator,
+                fix="ids address a case in reports and CI logs; make them unique",
+                source=_SRC_EVAL_CASE,
+            )
         seen_ids[eval_id] = index
         if VAGUE_IDS.match(eval_id.lower()):
-            report.add("EVS060", "warn", "evalset",
-                       f"`eval_id` {eval_id!r} says nothing about the behaviour under test",
-                       path=path, locator=locator,
-                       fix="rename to <category>_<behaviour>; the id is the first thing read when CI fails")
+            report.add(
+                "EVS060",
+                "warn",
+                "evalset",
+                f"`eval_id` {eval_id!r} says nothing about the behaviour under test",
+                path=path,
+                locator=locator,
+                fix="rename to <category>_<behaviour>; the id is the first thing read when CI fails",
+            )
         elif case_category(eval_id) == "uncategorized":
-            report.add("EVS061", "info", "evalset",
-                       f"`eval_id` {eval_id!r} has no category prefix "
-                       "(happy/edge/adversarial/memory/regression/activation/resume)",
-                       path=path, locator=locator,
-                       fix="prefix the id so coverage reporting can bucket it")
+            report.add(
+                "EVS061",
+                "info",
+                "evalset",
+                f"`eval_id` {eval_id!r} has no category prefix "
+                "(happy/edge/adversarial/memory/regression/activation/resume)",
+                path=path,
+                locator=locator,
+                fix="prefix the id so coverage reporting can bucket it",
+            )
 
     unknown = sorted(set(case) - EVAL_CASE_KEYS)
     if unknown:
-        report.add("EVS013", "warn", "evalset",
-                   f"unrecognized key(s) on the case: {', '.join(unknown)}",
-                   path=path, locator=locator,
-                   fix="EvalCase allows extra keys, so typos never raise; remove or rename",
-                   source=_SRC_EVAL_CASE)
+        report.add(
+            "EVS013",
+            "warn",
+            "evalset",
+            f"unrecognized key(s) on the case: {', '.join(unknown)}",
+            path=path,
+            locator=locator,
+            fix="EvalCase allows extra keys, so typos never raise; remove or rename",
+            source=_SRC_EVAL_CASE,
+        )
 
     has_conversation = isinstance(case.get("conversation"), list)
     has_scenario = bool(case.get("conversation_scenario"))
     if has_conversation and has_scenario:
-        report.add("EVS014", "error", "evalset",
-                   "case sets both `conversation` and `conversation_scenario`; exactly one is allowed",
-                   path=path, locator=locator,
-                   fix="keep the static conversation, or move to a scenario and drop the turns",
-                   source=f"{_SRC_EVAL_CASE} (model validator)")
+        report.add(
+            "EVS014",
+            "error",
+            "evalset",
+            "case sets both `conversation` and `conversation_scenario`; exactly one is allowed",
+            path=path,
+            locator=locator,
+            fix="keep the static conversation, or move to a scenario and drop the turns",
+            source=f"{_SRC_EVAL_CASE} (model validator)",
+        )
     elif not has_conversation and not has_scenario:
-        report.add("EVS015", "error", "evalset",
-                   "case has neither `conversation` nor `conversation_scenario`",
-                   path=path, locator=locator,
-                   fix="add at least one invocation, or a conversation_scenario for user simulation",
-                   source=f"{_SRC_EVAL_CASE} (model validator)")
+        report.add(
+            "EVS015",
+            "error",
+            "evalset",
+            "case has neither `conversation` nor `conversation_scenario`",
+            path=path,
+            locator=locator,
+            fix="add at least one invocation, or a conversation_scenario for user simulation",
+            source=f"{_SRC_EVAL_CASE} (model validator)",
+        )
 
     if has_scenario:
         _validate_scenario(case["conversation_scenario"], report, path, locator)
@@ -911,55 +1147,109 @@ def _validate_case(
     if has_conversation:
         conversation = case["conversation"]
         if not conversation:
-            report.add("EVS016", "error", "evalset", "`conversation` is empty",
-                       path=path, locator=locator,
-                       fix="an eval case needs at least one user turn", source=_SRC_EVAL_CASE)
+            report.add(
+                "EVS016",
+                "error",
+                "evalset",
+                "`conversation` is empty",
+                path=path,
+                locator=locator,
+                fix="an eval case needs at least one user turn",
+                source=_SRC_EVAL_CASE,
+            )
         for turn, invocation in enumerate(conversation):
             _validate_invocation(
-                invocation, report, path, f"{locator}.conversation[{turn}]",
-                tool_known=tool_known, reference_metrics=reference_metrics,
+                invocation,
+                report,
+                path,
+                f"{locator}.conversation[{turn}]",
+                tool_known=tool_known,
+                reference_metrics=reference_metrics,
             )
 
     session_input = case.get("session_input")
     if session_input is None:
-        report.add("EVS030", "warn", "evalset",
-                   "no `session_input`: the eval session runs as app "
-                   "\"EvaluationGenerator\" / user \"test_user_id\"",
-                   path=path, locator=locator,
-                   fix="add session_input with the agent's app_name and a stable user_id",
-                   source=f"{_SRC_GENERATOR} (_get_or_create_eval_session defaults)")
+        report.add(
+            "EVS030",
+            "warn",
+            "evalset",
+            "no `session_input`: the eval session runs as app "
+            '"EvaluationGenerator" / user "test_user_id"',
+            path=path,
+            locator=locator,
+            fix="add session_input with the agent's app_name and a stable user_id",
+            source=f"{_SRC_GENERATOR} (_get_or_create_eval_session defaults)",
+        )
     elif not isinstance(session_input, dict):
-        report.add("EVS031", "error", "evalset", "`session_input` must be an object",
-                   path=path, locator=locator, source=_SRC_EVAL_CASE)
+        report.add(
+            "EVS031",
+            "error",
+            "evalset",
+            "`session_input` must be an object",
+            path=path,
+            locator=locator,
+            source=_SRC_EVAL_CASE,
+        )
     else:
         if not session_input.get("app_name"):
-            report.add("EVS032", "error", "evalset", "`session_input.app_name` is required",
-                       path=path, locator=locator, source=_SRC_EVAL_CASE)
+            report.add(
+                "EVS032",
+                "error",
+                "evalset",
+                "`session_input.app_name` is required",
+                path=path,
+                locator=locator,
+                source=_SRC_EVAL_CASE,
+            )
         elif expected_app_name and session_input["app_name"] != expected_app_name:
             report.add(
-                "EVS033", "warn", "evalset",
+                "EVS033",
+                "warn",
+                "evalset",
                 f"`session_input.app_name` is {session_input['app_name']!r} but the agent "
                 f"resolves to {expected_app_name!r}",
-                path=path, locator=locator,
-                fix=(f"set it to {expected_app_name!r} so `app:`-scoped state, memory and "
-                     "artifacts line up and ADK stops appending a mismatch hint to errors"),
+                path=path,
+                locator=locator,
+                fix=(
+                    f"set it to {expected_app_name!r} so `app:`-scoped state, memory and "
+                    "artifacts line up and ADK stops appending a mismatch hint to errors"
+                ),
                 source="adk-python: runners.py (_enforce_app_name_alignment)",
             )
         if isinstance(session_input.get("app_name"), str):
-            _check_drive_qualified("app_name", session_input["app_name"], report, path,
-                                   locator, adk_version=adk_version)
+            _check_drive_qualified(
+                "app_name",
+                session_input["app_name"],
+                report,
+                path,
+                locator,
+                adk_version=adk_version,
+            )
         if not session_input.get("user_id"):
-            report.add("EVS034", "warn", "evalset",
-                       "`session_input.user_id` is unset; user-scoped state needs a stable id",
-                       path=path, locator=locator, source=_SRC_EVAL_CASE)
+            report.add(
+                "EVS034",
+                "warn",
+                "evalset",
+                "`session_input.user_id` is unset; user-scoped state needs a stable id",
+                path=path,
+                locator=locator,
+                source=_SRC_EVAL_CASE,
+            )
 
     case_rubrics = case.get("rubrics")
     for position, rubric in enumerate(case_rubrics if isinstance(case_rubrics, list) else []):
-        _validate_rubric(rubric, report, path, f"{locator}.rubrics[{position}]", per_case=True,
-                         adk_version=adk_version)
+        _validate_rubric(
+            rubric,
+            report,
+            path,
+            f"{locator}.rubrics[{position}]",
+            per_case=True,
+            adk_version=adk_version,
+        )
     if has_conversation:
-        _check_invocation_rubrics(case, report, path, locator, adk_version=adk_version,
-                                  rubric_types=rubric_types)
+        _check_invocation_rubrics(
+            case, report, path, locator, adk_version=adk_version, rubric_types=rubric_types
+        )
 
 
 #: Rubric types whose judges (`RubricBasedEvaluator` via `LlmAsJudge`) score
@@ -990,7 +1280,9 @@ def _rubric_id(rubric: Any) -> str | None:
 
 
 def effective_rubric_ids(
-    case_rubrics: list[Any], invocation_rubrics: list[Any], rubric_type: str,
+    case_rubrics: list[Any],
+    invocation_rubrics: list[Any],
+    rubric_type: str,
 ) -> frozenset[str]:
     """The rubric ids a judge of `rubric_type` sees for one invocation.
 
@@ -1000,14 +1292,20 @@ def effective_rubric_ids(
     dropped. Criterion rubrics are common to every invocation and left out.
     """
     return frozenset(
-        rid for rubric in [*case_rubrics, *invocation_rubrics]
-        if isinstance(rubric, dict) and rubric.get("type") == rubric_type
+        rid
+        for rubric in [*case_rubrics, *invocation_rubrics]
+        if isinstance(rubric, dict)
+        and rubric.get("type") == rubric_type
         and (rid := _rubric_id(rubric))
     )
 
 
 def _check_repeated_rubric_ids(
-    scopes: list[tuple[str, list[Any]]], report: GapReport, path: str, locator: str, *,
+    scopes: list[tuple[str, list[Any]]],
+    report: GapReport,
+    path: str,
+    locator: str,
+    *,
     skip_first_scope: bool = False,
 ) -> None:
     """EVS122: a `rubric_id` ADK would add twice to one invocation.
@@ -1029,25 +1327,38 @@ def _check_repeated_rubric_ids(
                 continue
             if skip_first_scope and scope == first_scope:
                 continue
-            where = (f"twice at {scope}" if seen[rid] == scope
-                     else f"at {seen[rid]} and again at {scope}")
+            where = (
+                f"twice at {scope}"
+                if seen[rid] == scope
+                else f"at {seen[rid]} and again at {scope}"
+            )
             report.add(
-                "EVS122", "error", "evalset",
+                "EVS122",
+                "error",
+                "evalset",
                 f"rubric_id {rid!r} appears {where}: ADK copies the case-level rubrics "
                 "and then each invocation's onto that turn, and raises `ValueError: Rubric "
                 f"with rubric_id '{rid}' already exists.` after inference, which stops the "
                 "whole `adk eval` run. Either two different rubrics share an id, or the same "
                 "rubric is listed twice",
-                path=path, locator=locator,
-                fix="give each rubric its own id; a rubric every turn needs belongs at the "
-                    "case level only, a turn-specific one on that invocation only",
+                path=path,
+                locator=locator,
+                fix=(
+                    "give each rubric its own id; a rubric every turn needs belongs at the "
+                    "case level only, a turn-specific one on that invocation only"
+                ),
                 source=_SRC_RUBRIC_COPY,
             )
 
 
 def _check_invocation_rubrics(
-    case: dict[str, Any], report: GapReport, path: str, locator: str, *,
-    adk_version: str | None, rubric_types: set[str] | frozenset[str] | None,
+    case: dict[str, Any],
+    report: GapReport,
+    path: str,
+    locator: str,
+    *,
+    adk_version: str | None,
+    rubric_types: set[str] | frozenset[str] | None,
 ) -> None:
     """Invocation-level rubrics: shape (EVS080-085), ids repeated across the
     case/invocation merge (EVS122), and lists that differ between invocations
@@ -1057,8 +1368,7 @@ def _check_invocation_rubrics(
         return
     raw_case = case.get("rubrics")
     case_rubrics = raw_case if isinstance(raw_case, list) else []
-    _check_repeated_rubric_ids([("case level", case_rubrics)], report, path,
-                               f"{locator}.rubrics")
+    _check_repeated_rubric_ids([("case level", case_rubrics)], report, path, f"{locator}.rubrics")
     per_invocation: list[list[Any]] = []
     for turn, invocation in enumerate(conversation):
         raw = invocation.get("rubrics") if isinstance(invocation, dict) else None
@@ -1066,17 +1376,31 @@ def _check_invocation_rubrics(
         per_invocation.append(rubrics)
         where = f"{locator}.conversation[{turn}]"
         for position, rubric in enumerate(rubrics):
-            _validate_rubric(rubric, report, path, f"{where}.rubrics[{position}]",
-                             per_case=True, adk_version=adk_version, scope="invocation")
+            _validate_rubric(
+                rubric,
+                report,
+                path,
+                f"{where}.rubrics[{position}]",
+                per_case=True,
+                adk_version=adk_version,
+                scope="invocation",
+            )
         if rubrics:
             _check_repeated_rubric_ids(
                 [("case level", case_rubrics), (f"conversation[{turn}]", rubrics)],
-                report, path, f"{where}.rubrics", skip_first_scope=True)
+                report,
+                path,
+                f"{where}.rubrics",
+                skip_first_scope=True,
+            )
     if len(per_invocation) < 2 or not any(per_invocation):
         return
 
-    types = PER_INVOCATION_RUBRIC_TYPES if rubric_types is None else tuple(
-        t for t in PER_INVOCATION_RUBRIC_TYPES if t in rubric_types)
+    types = (
+        PER_INVOCATION_RUBRIC_TYPES
+        if rubric_types is None
+        else tuple(t for t in PER_INVOCATION_RUBRIC_TYPES if t in rubric_types)
+    )
     for rubric_type in types:
         lists = [effective_rubric_ids(case_rubrics, inv, rubric_type) for inv in per_invocation]
         if len(set(lists)) < 2:
@@ -1091,23 +1415,34 @@ def _check_invocation_rubrics(
         # so it takes the fixed branch (as the 2.14.0 fixes did under the 2.14
         # target); an unparsable version (`main`) is taken as newer too.
         newer = runner_at_least(adk_version, "2.15.0", unprobed=True)
-        detail = (f" (conversation[{first}] has {', '.join(map(repr, lost))}, which "
-                  f"conversation[{last}] does not)" if lost else "")
+        detail = (
+            f" (conversation[{first}] has {', '.join(map(repr, lost))}, which "
+            f"conversation[{last}] does not)"
+            if lost
+            else ""
+        )
         if newer:
             report.add(
-                "EVS121", "info", "evalset",
+                "EVS121",
+                "info",
+                "evalset",
                 f"invocations carry different {rubric_type} rubric lists{detail}: 2.15.0 and "
                 f"later (`{PER_INVOCATION_RUBRICS_FIX}`) score each invocation against its "
                 f"own list (runner {adk_version or 'not probed, so written for the 2.15 target'}); "
                 "2.14.1 and earlier drop an earlier turn's verdicts",
-                path=path, locator=locator,
-                fix="nothing to change on 2.15.0 or later; keep the lists identical "
-                    "while the suite must also run on 2.14.1 or earlier",
+                path=path,
+                locator=locator,
+                fix=(
+                    "nothing to change on 2.15.0 or later; keep the lists identical "
+                    "while the suite must also run on 2.14.1 or earlier"
+                ),
                 source=_SRC_PER_INVOCATION,
             )
         else:
             report.add(
-                "EVS121", "warn", "evalset",
+                "EVS121",
+                "warn",
+                "evalset",
                 f"conversation[{first}]'s {rubric_type} rubrics differ from "
                 f"conversation[{last}]'s{detail}: through ADK 2.14.1 the rubric judge formats "
                 "every invocation's prompt first and then matches every response against the "
@@ -1116,9 +1451,12 @@ def _check_invocation_rubrics(
                 "to the metric.`, that turn is scored on the rubrics that remain, and the case "
                 "can pass with a failing rubric (fixed in 2.15.0, "
                 f"`{PER_INVOCATION_RUBRICS_FIX}`; runner {adk_version})",
-                path=path, locator=locator,
-                fix="upgrade to 2.15.0, or give every invocation the same rubric list, or move "
-                    "the rubrics to the case level",
+                path=path,
+                locator=locator,
+                fix=(
+                    "upgrade to 2.15.0, or give every invocation the same rubric list, or move "
+                    "the rubrics to the case level"
+                ),
                 source=_SRC_PER_INVOCATION,
             )
 
@@ -1129,8 +1467,15 @@ DRIVE_QUALIFIED_RE = re.compile(r"^[A-Za-z]:")
 DRIVE_QUALIFIED_SINCE = "2.13"
 
 
-def _check_drive_qualified(field_name: str, value: str, report: GapReport, path: str,
-                           locator: str | None, *, adk_version: str | None) -> None:
+def _check_drive_qualified(
+    field_name: str,
+    value: str,
+    report: GapReport,
+    path: str,
+    locator: str | None,
+    *,
+    adk_version: str | None,
+) -> None:
     """EVS076: an id starting with a letter and a colon (`c:pass`).
 
     ADK 2.13 validates `eval_set_id` and `app_name` as path segments when it
@@ -1145,21 +1490,27 @@ def _check_drive_qualified(field_name: str, value: str, report: GapReport, path:
 
     on_213 = version_at_least(adk_version, DRIVE_QUALIFIED_SINCE)
     report.add(
-        "EVS076", "error" if on_213 else "warn", "evalset",
+        "EVS076",
+        "error" if on_213 else "warn",
+        "evalset",
         f"`{field_name}` {value!r} is drive-qualified: ADK 2.13 raises ValueError "
         f"\"{field_name} '{value}' must not be drive-qualified.\" when saving results after "
         "inference, so the run fails after the model calls are spent"
         + ("" if on_213 else " (accepted through 2.12.0)"),
-        path=path, locator=locator,
-        fix="drop the `<letter>:` prefix (a colon later in the id is allowed); `/` and `\\` "
-            "were already refused on 2.9 (\"must not contain path separators\", EVS003 for "
-            "eval_set_id)",
+        path=path,
+        locator=locator,
+        fix=(
+            "drop the `<letter>:` prefix (a colon later in the id is allowed); `/` and `\\` "
+            'were already refused on 2.9 ("must not contain path separators", EVS003 for '
+            "eval_set_id)"
+        ),
         source="adk-python 2.13.0: evaluation/_path_validation.py (validate_path_segment)",
     )
 
 
-def _check_seeded_state(case: dict[str, Any], index: int, state_key_read: Any,
-                        report: GapReport, path: str) -> None:
+def _check_seeded_state(
+    case: dict[str, Any], index: int, state_key_read: Any, report: GapReport, path: str
+) -> None:
     """EVS075: a case seeds a state key the agent never reads."""
     session_input = case.get("session_input")
     state = session_input.get("state") if isinstance(session_input, dict) else None
@@ -1171,44 +1522,71 @@ def _check_seeded_state(case: dict[str, Any], index: int, state_key_read: Any,
     eval_id = case.get("eval_id")
     locator = f"eval_cases[{index}]" + (f" ({eval_id})" if isinstance(eval_id, str) else "")
     report.add(
-        "EVS075", "info", "evalset",
+        "EVS075",
+        "info",
+        "evalset",
         f"`session_input.state` seeds {', '.join(repr(k) for k in unread)}, which nothing "
         "in the agent reads (no `{key}`/`{key?}` instruction placeholder, no "
         "`state[...]`/`state.get(...)` with that key)",
-        path=path, locator=f"{locator}.session_input.state",
-        fix="check the key's spelling against the agent's state keys; a seeded key nobody "
+        path=path,
+        locator=f"{locator}.session_input.state",
+        fix=(
+            "check the key's spelling against the agent's state keys; a seeded key nobody "
             "reads cannot simulate a resumed session, so the case may not test what its id "
-            "says",
+            "says"
+        ),
         source="adk-python: utils/instructions_utils.py; adk-docs: docs/sessions/state.md",
     )
 
 
 def _validate_scenario(scenario: Any, report: GapReport, path: str, locator: str) -> None:
     if not isinstance(scenario, dict):
-        report.add("EVS090", "error", "evalset", "`conversation_scenario` must be an object",
-                   path=path, locator=locator,
-                   source="adk-python: evaluation/conversation_scenarios.py")
+        report.add(
+            "EVS090",
+            "error",
+            "evalset",
+            "`conversation_scenario` must be an object",
+            path=path,
+            locator=locator,
+            source="adk-python: evaluation/conversation_scenarios.py",
+        )
         return
     if not scenario.get("starting_prompt"):
-        report.add("EVS091", "error", "evalset",
-                   "`conversation_scenario.starting_prompt` is required",
-                   path=path, locator=locator,
-                   source="adk-python: evaluation/conversation_scenarios.py")
+        report.add(
+            "EVS091",
+            "error",
+            "evalset",
+            "`conversation_scenario.starting_prompt` is required",
+            path=path,
+            locator=locator,
+            source="adk-python: evaluation/conversation_scenarios.py",
+        )
     if not scenario.get("conversation_plan"):
-        report.add("EVS092", "error", "evalset",
-                   "`conversation_scenario.conversation_plan` is required: it is what the "
-                   "simulated user follows",
-                   path=path, locator=locator,
-                   source="adk-python: evaluation/conversation_scenarios.py")
+        report.add(
+            "EVS092",
+            "error",
+            "evalset",
+            "`conversation_scenario.conversation_plan` is required: it is what the "
+            "simulated user follows",
+            path=path,
+            locator=locator,
+            source="adk-python: evaluation/conversation_scenarios.py",
+        )
     unknown = sorted(set(scenario) - CONVERSATION_SCENARIO_KEYS)
     if unknown:
-        report.add("EVS093", "error", "evalset",
-                   f"unrecognized key(s) on the conversation_scenario: {', '.join(unknown)}",
-                   path=path, locator=locator,
-                   fix=f"`ConversationScenario` is extra=\"forbid\" and accepts only "
-                       f"{', '.join(sorted(CONVERSATION_SCENARIO_KEYS))}",
-                   source="adk-python: evaluation/conversation_scenarios.py "
-                          "(extra=\"forbid\")")
+        report.add(
+            "EVS093",
+            "error",
+            "evalset",
+            f"unrecognized key(s) on the conversation_scenario: {', '.join(unknown)}",
+            path=path,
+            locator=locator,
+            fix=(
+                f'`ConversationScenario` is extra="forbid" and accepts only '
+                f"{', '.join(sorted(CONVERSATION_SCENARIO_KEYS))}"
+            ),
+            source=('adk-python: evaluation/conversation_scenarios.py (extra="forbid")'),
+        )
 
 
 def _validate_invocation(
@@ -1221,8 +1599,15 @@ def _validate_invocation(
     reference_metrics: bool | None,
 ) -> None:
     if not isinstance(invocation, dict):
-        report.add("EVS020", "error", "evalset", "invocation must be an object",
-                   path=path, locator=locator, source=_SRC_EVAL_CASE)
+        report.add(
+            "EVS020",
+            "error",
+            "evalset",
+            "invocation must be an object",
+            path=path,
+            locator=locator,
+            source=_SRC_EVAL_CASE,
+        )
         return
 
     since = sorted(
@@ -1231,63 +1616,111 @@ def _validate_invocation(
     if since and not any(f.id == "EVS049" for f in report.findings):
         fields = ", ".join(f"`{key}` (ADK {release}+)" for key, release in since)
         report.add(
-            "EVS049", "info", "evalset",
+            "EVS049",
+            "info",
+            "evalset",
             f"this case was captured on a newer ADK: {fields}",
-            path=path, locator=locator,
-            fix="fine on the release that wrote it, and nothing to remove. Measured on the "
-                "wheels: ADK 2.9.2 refuses the file (`Invocation` is extra=\"forbid\", so "
+            path=path,
+            locator=locator,
+            fix=(
+                "fine on the release that wrote it, and nothing to remove. Measured on the "
+                'wheels: ADK 2.9.2 refuses the file (`Invocation` is extra="forbid", so '
                 "`duration` is an extra input), while 2.10 reads it. Strip the field if the "
-                "suite has to run on 2.9 as well",
+                "suite has to run on 2.9 as well"
+            ),
             source=f"{_SRC_EVAL_CASE} (Invocation.duration, new in 2.10)",
         )
 
     unknown = sorted(set(invocation) - INVOCATION_KEYS)
     if unknown:
-        report.add("EVS021", "error", "evalset",
-                   f"unrecognized key(s) on the invocation: {', '.join(unknown)}",
-                   path=path, locator=locator,
-                   fix="`Invocation` is extra=\"forbid\", so this raises a ValidationError "
-                       "when the file is read; remove or rename the key",
-                   source=f"{_SRC_EVAL_CASE} (Invocation, extra=\"forbid\")")
+        report.add(
+            "EVS021",
+            "error",
+            "evalset",
+            f"unrecognized key(s) on the invocation: {', '.join(unknown)}",
+            path=path,
+            locator=locator,
+            fix=(
+                '`Invocation` is extra="forbid", so this raises a ValidationError '
+                "when the file is read; remove or rename the key"
+            ),
+            source=f'{_SRC_EVAL_CASE} (Invocation, extra="forbid")',
+        )
 
     user_content = invocation.get("user_content")
     if not user_content:
-        report.add("EVS022", "error", "evalset", "invocation is missing `user_content`",
-                   path=path, locator=locator, source=_SRC_EVAL_CASE)
+        report.add(
+            "EVS022",
+            "error",
+            "evalset",
+            "invocation is missing `user_content`",
+            path=path,
+            locator=locator,
+            source=_SRC_EVAL_CASE,
+        )
     else:
         if not text_of(user_content).strip() and not _has_non_text_part(user_content):
-            report.add("EVS023", "error", "evalset",
-                       "`user_content` carries no text and no other part",
-                       path=path, locator=locator,
-                       fix="add parts: [{\"text\": \"...\"}]", source=_SRC_EVAL_CASE)
+            report.add(
+                "EVS023",
+                "error",
+                "evalset",
+                "`user_content` carries no text and no other part",
+                path=path,
+                locator=locator,
+                fix='add parts: [{"text": "..."}]',
+                source=_SRC_EVAL_CASE,
+            )
         role = user_content.get("role") if isinstance(user_content, dict) else None
         if role not in (None, "user"):
-            report.add("EVS024", "warn", "evalset",
-                       f"`user_content.role` is {role!r}; the user turn should be \"user\"",
-                       path=path, locator=locator, source=_SRC_EVAL_CASE)
+            report.add(
+                "EVS024",
+                "warn",
+                "evalset",
+                f'`user_content.role` is {role!r}; the user turn should be "user"',
+                path=path,
+                locator=locator,
+                source=_SRC_EVAL_CASE,
+            )
 
     final_response = invocation.get("final_response")
     has_reference = bool(text_of(final_response).strip())
     if not has_reference:
         if reference_metrics:
             report.add(
-                "EVS025", "error", "evalset",
+                "EVS025",
+                "error",
+                "evalset",
                 "no `final_response` text, but the criteria compare against a reference "
                 "response (response_match_score / final_response_match_v2)",
-                path=path, locator=locator,
-                fix="add the expected answer, or drop the reference-based metric "
-                    "(set response_match_score to 0.0 for trajectory-only cases)",
+                path=path,
+                locator=locator,
+                fix=(
+                    "add the expected answer, or drop the reference-based metric "
+                    "(set response_match_score to 0.0 for trajectory-only cases)"
+                ),
                 source="adk-docs: docs/evaluate/criteria.md",
             )
         else:
-            report.add("EVS026", "info", "evalset",
-                       "no `final_response` text: this case asserts trajectory only",
-                       path=path, locator=locator)
+            report.add(
+                "EVS026",
+                "info",
+                "evalset",
+                "no `final_response` text: this case asserts trajectory only",
+                path=path,
+                locator=locator,
+            )
 
     data = invocation.get("intermediate_data")
     if data is not None and not isinstance(data, dict):
-        report.add("EVS027", "error", "evalset", "`intermediate_data` must be an object",
-                   path=path, locator=locator, source=_SRC_EVAL_CASE)
+        report.add(
+            "EVS027",
+            "error",
+            "evalset",
+            "`intermediate_data` must be an object",
+            path=path,
+            locator=locator,
+            source=_SRC_EVAL_CASE,
+        )
         return
     if isinstance(data, dict):
         # `intermediate_data` is a union: the hand-written `IntermediateData`
@@ -1296,61 +1729,106 @@ def _validate_invocation(
         both = sorted(set(data) & INTERMEDIATE_DATA_KEYS)
         if set(data) & INVOCATION_EVENTS_KEYS and both:
             report.add(
-                "EVS047", "error", "evalset",
+                "EVS047",
+                "error",
+                "evalset",
                 "`intermediate_data` mixes the two shapes it can take: "
                 f"`invocation_events` together with {', '.join(both)}",
-                path=path, locator=locator,
-                fix="pick one - `{\"tool_uses\": [...]}` for a hand-written case, or "
-                    "`{\"invocation_events\": [...]}` for a captured run. Both models are "
-                    "extra=\"forbid\", so a mixed object matches neither and the file "
-                    "raises at load",
+                path=path,
+                locator=locator,
+                fix=(
+                    'pick one - `{"tool_uses": [...]}` for a hand-written case, or '
+                    '`{"invocation_events": [...]}` for a captured run. Both models are '
+                    'extra="forbid", so a mixed object matches neither and the file '
+                    "raises at load"
+                ),
                 source=f"{_SRC_EVAL_CASE} (IntermediateDataType union)",
             )
         else:
             allowed = (
-                INVOCATION_EVENTS_KEYS if set(data) & INVOCATION_EVENTS_KEYS
+                INVOCATION_EVENTS_KEYS
+                if set(data) & INVOCATION_EVENTS_KEYS
                 else INTERMEDIATE_DATA_KEYS
             )
             unknown_data = sorted(set(data) - allowed)
             if unknown_data:
-                model = ("InvocationEvents" if allowed is INVOCATION_EVENTS_KEYS
-                         else "IntermediateData")
+                model = (
+                    "InvocationEvents" if allowed is INVOCATION_EVENTS_KEYS else "IntermediateData"
+                )
                 report.add(
-                    "EVS047", "error", "evalset",
+                    "EVS047",
+                    "error",
+                    "evalset",
                     f"unrecognized key(s) in `intermediate_data`: {', '.join(unknown_data)}",
-                    path=path, locator=locator,
-                    fix=f"`{model}` is extra=\"forbid\" and accepts only "
-                        f"{', '.join(sorted(allowed))}",
-                    source=f"{_SRC_EVAL_CASE} ({model}, extra=\"forbid\")",
+                    path=path,
+                    locator=locator,
+                    fix=(
+                        f'`{model}` is extra="forbid" and accepts only {", ".join(sorted(allowed))}'
+                    ),
+                    source=f'{_SRC_EVAL_CASE} ({model}, extra="forbid")',
                 )
         tool_uses = data.get("tool_uses")
         if tool_uses is not None and not isinstance(tool_uses, list):
-            report.add("EVS028", "error", "evalset", "`intermediate_data.tool_uses` must be an array",
-                       path=path, locator=locator, source=_SRC_EVAL_CASE)
+            report.add(
+                "EVS028",
+                "error",
+                "evalset",
+                "`intermediate_data.tool_uses` must be an array",
+                path=path,
+                locator=locator,
+                source=_SRC_EVAL_CASE,
+            )
             return
         for position, tool_use in enumerate(tool_uses or []):
             tool_locator = f"{locator}.tool_uses[{position}]"
             if not isinstance(tool_use, dict):
-                report.add("EVS029", "error", "evalset", "tool use must be an object",
-                           path=path, locator=tool_locator, source=_SRC_EVAL_CASE)
+                report.add(
+                    "EVS029",
+                    "error",
+                    "evalset",
+                    "tool use must be an object",
+                    path=path,
+                    locator=tool_locator,
+                    source=_SRC_EVAL_CASE,
+                )
                 continue
             name = tool_use.get("name")
             if not name:
-                report.add("EVS035", "error", "evalset", "tool use is missing `name`",
-                           path=path, locator=tool_locator, source=_SRC_EVAL_CASE)
-            elif (tool_known is not None and not tool_known(str(name))
-                  and str(name) not in ADK_CLIENT_CALLS):
                 report.add(
-                    "EVS036", "error", "evalset",
+                    "EVS035",
+                    "error",
+                    "evalset",
+                    "tool use is missing `name`",
+                    path=path,
+                    locator=tool_locator,
+                    source=_SRC_EVAL_CASE,
+                )
+            elif (
+                tool_known is not None
+                and not tool_known(str(name))
+                and str(name) not in ADK_CLIENT_CALLS
+            ):
+                report.add(
+                    "EVS036",
+                    "error",
+                    "evalset",
                     f"expected call to {name!r}, which the agent does not define",
-                    path=path, locator=tool_locator,
+                    path=path,
+                    locator=tool_locator,
                     fix="fix the spelling, or add the tool; a name that never fires can never match",
                     source="adk-python: evaluation/trajectory_evaluator.py",
                 )
             args = tool_use.get("args")
             if args is not None and not isinstance(args, dict):
-                report.add("EVS037", "error", "evalset", "`args` must be an object",
-                           path=path, locator=tool_locator, source=_SRC_EVAL_CASE)
+                report.add(
+                    "EVS037",
+                    "error",
+                    "evalset",
+                    "`args` must be an object",
+                    path=path,
+                    locator=tool_locator,
+                    source=_SRC_EVAL_CASE,
+                )
 
         _validate_tool_responses(data, tool_uses, report, path, locator)
         _validate_intermediate_responses(data, report, path, locator)
@@ -1363,18 +1841,29 @@ def _validate_tool_responses(
     if responses is None:
         return
     if not isinstance(responses, list):
-        report.add("EVS048", "error", "evalset",
-                   "`intermediate_data.tool_responses` must be an array",
-                   path=path, locator=locator, source=_SRC_EVAL_CASE)
+        report.add(
+            "EVS048",
+            "error",
+            "evalset",
+            "`intermediate_data.tool_responses` must be an array",
+            path=path,
+            locator=locator,
+            source=_SRC_EVAL_CASE,
+        )
         return
     expected = len(tool_uses) if isinstance(tool_uses, list) else 0
     if expected and len(responses) != expected:
         report.add(
-            "EVS110", "info", "evalset",
+            "EVS110",
+            "info",
+            "evalset",
             f"{len(responses)} tool_responses for {expected} tool_uses",
-            path=path, locator=locator,
-            fix="responses pair positionally with calls; an unequal count usually means a "
-                "call was added without its recorded result, and nothing reads the orphan",
+            path=path,
+            locator=locator,
+            fix=(
+                "responses pair positionally with calls; an unequal count usually means a "
+                "call was added without its recorded result, and nothing reads the orphan"
+            ),
             source=_SRC_EVAL_CASE,
         )
 
@@ -1391,30 +1880,51 @@ def _validate_intermediate_responses(
     if entries is None:
         return
     if not isinstance(entries, list):
-        report.add("EVS111", "error", "evalset",
-                   "`intermediate_data.intermediate_responses` must be an array",
-                   path=path, locator=locator, source=_SRC_EVAL_CASE)
+        report.add(
+            "EVS111",
+            "error",
+            "evalset",
+            "`intermediate_data.intermediate_responses` must be an array",
+            path=path,
+            locator=locator,
+            source=_SRC_EVAL_CASE,
+        )
         return
     for position, entry in enumerate(entries):
         where = f"{locator}.intermediate_responses[{position}]"
         if not isinstance(entry, (list, tuple)) or len(entry) != 2:
             report.add(
-                "EVS111", "error", "evalset",
+                "EVS111",
+                "error",
+                "evalset",
                 "intermediate response must be a two-element [author, parts] pair",
-                path=path, locator=where,
+                path=path,
+                locator=where,
                 fix='write ["sub_agent_name", [{"text": "..."}]]',
                 source=_SRC_EVAL_CASE,
             )
             continue
         author, parts = entry
         if not isinstance(author, str) or not author:
-            report.add("EVS111", "error", "evalset",
-                       "intermediate response author must be a non-empty string",
-                       path=path, locator=where, source=_SRC_EVAL_CASE)
+            report.add(
+                "EVS111",
+                "error",
+                "evalset",
+                "intermediate response author must be a non-empty string",
+                path=path,
+                locator=where,
+                source=_SRC_EVAL_CASE,
+            )
         if not isinstance(parts, list):
-            report.add("EVS111", "error", "evalset",
-                       "intermediate response parts must be an array of content parts",
-                       path=path, locator=where, source=_SRC_EVAL_CASE)
+            report.add(
+                "EVS111",
+                "error",
+                "evalset",
+                "intermediate response parts must be an array of content parts",
+                path=path,
+                locator=where,
+                source=_SRC_EVAL_CASE,
+            )
 
 
 def _has_non_text_part(content: Any) -> bool:
@@ -1427,7 +1937,10 @@ def _has_non_text_part(content: Any) -> bool:
 
 
 def missing_text_property_finding(
-    finding_id: str, area: str, *, adk_version: str | None,
+    finding_id: str,
+    area: str,
+    *,
+    adk_version: str | None,
 ) -> tuple[str, str, str]:
     """(severity, message, fix) for a rubric with no `text_property`.
 
@@ -1438,66 +1951,127 @@ def missing_text_property_finding(
     from .env import version_at_least  # local import: keeps this module light
 
     if adk_version and not version_at_least(adk_version, "2.12"):
-        return ("error",
+        return (
+            "error",
+            (
                 f"rubric needs `rubric_content.text_property`: ADK {adk_version} requires it "
-                "and rejects the file",
+                "and rejects the file"
+            ),
+            (
                 "add the one yes/no property the judge should answer; ADK 2.12 made the field "
-                "optional, earlier releases do not accept a rubric without it")
-    return ("warn",
+                "optional, earlier releases do not accept a rubric without it"
+            ),
+        )
+    return (
+        "warn",
+        (
             "rubric has no `rubric_content.text_property`: ADK 2.12 accepts it (default None), "
-            "but the judge has no property to answer, and 2.9-2.11 reject the file",
+            "but the judge has no property to answer, and 2.9-2.11 reject the file"
+        ),
+        (
             "add the one yes/no property the judge should answer; generated rubrics always "
-            "carry it so the suite stays portable to 2.9")
+            "carry it so the suite stays portable to 2.9"
+        ),
+    )
 
 
 def _validate_rubric(
-    rubric: Any, report: GapReport, path: str, locator: str, *, per_case: bool,
-    adk_version: str | None = None, scope: str = "case",
+    rubric: Any,
+    report: GapReport,
+    path: str,
+    locator: str,
+    *,
+    per_case: bool,
+    adk_version: str | None = None,
+    scope: str = "case",
 ) -> None:
     if not isinstance(rubric, dict):
-        report.add("EVS080", "error", "evalset", "rubric must be an object",
-                   path=path, locator=locator, source=_SRC_RUBRICS)
+        report.add(
+            "EVS080",
+            "error",
+            "evalset",
+            "rubric must be an object",
+            path=path,
+            locator=locator,
+            source=_SRC_RUBRICS,
+        )
         return
     if not rubric.get("rubric_id"):
-        report.add("EVS081", "error", "evalset", "rubric is missing `rubric_id`",
-                   path=path, locator=locator, source=_SRC_RUBRICS)
+        report.add(
+            "EVS081",
+            "error",
+            "evalset",
+            "rubric is missing `rubric_id`",
+            path=path,
+            locator=locator,
+            source=_SRC_RUBRICS,
+        )
     content = rubric.get("rubric_content")
     if not isinstance(content, dict):
-        report.add("EVS082", "error", "evalset",
-                   "rubric needs a `rubric_content` object",
-                   path=path, locator=locator, source=_SRC_RUBRICS)
+        report.add(
+            "EVS082",
+            "error",
+            "evalset",
+            "rubric needs a `rubric_content` object",
+            path=path,
+            locator=locator,
+            source=_SRC_RUBRICS,
+        )
     elif not content.get("text_property"):
         severity, message, fix = missing_text_property_finding(
-            "EVS082", "evalset", adk_version=adk_version)
-        report.add("EVS082", severity, "evalset", message, path=path, locator=locator,
-                   fix=fix, source=f"{_SRC_RUBRICS} (RubricContent.text_property)")
+            "EVS082", "evalset", adk_version=adk_version
+        )
+        report.add(
+            "EVS082",
+            severity,
+            "evalset",
+            message,
+            path=path,
+            locator=locator,
+            fix=fix,
+            source=f"{_SRC_RUBRICS} (RubricContent.text_property)",
+        )
     unknown = sorted(set(rubric) - RUBRIC_KEYS)
     if unknown:
-        report.add("EVS085", "error", "evalset",
-                   f"unrecognized key(s) on the rubric: {', '.join(unknown)}",
-                   path=path, locator=locator,
-                   fix=f"`Rubric` is extra=\"forbid\" and accepts only "
-                       f"{', '.join(sorted(RUBRIC_KEYS))}",
-                   source=f"{_SRC_RUBRICS} (Rubric, extra=\"forbid\")")
+        report.add(
+            "EVS085",
+            "error",
+            "evalset",
+            f"unrecognized key(s) on the rubric: {', '.join(unknown)}",
+            path=path,
+            locator=locator,
+            fix=(f'`Rubric` is extra="forbid" and accepts only {", ".join(sorted(RUBRIC_KEYS))}'),
+            source=f'{_SRC_RUBRICS} (Rubric, extra="forbid")',
+        )
     if per_case:
         rubric_type = rubric.get("type")
         if not rubric_type:
             report.add(
-                "EVS083", "warn", "evalset",
+                "EVS083",
+                "warn",
+                "evalset",
                 f"per-{scope} rubric has no `type`, so no criterion will pick it up",
-                path=path, locator=locator,
+                path=path,
+                locator=locator,
                 fix=f"set type to one of {', '.join(RUBRIC_TYPES)}",
                 source=_SRC_RUBRICS,
             )
         elif rubric_type not in RUBRIC_TYPES:
-            report.add("EVS084", "error", "evalset",
-                       f"rubric `type` {rubric_type!r} is not one of {', '.join(RUBRIC_TYPES)}",
-                       path=path, locator=locator, source=_SRC_RUBRICS)
+            report.add(
+                "EVS084",
+                "error",
+                "evalset",
+                f"rubric `type` {rubric_type!r} is not one of {', '.join(RUBRIC_TYPES)}",
+                path=path,
+                locator=locator,
+                source=_SRC_RUBRICS,
+            )
 
 
 # ---------------------------------------------------------------------------
 # legacy migration
 # ---------------------------------------------------------------------------
+
 
 def _legacy_turn(name: str, turn: int, item: dict[str, Any]) -> dict[str, Any]:
     tool_uses = [
@@ -1549,11 +2123,13 @@ def migrate_legacy(
     shape = legacy_shape(legacy)
     entries: list[dict[str, Any]]
     if shape == "flat":
-        entries = [{
-            "name": eval_set_id,
-            "data": [item for item in legacy if isinstance(item, dict)],
-            "initial_session": {},
-        }]
+        entries = [
+            {
+                "name": eval_set_id,
+                "data": [item for item in legacy if isinstance(item, dict)],
+                "initial_session": {},
+            }
+        ]
     else:
         entries = [entry for entry in legacy if isinstance(entry, dict)]
 
@@ -1568,15 +2144,17 @@ def migrate_legacy(
             for turn, item in enumerate(entry.get("data") or [])
             if isinstance(item, dict)
         ]
-        cases.append({
-            "eval_id": name,
-            "conversation": conversation,
-            "session_input": {
-                "app_name": initial.get("app_name") or app_name or eval_set_id,
-                "user_id": initial.get("user_id") or user_id,
-                "state": initial.get("state") or {},
-            },
-        })
+        cases.append(
+            {
+                "eval_id": name,
+                "conversation": conversation,
+                "session_input": {
+                    "app_name": initial.get("app_name") or app_name or eval_set_id,
+                    "user_id": initial.get("user_id") or user_id,
+                    "state": initial.get("state") or {},
+                },
+            }
+        )
 
     return {
         "eval_set_id": eval_set_id,

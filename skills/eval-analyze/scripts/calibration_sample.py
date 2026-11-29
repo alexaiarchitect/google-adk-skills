@@ -25,13 +25,15 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from adk_skills.layout import detect_layout  # noqa: E402
-from adk_skills.report import EXIT_OK, EXIT_USAGE  # noqa: E402
-from adk_skills.results import find_result_files, latest_per_evalset, parse_result  # noqa: E402
+from adk_skills.layout import detect_layout
+from adk_skills.report import EXIT_OK, EXIT_USAGE
+from adk_skills.results import find_result_files, latest_per_evalset, parse_result
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("path", nargs="?", default=".")
     parser.add_argument("--dir", help="an eval_history directory")
     parser.add_argument("--n", type=int, default=5, help="how many passing cases to sample")
@@ -59,20 +61,27 @@ def main(argv: list[str] | None = None) -> int:
         for case in run.cases:
             if case.status != "PASSED":
                 continue
-            passing.append({
-                "eval_set_id": run.eval_set_id,
-                "eval_id": case.eval_id,
-                # Gate metrics only: an informational efficiency value has no
-                # threshold to read a verdict against.
-                "metrics": [{"name": m.name, "score": m.score, "threshold": m.threshold}
-                            for m in case.gate_metrics()],
-                "turns": [{
-                    "user": inv.user_text,
-                    "expected_tools": [t["name"] for t in inv.expected_tools],
-                    "actual_tools": [t["name"] for t in inv.actual_tools],
-                    "actual_response": inv.actual_text,
-                } for inv in case.invocations],
-            })
+            passing.append(
+                {
+                    "eval_set_id": run.eval_set_id,
+                    "eval_id": case.eval_id,
+                    # Gate metrics only: an informational efficiency value has no
+                    # threshold to read a verdict against.
+                    "metrics": [
+                        {"name": m.name, "score": m.score, "threshold": m.threshold}
+                        for m in case.gate_metrics()
+                    ],
+                    "turns": [
+                        {
+                            "user": inv.user_text,
+                            "expected_tools": [t["name"] for t in inv.expected_tools],
+                            "actual_tools": [t["name"] for t in inv.actual_tools],
+                            "actual_response": inv.actual_text,
+                        }
+                        for inv in case.invocations
+                    ],
+                }
+            )
 
     if not passing:
         print("error: no passing cases to calibrate against", file=sys.stderr)
@@ -82,14 +91,19 @@ def main(argv: list[str] | None = None) -> int:
     sample = rng.sample(passing, min(args.n, len(passing)))
 
     if args.format == "json":
-        print(json.dumps({"sampled": sample, "population": len(passing), "seed": args.seed},
-                         indent=2))
+        print(
+            json.dumps({"sampled": sample, "population": len(passing), "seed": args.seed}, indent=2)
+        )
         return EXIT_OK
 
-    print(f"# Calibration sample: {len(sample)} of {len(passing)} passing case(s), seed {args.seed}")
+    print(
+        f"# Calibration sample: {len(sample)} of {len(passing)} passing case(s), seed {args.seed}"
+    )
     print()
-    print("For each one, decide whether you agree it should have passed. Disagreement means "
-          "the criteria are too lenient, not that the agent is wrong.")
+    print(
+        "For each one, decide whether you agree it should have passed. Disagreement means "
+        "the criteria are too lenient, not that the agent is wrong."
+    )
     print()
     for entry in sample:
         print(f"## `{entry['eval_id']}` ({entry['eval_set_id']})")

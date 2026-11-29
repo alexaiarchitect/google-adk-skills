@@ -27,9 +27,17 @@ SCRIPTS = sorted(
 LIB_MODULES = sorted((PLUGIN_ROOT / "lib" / "adk_skills").glob("*.py"))
 
 EXPECTED_SKILLS = {
-    "adk", "agent-create", "agent-review", "agent-debug", "eval-create",
-    "eval-criteria", "eval-review", "eval-run", "eval-analyze",
-    "eval-simulation", "eval-ci",
+    "adk",
+    "agent-create",
+    "agent-review",
+    "agent-debug",
+    "eval-create",
+    "eval-criteria",
+    "eval-review",
+    "eval-run",
+    "eval-analyze",
+    "eval-simulation",
+    "eval-ci",
 }
 
 
@@ -52,6 +60,7 @@ def frontmatter(path: Path) -> dict[str, str]:
 
 # -- structure -------------------------------------------------------------
 
+
 def test_the_expected_skills_are_all_present():
     assert {p.name for p in SKILLS} == EXPECTED_SKILLS
 
@@ -71,6 +80,7 @@ def test_licensing_files_are_present():
 
 
 # -- SKILL.md --------------------------------------------------------------
+
 
 @pytest.mark.parametrize("skill", SKILL_FILES, ids=lambda p: p.parent.name)
 def test_every_skill_has_a_name_matching_its_directory(skill):
@@ -125,9 +135,7 @@ def test_every_script_a_skill_names_exists(skill):
 
 
 #: `${CLAUDE_SKILL_DIR}/../<skill>/scripts/<name>.py`
-CROSS_SKILL_SCRIPT = re.compile(
-    r"\$\{CLAUDE_SKILL_DIR\}/\.\./([a-z-]+)/(scripts/[a-z_]+\.py)"
-)
+CROSS_SKILL_SCRIPT = re.compile(r"\$\{CLAUDE_SKILL_DIR\}/\.\./([a-z-]+)/(scripts/[a-z_]+\.py)")
 
 
 @pytest.mark.parametrize("skill", SKILL_FILES, ids=lambda p: p.parent.name)
@@ -154,15 +162,12 @@ def test_no_bare_skill_dir_placeholder_survives(document):
     """`SKILL_DIR` alone is not set by anything. A command containing it fails
     with an empty path, or worse, silently resolves relative to the cwd."""
     text = document.read_text(encoding="utf-8")
-    offenders = [
-        line.strip()
-        for line in text.splitlines()
-        if BARE_SKILL_DIR.search(line)
-    ]
+    offenders = [line.strip() for line in text.splitlines() if BARE_SKILL_DIR.search(line)]
     assert offenders == [], f"use ${{CLAUDE_SKILL_DIR}}: {offenders}"
 
 
 # -- references ------------------------------------------------------------
+
 
 @pytest.mark.parametrize("reference", REFERENCES, ids=lambda p: f"{p.parent.parent.name}/{p.name}")
 def test_every_reference_cites_its_sources(reference):
@@ -181,10 +186,15 @@ def test_references_are_substantial_but_not_sprawling(reference):
 
 # -- scripts ---------------------------------------------------------------
 
+
 @pytest.mark.parametrize("script", SCRIPTS, ids=lambda p: f"{p.parent.parent.name}/{p.name}")
 def test_every_script_has_help_and_a_docstring(script):
     result = subprocess.run(
-        [sys.executable, str(script), "--help"], capture_output=True, text=True, timeout=60
+        [sys.executable, str(script), "--help"],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
     )
     assert result.returncode == 0, result.stderr
     assert len(result.stdout) > 200, "the help text should explain why, not just how"
@@ -201,7 +211,11 @@ def test_every_script_speaks_json(script):
     if script.name in PASSTHROUGH_SCRIPTS:
         pytest.skip("passes another tool's output and exit code through unchanged")
     result = subprocess.run(
-        [sys.executable, str(script), "--help"], capture_output=True, text=True, timeout=60
+        [sys.executable, str(script), "--help"],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
     )
     assert "--json" in result.stdout
 
@@ -237,7 +251,7 @@ def code_outside_strings(path: Path) -> str:
             kept.append(token.string)
     except (tokenize.TokenError, IndentationError, SyntaxError):
         return source
-    _ast.parse(source)          # the file must still be valid Python
+    _ast.parse(source)  # the file must still be valid Python
     return " ".join(kept)
 
 
@@ -252,6 +266,7 @@ def test_scripts_import_no_third_party_package(script):
 
 
 # -- library ---------------------------------------------------------------
+
 
 @pytest.mark.parametrize("module", LIB_MODULES, ids=lambda p: p.name)
 def test_the_library_is_standard_library_only(module):
@@ -280,18 +295,32 @@ def test_the_library_never_executes_agent_code():
 
 # -- provenance ------------------------------------------------------------
 
+
 def test_nothing_from_the_course_repository_was_copied():
     """The LinkedIn Learning exercise files are not redistributable. The
     methodology is described in this plugin's own words, with original fixtures.
     """
     markers = (
-        "procurement", "laptop_pro_16", "laptop_std_14", "hardware_mfa_token",
-        "check_catalog", "quantum_laptop", "rack_server", "legacy_vpn_appliance",
+        "procurement",
+        "laptop_pro_16",
+        "laptop_std_14",
+        "hardware_mfa_token",
+        "check_catalog",
+        "quantum_laptop",
+        "rack_server",
+        "legacy_vpn_appliance",
         "mock_data.json",
     )
     offenders: list[str] = []
     for path in PLUGIN_ROOT.rglob("*"):
-        if not path.is_file() or path.suffix not in (".md", ".py", ".json", ".yml", ".tmpl", ".yaml"):
+        if not path.is_file() or path.suffix not in (
+            ".md",
+            ".py",
+            ".json",
+            ".yml",
+            ".tmpl",
+            ".yaml",
+        ):
             continue
         if ".git" in path.parts or path.name == "test_plugin_hygiene.py":
             continue
@@ -316,7 +345,14 @@ RETIRED_PHRASINGS = (
 def test_retired_phrasings_do_not_come_back():
     offenders: list[str] = []
     for path in PLUGIN_ROOT.rglob("*"):
-        if not path.is_file() or path.suffix not in (".md", ".py", ".json", ".yml", ".tmpl", ".yaml"):
+        if not path.is_file() or path.suffix not in (
+            ".md",
+            ".py",
+            ".json",
+            ".yml",
+            ".tmpl",
+            ".yaml",
+        ):
             continue
         if ".git" in path.parts or path.name == "test_plugin_hygiene.py":
             continue
@@ -328,10 +364,7 @@ def test_retired_phrasings_do_not_come_back():
 
 
 def test_the_course_is_credited_where_its_methodology_is_used():
-    credited = [
-        p for p in REFERENCES
-        if "LinkedIn Learning" in p.read_text(encoding="utf-8")
-    ]
+    credited = [p for p in REFERENCES if "LinkedIn Learning" in p.read_text(encoding="utf-8")]
     assert len(credited) >= 8, "attribution belongs on every reference that uses the methodology"
 
 
@@ -352,6 +385,9 @@ def test_no_shipped_asset_is_gitignored():
     assert assets
     proc = subprocess.run(
         ["git", "check-ignore", "--no-index", *assets],
-        cwd=PLUGIN_ROOT, capture_output=True, text=True,
+        cwd=PLUGIN_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert proc.stdout.strip() == "", f"ignored shipped assets:\n{proc.stdout}"

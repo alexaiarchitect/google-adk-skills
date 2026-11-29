@@ -32,18 +32,17 @@ import ast
 import json
 import sys
 from pathlib import Path
-from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 # The tool-spec grammar has exactly one definition, next door in the scaffold.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from adk_skills.layout import detect_layout  # noqa: E402
-from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE  # noqa: E402
-from adk_skills.templating import WritePlan  # noqa: E402
-from adk_skills.tools_ast import extract_module  # noqa: E402
-from scaffold_agent import parse_tools, render_schema  # noqa: E402
-from scaffold_agent import render_tool as render_tool_source  # noqa: E402
+from adk_skills.layout import detect_layout
+from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE
+from adk_skills.templating import WritePlan
+from adk_skills.tools_ast import extract_module
+from scaffold_agent import parse_tools, render_schema
+from scaffold_agent import render_tool as render_tool_source
 
 
 def defined_names(paths: list[str]) -> dict[str, str]:
@@ -90,7 +89,7 @@ def splice_tool_name(text: str, position: tuple[int, int, bool], name: str) -> s
     end_lineno, end_col, empty = position
     lines = text.splitlines(keepends=True)
     line = lines[end_lineno - 1]
-    insert_at = end_col - 1                     # just inside the `]`
+    insert_at = end_col - 1  # just inside the `]`
     addition = name if empty else f", {name}"
     lines[end_lineno - 1] = line[:insert_at] + addition + line[insert_at:]
     return "".join(lines)
@@ -119,7 +118,7 @@ def splice_import(text: str, module: str, name: str) -> str | None:
         lines = text.splitlines(keepends=True)
         line = lines[node.lineno - 1]
         stripped = line.rstrip("\n")
-        newline = line[len(stripped):]
+        newline = line[len(stripped) :]
         lines[node.lineno - 1] = f"{stripped}, {name}{newline}"
         return "".join(lines)
     return None
@@ -146,11 +145,14 @@ def append_block(path: Path, block: str) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("path", nargs="?", default=".", help="agent directory or project root")
     parser.add_argument("--tool", required=True, help="name:field=type,field=type")
-    parser.add_argument("--no-bind", action="store_true",
-                        help="write the tool but do not add it to tools=[...]")
+    parser.add_argument(
+        "--no-bind", action="store_true", help="write the tool but do not add it to tools=[...]"
+    )
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
@@ -166,15 +168,19 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_USAGE
     if len(specs) != 1:
-        print("error: --tool takes exactly one tool; run it again for the next one",
-              file=sys.stderr)
+        print(
+            "error: --tool takes exactly one tool; run it again for the next one", file=sys.stderr
+        )
         return EXIT_USAGE
     tool = specs[0]
 
     layout = detect_layout(target)
     if not layout.agent_dir:
-        extra = (f"; found {len(layout.sibling_agents)} agents, pick one"
-                 if layout.sibling_agents else "")
+        extra = (
+            f"; found {len(layout.sibling_agents)} agents, pick one"
+            if layout.sibling_agents
+            else ""
+        )
         print(f"error: no ADK agent under {target}{extra}", file=sys.stderr)
         return EXIT_USAGE
 
@@ -183,11 +189,11 @@ def main(argv: list[str] | None = None) -> int:
     clashes = [name for name in (tool["name"], tool["model"]) if name in existing]
     if clashes:
         print(
-            "error: " + ", ".join(f"{name} is already defined in {existing[name]}"
-                                  for name in clashes)
+            "error: "
+            + ", ".join(f"{name} is already defined in {existing[name]}" for name in clashes)
             + ".\nRedefining a tool in place changes behaviour that existing eval "
-              "cases were written against. Add a differently named tool, or change "
-              "that one deliberately.",
+            "cases were written against. Add a differently named tool, or change "
+            "that one deliberately.",
             file=sys.stderr,
         )
         return EXIT_FINDINGS
@@ -196,8 +202,11 @@ def main(argv: list[str] | None = None) -> int:
     schemas_py = agent_dir / "schemas.py"
     agent_py = Path(layout.agent_module_file or (agent_dir / "agent.py"))
     if agent_py.suffix != ".py":
-        print(f"error: {agent_py} is not a Python module; this agent is "
-              f"{layout.style}-style and has to be edited by hand", file=sys.stderr)
+        print(
+            f"error: {agent_py} is not a Python module; this agent is "
+            f"{layout.style}-style and has to be edited by hand",
+            file=sys.stderr,
+        )
         return EXIT_FINDINGS
 
     split = tools_py.is_file() and schemas_py.is_file()
@@ -217,14 +226,14 @@ def main(argv: list[str] | None = None) -> int:
         contents[schema_target] = append_block(schema_target, schema_block)
         # tools.py imports its models from schemas.py in this layout, so the
         # model has to reach it before the function that annotates with it.
-        with_import = splice_import(
-            tools_py.read_text(encoding="utf-8"), "schemas", tool["model"]
-        )
+        with_import = splice_import(tools_py.read_text(encoding="utf-8"), "schemas", tool["model"])
         base = with_import if with_import is not None else tools_py.read_text(encoding="utf-8")
         contents[tool_target] = base.rstrip("\n") + f"\n\n\n{tool_block}\n"
         if with_import is None:
-            notes.append(f"import {tool['model']} into {tools_py.name} by hand "
-                         "(its import line is not a plain single-line form)")
+            notes.append(
+                f"import {tool['model']} into {tools_py.name} by hand "
+                "(its import line is not a plain single-line form)"
+            )
 
     bound = False
     if not args.no_bind:
@@ -239,8 +248,10 @@ def main(argv: list[str] | None = None) -> int:
                 if with_import is not None:
                     spliced = with_import
                 else:
-                    notes.append(f"import {tool['name']} into {agent_py.name} by hand "
-                                 "(its import line is not a plain single-line form)")
+                    notes.append(
+                        f"import {tool['name']} into {agent_py.name} by hand "
+                        "(its import line is not a plain single-line form)"
+                    )
             contents[bind_target] = spliced
             bound = True
         else:
@@ -250,19 +261,24 @@ def main(argv: list[str] | None = None) -> int:
             )
 
     for path, body in contents.items():
-        plan.add(path, body, force=True,
-                 reason=f"adds {tool['name']}" + (" and binds it" if bound and path == agent_py else ""))
+        plan.add(
+            path,
+            body,
+            force=True,
+            reason=f"adds {tool['name']}" + (" and binds it" if bound and path == agent_py else ""),
+        )
 
     # The rendered body uses both of these; a file that scaffolded its tools
     # inline may not have imported them.
     absent = missing_imports(contents.get(tool_target, ""), ("Any", "ValidationError"))
     for name in absent:
         source = "typing" if name == "Any" else "pydantic"
-        notes.append(f"add `from {source} import {name}` to {Path(tool_target).name}: "
-                     "the generated tool body uses it")
+        notes.append(
+            f"add `from {source} import {name}` to {Path(tool_target).name}: "
+            "the generated tool body uses it"
+        )
 
-    notes.append("replace the TODOs in the docstring: it is the whole description "
-                 "the model gets")
+    notes.append("replace the TODOs in the docstring: it is the whole description the model gets")
     notes.append("then add an eval case for the new branch: /adk:eval-create")
 
     written = [] if args.dry_run else plan.apply()
@@ -285,8 +301,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         print(json.dumps(payload, indent=2))
     else:
-        print(f"+ {tool['name']}({', '.join(payload['fields']) or 'no arguments'}) "
-              f"-> {tool['model']}")
+        print(
+            f"+ {tool['name']}({', '.join(payload['fields']) or 'no arguments'}) -> {tool['model']}"
+        )
         print(f"  schema: {schema_target}")
         print(f"  tool:   {tool_target}")
         print(f"  bound:  {'yes' if bound else 'no'}")

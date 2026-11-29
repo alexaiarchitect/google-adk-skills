@@ -50,8 +50,15 @@ KEBAB_NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 SNAKE_NAME = re.compile(r"^[a-z0-9]+(_[a-z0-9]+)*$")
 
 #: Keys `Frontmatter` declares; anything else is kept (extra="allow").
-FRONTMATTER_KEYS = ("name", "description", "license", "compatibility",
-                    "allowed_tools", "allowed-tools", "metadata")
+FRONTMATTER_KEYS = (
+    "name",
+    "description",
+    "license",
+    "compatibility",
+    "allowed_tools",
+    "allowed-tools",
+    "metadata",
+)
 #: Metadata keys ADK itself reads.
 ADK_METADATA_KEYS = ("adk_additional_tools", "adk_inject_state")
 RESOURCE_DIRS = ("references", "assets", "scripts")
@@ -140,7 +147,9 @@ def parse_skill_md(text: str) -> tuple[dict[str, Any] | None, str, str | None]:
 
 
 def frontmatter_problems(
-    frontmatter: dict[str, Any], *, directory_name: str | None = None,
+    frontmatter: dict[str, Any],
+    *,
+    directory_name: str | None = None,
 ) -> list[str]:
     """What `Frontmatter.model_validate` (and the directory check) would reject."""
     problems: list[str] = []
@@ -152,14 +161,16 @@ def frontmatter_problems(
     else:
         normalized = unicodedata.normalize("NFKC", name)
         if len(normalized) > MAX_NAME_CHARS:
-            problems.append(f"`name` is {len(normalized)} characters; at most "
-                            f"{MAX_NAME_CHARS} are allowed")
+            problems.append(
+                f"`name` is {len(normalized)} characters; at most {MAX_NAME_CHARS} are allowed"
+            )
         if not KEBAB_NAME.match(normalized):
-            problems.append(f"`name` {name!r} is not lowercase kebab-case (a-z, 0-9 and "
-                            "single hyphens, no leading or trailing hyphen)")
+            problems.append(
+                f"`name` {name!r} is not lowercase kebab-case (a-z, 0-9 and "
+                "single hyphens, no leading or trailing hyphen)"
+            )
         elif directory_name is not None and normalized != directory_name:
-            problems.append(f"`name` {name!r} does not match the directory name "
-                            f"{directory_name!r}")
+            problems.append(f"`name` {name!r} does not match the directory name {directory_name!r}")
     description = frontmatter.get("description")
     if description is None:
         problems.append("`description` is missing (required)")
@@ -168,17 +179,23 @@ def frontmatter_problems(
     elif not description:
         problems.append("`description` is empty")
     elif len(description) > MAX_DESCRIPTION_CHARS:
-        problems.append(f"`description` is {len(description)} characters; at most "
-                        f"{MAX_DESCRIPTION_CHARS} are allowed")
+        problems.append(
+            f"`description` is {len(description)} characters; at most "
+            f"{MAX_DESCRIPTION_CHARS} are allowed"
+        )
     compatibility = frontmatter.get("compatibility")
     if isinstance(compatibility, str) and len(compatibility) > MAX_COMPATIBILITY_CHARS:
-        problems.append(f"`compatibility` is {len(compatibility)} characters; at most "
-                        f"{MAX_COMPATIBILITY_CHARS} are allowed")
+        problems.append(
+            f"`compatibility` is {len(compatibility)} characters; at most "
+            f"{MAX_COMPATIBILITY_CHARS} are allowed"
+        )
     metadata = frontmatter.get("metadata")
     if metadata is not None and not isinstance(metadata, dict):
         problems.append("`metadata` must be a mapping")
     elif isinstance(metadata, dict):
-        if "adk_additional_tools" in metadata and not isinstance(metadata["adk_additional_tools"], list):
+        if "adk_additional_tools" in metadata and not isinstance(
+            metadata["adk_additional_tools"], list
+        ):
             problems.append("`metadata.adk_additional_tools` must be a list of tool names")
         if "adk_inject_state" in metadata and not isinstance(metadata["adk_inject_state"], bool):
             problems.append("`metadata.adk_inject_state` must be true or false")
@@ -190,10 +207,15 @@ def count_resources(skill_dir: Path) -> dict[str, int]:
     counts: dict[str, int] = {}
     for kind in RESOURCE_DIRS:
         directory = skill_dir / kind
-        counts[kind] = sum(
-            1 for path in directory.rglob("*")
-            if path.is_file() and "__pycache__" not in path.parts
-        ) if directory.is_dir() else 0
+        counts[kind] = (
+            sum(
+                1
+                for path in directory.rglob("*")
+                if path.is_file() and "__pycache__" not in path.parts
+            )
+            if directory.is_dir()
+            else 0
+        )
     return counts
 
 
@@ -202,14 +224,19 @@ def load_skill_dir(path: Path | str, *, file: str | None = None, lineno: int = 0
     skill_dir = Path(path)
     info = SkillInfo(name=None, source="dir", path=str(skill_dir), file=file, lineno=lineno)
     if not skill_dir.is_dir():
-        info.problems.append(f"skill directory {skill_dir} does not exist "
-                             "(load_skill_from_dir raises FileNotFoundError)")
+        info.problems.append(
+            f"skill directory {skill_dir} does not exist "
+            "(load_skill_from_dir raises FileNotFoundError)"
+        )
         return info
-    skill_md = next((skill_dir / name for name in ("SKILL.md", "skill.md")
-                     if (skill_dir / name).is_file()), None)
+    skill_md = next(
+        (skill_dir / name for name in ("SKILL.md", "skill.md") if (skill_dir / name).is_file()),
+        None,
+    )
     if skill_md is None:
-        info.problems.append(f"no SKILL.md in {skill_dir.name}/ "
-                             "(load_skill_from_dir raises FileNotFoundError)")
+        info.problems.append(
+            f"no SKILL.md in {skill_dir.name}/ (load_skill_from_dir raises FileNotFoundError)"
+        )
         return info
     try:
         text = skill_md.read_text(encoding="utf-8")
@@ -227,14 +254,18 @@ def load_skill_dir(path: Path | str, *, file: str | None = None, lineno: int = 0
     return info
 
 
-def load_skills_dir(path: Path | str, *, file: str | None = None, lineno: int = 0) -> list[SkillInfo]:
+def load_skills_dir(
+    path: Path | str, *, file: str | None = None, lineno: int = 0
+) -> list[SkillInfo]:
     """What `load_skills_from_dir(path)` would produce: one skill per subdirectory
     holding a SKILL.md, sorted, every one validated."""
     base = Path(path)
     if not base.is_dir():
         missing = SkillInfo(name=None, source="dir", path=str(base), file=file, lineno=lineno)
-        missing.problems.append(f"skills directory {base} does not exist "
-                                "(load_skills_from_dir raises FileNotFoundError)")
+        missing.problems.append(
+            f"skills directory {base} does not exist "
+            "(load_skills_from_dir raises FileNotFoundError)"
+        )
         return [missing]
     found: list[SkillInfo] = []
     for sub in sorted(base.iterdir()):
@@ -254,19 +285,31 @@ def _fill_from_frontmatter(info: SkillInfo, frontmatter: dict[str, Any]) -> None
 
 
 def inline_skill(
-    frontmatter: dict[str, Any], instructions: str | None, resources: dict[str, int],
-    *, file: str | None = None, lineno: int = 0, unreadable: bool = False,
+    frontmatter: dict[str, Any],
+    instructions: str | None,
+    resources: dict[str, int],
+    *,
+    file: str | None = None,
+    lineno: int = 0,
+    unreadable: bool = False,
 ) -> SkillInfo:
     """A `models.Skill(frontmatter=models.Frontmatter(...), ...)` read from source."""
-    info = SkillInfo(name=None, source="inline", file=file, lineno=lineno,
-                     instructions=instructions, unreadable=unreadable)
+    info = SkillInfo(
+        name=None,
+        source="inline",
+        file=file,
+        lineno=lineno,
+        instructions=instructions,
+        unreadable=unreadable,
+    )
     info.resources = {kind: resources.get(kind, 0) for kind in RESOURCE_DIRS}
     _fill_from_frontmatter(info, frontmatter)
     # A field the extractor could not read is unknown, not missing.
     known = {k: v for k, v in frontmatter.items() if v is not _UNREADABLE}
     problems = frontmatter_problems(known)
     info.problems = [
-        p for p in problems
+        p
+        for p in problems
         if not any(f"`{key}` is missing" in p for key, v in frontmatter.items() if v is _UNREADABLE)
     ]
     for key, value in frontmatter.items():
@@ -321,19 +364,78 @@ OVERLAP_CONTAINMENT = 0.8
 #: already reaches a high containment, which proves nothing.
 OVERLAP_MIN_TOKENS = 4
 #: Words that say nothing about what a skill is for.
-OVERLAP_STOPWORDS = frozenset("""
-a an the and or of to for in on with by from at as is are be this that these those it
-its your you use used using when what which who how not no any all into than then so if
-do does can will about via per such other more most only also each skill skills
-""".split())
+OVERLAP_STOPWORDS = frozenset(
+    [
+        "a",
+        "an",
+        "the",
+        "and",
+        "or",
+        "of",
+        "to",
+        "for",
+        "in",
+        "on",
+        "with",
+        "by",
+        "from",
+        "at",
+        "as",
+        "is",
+        "are",
+        "be",
+        "this",
+        "that",
+        "these",
+        "those",
+        "it",
+        "its",
+        "your",
+        "you",
+        "use",
+        "used",
+        "using",
+        "when",
+        "what",
+        "which",
+        "who",
+        "how",
+        "not",
+        "no",
+        "any",
+        "all",
+        "into",
+        "than",
+        "then",
+        "so",
+        "if",
+        "do",
+        "does",
+        "can",
+        "will",
+        "about",
+        "via",
+        "per",
+        "such",
+        "other",
+        "more",
+        "most",
+        "only",
+        "also",
+        "each",
+        "skill",
+        "skills",
+    ]
+)
 _WORD = re.compile(r"[a-z0-9]+")
 
 
 def description_tokens(text: str | None) -> set[str]:
     """The content words of a description: lowercase `[a-z0-9]+`, longer than
     one character, minus :data:`OVERLAP_STOPWORDS`."""
-    return {w for w in _WORD.findall((text or "").lower())
-            if len(w) > 1 and w not in OVERLAP_STOPWORDS}
+    return {
+        w for w in _WORD.findall((text or "").lower()) if len(w) > 1 and w not in OVERLAP_STOPWORDS
+    }
 
 
 def description_overlap(a: str | None, b: str | None) -> tuple[float, float, int]:
@@ -341,7 +443,7 @@ def description_overlap(a: str | None, b: str | None) -> tuple[float, float, int
     ta, tb = description_tokens(a), description_tokens(b)
     if not ta or not tb:
         return 0.0, 0.0, min(len(ta), len(tb))
-    short, long_ = (ta, tb) if len(ta) <= len(tb) else (tb, ta)
+    short, _long = (ta, tb) if len(ta) <= len(tb) else (tb, ta)
     shared = len(ta & tb)
     return shared / len(ta | tb), shared / len(short), len(short)
 
@@ -350,5 +452,6 @@ def descriptions_overlap(a: str | None, b: str | None) -> tuple[bool, float, flo
     """(overlapping, Jaccard, containment) under the AGT083 thresholds."""
     jaccard, containment, short = description_overlap(a, b)
     hit = short >= OVERLAP_MIN_TOKENS and (
-        jaccard >= OVERLAP_JACCARD or containment >= OVERLAP_CONTAINMENT)
+        jaccard >= OVERLAP_JACCARD or containment >= OVERLAP_CONTAINMENT
+    )
     return hit, jaccard, containment

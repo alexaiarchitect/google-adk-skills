@@ -29,16 +29,23 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from adk_skills.evalset import (  # noqa: E402
-    LoadedEvalSet, load_evalset, migrate_legacy, sanitize_eval_set_id, stats, validate_evalset,
+from adk_skills.evalset import (
+    LoadedEvalSet,
+    load_evalset,
+    migrate_legacy,
+    sanitize_eval_set_id,
+    stats,
+    validate_evalset,
 )
-from adk_skills.layout import detect_layout  # noqa: E402
-from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport  # noqa: E402
-from adk_skills.templating import WritePlan, dumps_json  # noqa: E402
+from adk_skills.layout import detect_layout
+from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport
+from adk_skills.templating import WritePlan, dumps_json
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("path", help="the legacy file")
     parser.add_argument("--out", help="output path (default: <stem>.evalset.json beside the input)")
     parser.add_argument("--eval-set-id", help="default: the input filename stem")
@@ -59,8 +66,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {loaded.error}", file=sys.stderr)
         return EXIT_USAGE
     if not loaded.is_legacy:
-        print(f"error: {source} is already in the EvalSet schema; nothing to migrate",
-              file=sys.stderr)
+        print(
+            f"error: {source} is already in the EvalSet schema; nothing to migrate", file=sys.stderr
+        )
         return EXIT_USAGE
 
     stem = source.name.replace(".test.json", "").replace(".json", "")
@@ -78,7 +86,9 @@ def main(argv: list[str] | None = None) -> int:
     report = GapReport(subject=str(source), skill="eval-create")
     validate_evalset(
         LoadedEvalSet(str(source), migrated, migrated, "evalset"),
-        report=report, expected_app_name=app_name, reference_metrics=False,
+        report=report,
+        expected_app_name=app_name,
+        reference_metrics=False,
     )
 
     out = Path(args.out) if args.out else source.with_name(f"{stem}.evalset.json")
@@ -89,25 +99,37 @@ def main(argv: list[str] | None = None) -> int:
     summary = stats(migrated)
     summary["legacy_shape"] = loaded.legacy_shape
     if loaded.is_flat_legacy:
-        report.add("EVS051", "warn", "evalset",
-                   "flat-turn legacy file: `adk eval` cannot read it (KeyError 'data'); "
-                   "only AgentEvaluator.evaluate() could, so migrating is the fix",
-                   path=str(source), source="adk-python: evaluation/local_eval_sets_manager.py")
+        report.add(
+            "EVS051",
+            "warn",
+            "evalset",
+            "flat-turn legacy file: `adk eval` cannot read it (KeyError 'data'); "
+            "only AgentEvaluator.evaluate() could, so migrating is the fix",
+            path=str(source),
+            source="adk-python: evaluation/local_eval_sets_manager.py",
+        )
     written = [] if args.dry_run else plan.apply()
 
     if args.json:
-        print(json.dumps({
-            "source": str(source),
-            "eval_set_id": eval_set_id,
-            "app_name": app_name,
-            "stats": summary,
-            "write_plan": plan.to_dict(),
-            "written": written,
-            "validation": report.to_dict(),
-        }, indent=2))
+        print(
+            json.dumps(
+                {
+                    "source": str(source),
+                    "eval_set_id": eval_set_id,
+                    "app_name": app_name,
+                    "stats": summary,
+                    "write_plan": plan.to_dict(),
+                    "written": written,
+                    "validation": report.to_dict(),
+                },
+                indent=2,
+            )
+        )
     else:
-        print(f"{source.name}: {summary['cases']} case(s), {summary['turns']} turn(s) "
-              f"-> eval_set_id {eval_set_id!r}, app_name {app_name!r}")
+        print(
+            f"{source.name}: {summary['cases']} case(s), {summary['turns']} turn(s) "
+            f"-> eval_set_id {eval_set_id!r}, app_name {app_name!r}"
+        )
         print()
         print(plan.to_md())
         if report.findings:
@@ -120,8 +142,10 @@ def main(argv: list[str] | None = None) -> int:
         if not written and not args.dry_run:
             print("nothing written (the file exists; pass --force to replace it)")
         elif written and source.name.endswith(".test.json"):
-            print("note: keep the .test.json suffix if you rely on "
-                  "AgentEvaluator.evaluate(<dir>), which only scans that pattern")
+            print(
+                "note: keep the .test.json suffix if you rely on "
+                "AgentEvaluator.evaluate(<dir>), which only scans that pattern"
+            )
 
     return EXIT_FINDINGS if report.has_errors() else EXIT_OK
 

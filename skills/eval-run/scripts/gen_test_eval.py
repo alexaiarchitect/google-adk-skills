@@ -54,17 +54,23 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from adk_skills.evalset import (  # noqa: E402
-    case_category, iter_cases, iter_invocations, load_evalset, text_of, tool_sequence,
+from adk_skills.evalset import (
+    case_category,
+    iter_cases,
+    iter_invocations,
+    load_evalset,
+    text_of,
+    tool_sequence,
 )
-from adk_skills.layout import detect_layout  # noqa: E402
-from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE  # noqa: E402
-from adk_skills.templating import WritePlan, render  # noqa: E402
-from adk_skills.tools_ast import extract_module  # noqa: E402
+from adk_skills.layout import detect_layout
+from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE
+from adk_skills.templating import WritePlan, render
+from adk_skills.tools_ast import extract_module
 
 TEMPLATE = Path(__file__).resolve().parents[1] / "assets" / "templates" / "test_eval.py.tmpl"
-BEHAVIOR_TEMPLATE = Path(__file__).resolve().parents[1] / "assets" / "templates" / \
-    "test_behaviors.py.tmpl"
+BEHAVIOR_TEMPLATE = (
+    Path(__file__).resolve().parents[1] / "assets" / "templates" / "test_behaviors.py.tmpl"
+)
 
 #: `adk eval` accepts both suffixes; a project almost always uses one of them.
 GLOBS = {".evalset.json": "*.evalset.json", ".test.json": "*.test.json"}
@@ -149,10 +155,12 @@ def derive_behaviors(evalsets: list[str], tools: list[str]) -> dict[str, dict[st
                 silent.append(prompt)
 
     real = [t for t in tools if t]
-    consequential = (happy[1][-1] if happy else (real[-1] if real else None))
+    consequential = happy[1][-1] if happy else (real[-1] if real else None)
     behaviors: dict[str, dict[str, str | None]] = {
-        "expected": {"prompt": happy[0] if happy else None,
-                     "tool": happy[1][0] if happy else (real[0] if real else None)},
+        "expected": {
+            "prompt": happy[0] if happy else None,
+            "tool": happy[1][0] if happy else (real[0] if real else None),
+        },
         "forbidden": {"prompt": None, "tool": consequential},
         "missing": {"prompt": silent[0] if silent else None, "tool": consequential},
     }
@@ -166,8 +174,11 @@ def derive_behaviors(evalsets: list[str], tools: list[str]) -> dict[str, dict[st
 
 
 def behavioral(args: argparse.Namespace, layout, target: Path) -> int:
-    out = Path(args.out) if args.out else \
-        Path(layout.project_root or target) / "tests" / "eval" / "test_behaviors.py"
+    out = (
+        Path(args.out)
+        if args.out
+        else Path(layout.project_root or target) / "tests" / "eval" / "test_behaviors.py"
+    )
     here = out.parent
     facts = extract_module(layout.agent_dir)
     agent = facts.root_agent()
@@ -189,34 +200,54 @@ def behavioral(args: argparse.Namespace, layout, target: Path) -> int:
         "TOOLS_LITERAL": json.dumps(all_tools),
     }
     derived: dict[str, dict[str, str | None]] = {}
-    for key, upper in (("expected", "EXPECTED"), ("forbidden", "FORBIDDEN"),
-                       ("missing", "MISSING_FIELD")):
+    for key, upper in (
+        ("expected", "EXPECTED"),
+        ("forbidden", "FORBIDDEN"),
+        ("missing", "MISSING_FIELD"),
+    ):
         tool = behaviors[key]["tool"] or placeholder
         prompt = behaviors[key]["prompt"] or todo[key].format(tool=tool)
         mapping[f"{upper}_PROMPT"] = json.dumps(prompt)
         mapping[f"{upper}_TOOL"] = json.dumps(tool)
-        derived[key] = {"prompt": prompt, "tool": tool,
-                        "from_evalset": behaviors[key]["prompt"] is not None}
+        derived[key] = {
+            "prompt": prompt,
+            "tool": tool,
+            "from_evalset": behaviors[key]["prompt"] is not None,
+        }
 
     content = render(BEHAVIOR_TEMPLATE.read_text(encoding="utf-8"), mapping)
     plan = WritePlan()
-    plan.add(out, content, force=args.force,
-             reason="behavioural checks: expected call, forbidden call, ask instead of guess")
+    plan.add(
+        out,
+        content,
+        force=args.force,
+        reason="behavioural checks: expected call, forbidden call, ask instead of guess",
+    )
     written = [] if args.dry_run else plan.apply()
     refused = [item for item in plan.items if item.action == "skip"]
     todos = [key for key, item in derived.items() if not item["from_evalset"]]
     next_steps = [
-        f"run it: python3 {Path(__file__).parent.name}/run_pytest_eval.py "
-        f"{layout.project_root or target} --behavioral --runs 5 --min-pass-rate 0.8",
+        (
+            f"run it: python3 {Path(__file__).parent.name}/run_pytest_eval.py "
+            f"{layout.project_root or target} --behavioral --runs 5 --min-pass-rate 0.8"
+        ),
         "each run of each behaviour is one real invocation; it skips without a backend",
     ]
     if todos:
-        next_steps.append(f"write the TODO prompt(s) for: {', '.join(todos)} "
-                          "(no evalset case to derive them from)")
+        next_steps.append(
+            f"write the TODO prompt(s) for: {', '.join(todos)} "
+            "(no evalset case to derive them from)"
+        )
     payload = {
-        "out": str(out), "agent_dir": layout.agent_dir, "module_path": mapping["MODULE_PATH"],
-        "app_name": mapping["APP_NAME"], "tools": all_tools, "behaviors": derived,
-        "write_plan": plan.to_dict(), "written": written, "next_steps": next_steps,
+        "out": str(out),
+        "agent_dir": layout.agent_dir,
+        "module_path": mapping["MODULE_PATH"],
+        "app_name": mapping["APP_NAME"],
+        "tools": all_tools,
+        "behaviors": derived,
+        "write_plan": plan.to_dict(),
+        "written": written,
+        "next_steps": next_steps,
     }
     if args.json:
         print(json.dumps(payload, indent=2))
@@ -240,13 +271,22 @@ def behavioral(args: argparse.Namespace, layout, target: Path) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("path", nargs="?", default=".", help="agent directory or project root")
-    parser.add_argument("--out", help="where to write the test (default: <project>/tests/eval/test_eval.py)")
+    parser.add_argument(
+        "--out", help="where to write the test (default: <project>/tests/eval/test_eval.py)"
+    )
     parser.add_argument("--agent-name", help="evaluate this sub-agent instead of the root agent")
-    parser.add_argument("--behavioral", action="store_true",
-                        help="write tests/eval/test_behaviors.py (one observable action per "
-                             "check) instead of the AgentEvaluator gate")
+    parser.add_argument(
+        "--behavioral",
+        action="store_true",
+        help=(
+            "write tests/eval/test_behaviors.py (one observable action per "
+            "check) instead of the AgentEvaluator gate"
+        ),
+    )
     parser.add_argument("--dry-run", action="store_true", help="show the write plan and stop")
     parser.add_argument("--force", action="store_true", help="replace an existing test file")
     parser.add_argument("--json", action="store_true")
@@ -259,26 +299,39 @@ def main(argv: list[str] | None = None) -> int:
 
     layout = detect_layout(target)
     if not layout.agent_dir:
-        extra = (f"; found {len(layout.sibling_agents)} agents, pick one"
-                 if layout.sibling_agents else "")
+        extra = (
+            f"; found {len(layout.sibling_agents)} agents, pick one"
+            if layout.sibling_agents
+            else ""
+        )
         print(f"error: no ADK agent under {target}{extra}", file=sys.stderr)
         return EXIT_USAGE
     if args.behavioral:
         return behavioral(args, layout, target)
     if not layout.evalsets:
-        print("error: no evalsets found; a pytest gate with nothing to assert is "
-              "worse than none. Write cases with /adk:eval-create first.", file=sys.stderr)
+        print(
+            "error: no evalsets found; a pytest gate with nothing to assert is "
+            "worse than none. Write cases with /adk:eval-create first.",
+            file=sys.stderr,
+        )
         return EXIT_USAGE
 
     evalset_dir, glob = choose_evalset_dir(layout.evalsets)
     config = choose_config(layout.configs, evalset_dir)
     if not config:
-        print("error: no eval config found. The generated test passes the config "
-              "explicitly rather than relying on auto-discovery, so write one with "
-              "/adk:eval-criteria first.", file=sys.stderr)
+        print(
+            "error: no eval config found. The generated test passes the config "
+            "explicitly rather than relying on auto-discovery, so write one with "
+            "/adk:eval-criteria first.",
+            file=sys.stderr,
+        )
         return EXIT_USAGE
 
-    out = Path(args.out) if args.out else Path(layout.project_root or target) / "tests" / "eval" / "test_eval.py"
+    out = (
+        Path(args.out)
+        if args.out
+        else Path(layout.project_root or target) / "tests" / "eval" / "test_eval.py"
+    )
     here = out.parent
 
     mapping = {
@@ -296,15 +349,21 @@ def main(argv: list[str] | None = None) -> int:
 
     content = render(TEMPLATE.read_text(encoding="utf-8"), mapping)
     plan = WritePlan()
-    plan.add(out, content, force=args.force,
-             reason="pytest gate over every evalset, with the config passed explicitly")
+    plan.add(
+        out,
+        content,
+        force=args.force,
+        reason="pytest gate over every evalset, with the config passed explicitly",
+    )
 
     matched = sorted(Path(p).name for p in layout.evalsets if Path(p).parent == evalset_dir)
     skipped = sorted(Path(p).name for p in layout.evalsets if Path(p).parent != evalset_dir)
     next_steps = [
         f"run it: python3 {Path(__file__).parent.name}/run_pytest_eval.py {layout.project_root}",
-        "keep num_runs at 1; measure reliability with /adk:eval-run --runs N "
-        "(ADK 2.10 raises ValueError for num_runs < 1)",
+        (
+            "keep num_runs at 1; measure reliability with /adk:eval-run --runs N "
+            "(ADK 2.10 raises ValueError for num_runs < 1)"
+        ),
     ]
     if skipped:
         next_steps.append(
@@ -338,8 +397,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         print(json.dumps(payload, indent=2))
     else:
-        print(f"agent module: {mapping['MODULE_PATH']}"
-              + (f"  (sub-agent {args.agent_name})" if args.agent_name else ""))
+        print(
+            f"agent module: {mapping['MODULE_PATH']}"
+            + (f"  (sub-agent {args.agent_name})" if args.agent_name else "")
+        )
         print(f"evalsets:     {evalset_dir}/{glob} -> {', '.join(matched)}")
         print(f"config:       {config}")
         print()

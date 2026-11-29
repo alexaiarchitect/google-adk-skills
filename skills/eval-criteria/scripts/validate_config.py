@@ -43,29 +43,47 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from adk_skills.env import detect_backend, resolve_runner  # noqa: E402
-from adk_skills.eval_config import load_config, validate_config  # noqa: E402
-from adk_skills.layout import detect_layout  # noqa: E402
-from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport  # noqa: E402
-from adk_skills.tools_ast import (  # noqa: E402
-    agent_model_ids, builtin_model_tools, extract_module,
+from adk_skills.env import detect_backend, resolve_runner
+from adk_skills.eval_config import load_config, validate_config
+from adk_skills.layout import detect_layout
+from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport
+from adk_skills.tools_ast import (
+    agent_model_ids,
+    builtin_model_tools,
+    extract_module,
 )
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("path", help="eval config file, or an agent directory to find one in")
     parser.add_argument("--agent-dir", help="agent, for tool names and backend detection")
-    parser.add_argument("--no-backend", action="store_true",
-                        help="skip backend checks (useful in CI where credentials differ)")
-    parser.add_argument("--no-probe", action="store_true",
-                        help="do not look for an interpreter with google.adk; version-specific "
-                             "notes are then written for the version this plugin targets")
-    parser.add_argument("--adk-version",
-                        help="the ADK version this config will run on, instead of probing")
-    parser.add_argument("--num-runs", type=int,
-                        help="the `adk eval --num_runs N` the run will use (run_evals.py "
-                             "--num-runs); it beats multi_run_config.num_runs for CFG078")
+    parser.add_argument(
+        "--no-backend",
+        action="store_true",
+        help="skip backend checks (useful in CI where credentials differ)",
+    )
+    parser.add_argument(
+        "--no-probe",
+        action="store_true",
+        help=(
+            "do not look for an interpreter with google.adk; version-specific "
+            "notes are then written for the version this plugin targets"
+        ),
+    )
+    parser.add_argument(
+        "--adk-version", help="the ADK version this config will run on, instead of probing"
+    )
+    parser.add_argument(
+        "--num-runs",
+        type=int,
+        help=(
+            "the `adk eval --num_runs N` the run will use (run_evals.py "
+            "--num-runs); it beats multi_run_config.num_runs for CFG078"
+        ),
+    )
     parser.add_argument("--format", choices=("json", "md"), default="md")
     parser.add_argument("--json", action="store_const", const="json", dest="format")
     parser.add_argument("--strict", action="store_true", help="treat warnings as failures")
@@ -79,7 +97,9 @@ def main(argv: list[str] | None = None) -> int:
     layout = detect_layout(args.agent_dir or (target if target.is_dir() else target.parent))
     config_path = target
     if target.is_dir():
-        candidates = [p for p in layout.configs if Path(p).name in ("test_config.json", "eval_config.json")]
+        candidates = [
+            p for p in layout.configs if Path(p).name in ("test_config.json", "eval_config.json")
+        ]
         if not candidates:
             print(f"error: no eval config under {target}", file=sys.stderr)
             return EXIT_USAGE
@@ -95,8 +115,11 @@ def main(argv: list[str] | None = None) -> int:
         builtin_tools = builtin_model_tools(facts) or None
 
     backend = None if args.no_backend else detect_backend(agent_dir or target.parent)
-    agent_models = (agent_model_ids(facts, backend.model_name if backend else None)
-                    if facts is not None else None)
+    agent_models = (
+        agent_model_ids(facts, backend.model_name if backend else None)
+        if facts is not None
+        else None
+    )
 
     # Which ADK will run this config decides six findings only: CFG071 (the
     # four efficiency metrics exist from 2.10 on), CFG072 (multi_run_config is
@@ -123,10 +146,17 @@ def main(argv: list[str] | None = None) -> int:
         "backend": backend.backend if backend else "not checked",
         "adk_version": adk_version or "not detected",
     }
-    validate_config(loaded, report=report, backend=backend, agent_dir=agent_dir,
-                    known_tools=known_tools, adk_version=adk_version,
-                    agent_models=agent_models, builtin_tools=builtin_tools,
-                    num_runs=args.num_runs)
+    validate_config(
+        loaded,
+        report=report,
+        backend=backend,
+        agent_dir=agent_dir,
+        known_tools=known_tools,
+        adk_version=adk_version,
+        agent_models=agent_models,
+        builtin_tools=builtin_tools,
+        num_runs=args.num_runs,
+    )
 
     print(report.render(args.format))
     if report.has_errors():

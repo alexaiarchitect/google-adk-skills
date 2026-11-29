@@ -47,7 +47,11 @@ from typing import Any
 
 from . import DEPRECATED_MODELS
 from .env import (
-    BackendInfo, classify_model_id, is_live_model_id, runner_at_least, version_at_least,
+    BackendInfo,
+    classify_model_id,
+    is_live_model_id,
+    runner_at_least,
+    version_at_least,
     version_is_parsable,
 )
 from .evalset import key_style, normalize_keys
@@ -60,25 +64,37 @@ from .metrics import (
     cost_tier_reason,
     incompatible_with_user_sim,
     informational_metrics,
-    is_known,
     suggest,
 )
 from .report import GapReport
 
-CONFIG_KEYS = frozenset({"criteria", "custom_metrics", "user_simulator_config", "live_model_config"})
+CONFIG_KEYS = frozenset(
+    {"criteria", "custom_metrics", "user_simulator_config", "live_model_config"}
+)
 
 #: Read by `adk eval` from ADK 2.14.0 (7f3517e43). `EvalConfig` on 2.9.2, 2.12.0
 #: and 2.13.0 sets no `extra`, so the key is dropped silently there, whatever it
 #: holds; `AgentEvaluator` and `adk web` ignore it on 2.14.0 too.
 MULTI_RUN_KEY = "multi_run_config"
-MULTI_RUN_FIELDS = frozenset({"num_runs", "max_crashed_runs", "cross_run_scoring",
-                              "cross_run_scoring_by_metric", "cross_run_criteria",
-                              "custom_methods"})
+MULTI_RUN_FIELDS = frozenset(
+    {
+        "num_runs",
+        "max_crashed_runs",
+        "cross_run_scoring",
+        "cross_run_scoring_by_metric",
+        "cross_run_criteria",
+        "custom_methods",
+    }
+)
 #: Built-in cross-run methods (`_multi_run_aggregation_methods.py`, 2.14.0):
 #: True combines scores (a plain name, judged against the metric's threshold),
 #: False counts passing runs (an object with a threshold of its own).
-MULTI_RUN_METHODS = {"mean_over_invocations": True, "mean_of_runs": True,
-                     "min_over_runs": True, "pass_rate": False}
+MULTI_RUN_METHODS = {
+    "mean_over_invocations": True,
+    "mean_of_runs": True,
+    "min_over_runs": True,
+    "pass_rate": False,
+}
 _SRC_MULTI_RUN = "adk-python v2.14.0: evaluation/eval_config.py (MultiRunConfig)"
 #: `cross_run_criteria` methods 2.15.0 and later know (`PassKMultiRunCriterion`,
 #: 5c7a8297e + c44adfd68): `k` (>= 1) required, `threshold` optional (without
@@ -90,9 +106,11 @@ PASS_K_COMMIT = "5c7a8297e"
 #: 2.15 target and has them too (`unprobed=True` at every gate, the way the
 #: 2.14.0 gates moved when the target became 2.14).
 PASS_K_SINCE = "2.15.0"
-_SRC_PASS_K = ("adk-python v2.14.1 (`ae1265b13`): evaluation/eval_config.py (MultiRunCriterion, "
-               "extra=\"forbid\", threshold required); v2.15.0 5c7a8297e, c44adfd68: "
-               "PassKMultiRunCriterion")
+_SRC_PASS_K = (
+    "adk-python v2.14.1 (`ae1265b13`): evaluation/eval_config.py (MultiRunCriterion, "
+    'extra="forbid", threshold required); v2.15.0 5c7a8297e, c44adfd68: '
+    "PassKMultiRunCriterion"
+)
 
 #: A metric 2.15.0 and later register (04ba41209): argument-level partial
 #: credit for expected tool calls. Every release through 2.14.1 accepts the
@@ -110,18 +128,21 @@ ARG_MATCHER_FIELDS: dict[str, frozenset[str]] = {
     "numeric": frozenset({"type", "tolerance"}),
     "contains": frozenset({"type"}),
     "ignore": frozenset({"type"}),
-    "semantic": frozenset({"type", "model", "criteria", "generate_content_config",
-                           "timeout_seconds"}),
+    "semantic": frozenset(
+        {"type", "model", "criteria", "generate_content_config", "timeout_seconds"}
+    ),
 }
 ARGS_MATCHER_KEYS = frozenset({"default_matcher", "per_arg_matchers", "allow_extra_args"})
 _SRC_TOOL_PARAMETER_MATCH = (
     "adk-python v2.15.0 (`802db43ab`), 04ba41209: evaluation/eval_metrics.py "
     "(ToolParameterMatchCriterion), evaluation/_tool_parameter_match_evaluator.py "
-    "(_get_criterion), tools/tool_args_matcher/_tool_args_matcher.py (ToolArgsMatcher)")
+    "(_get_criterion), tools/tool_args_matcher/_tool_args_matcher.py (ToolArgsMatcher)"
+)
 _SRC_TOOL_PARAMETER_MATCH_RELEASE = (
     "adk-python v2.14.1 (`ae1265b13`): evaluation/metric_evaluator_registry.py (NotFoundError "
-    "\"not found in registry.\"), evaluation/local_eval_service.py (\"Metric evaluation "
-    "failed\" -> NOT_EVALUATED); v2.15.0 04ba41209 registers tool_parameter_match")
+    '"not found in registry."), evaluation/local_eval_service.py ("Metric evaluation '
+    'failed" -> NOT_EVALUATED); v2.15.0 04ba41209 registers tool_parameter_match'
+)
 
 #: Read from ADK 2.14.0 (e9e8f6156): caps how many eval cases `LocalEvalService`
 #: runs at once. `adk eval --parallelism N` or `AgentEvaluator.evaluate(
@@ -130,18 +151,38 @@ _SRC_TOOL_PARAMETER_MATCH_RELEASE = (
 PARALLELISM_KEY = "parallelism"
 #: Top-level keys only 2.14.0 and later read; CFG004 leaves them to CFG072 / CFG077.
 MAIN_ONLY_KEYS = frozenset({MULTI_RUN_KEY, PARALLELISM_KEY})
-_SRC_PARALLELISM = ("adk-python v2.14.0 (e9e8f6156): evaluation/eval_config.py "
-                    "(`parallelism: int | None = Field(default=None, ge=1)`)")
+_SRC_PARALLELISM = (
+    "adk-python v2.14.0 (e9e8f6156): evaluation/eval_config.py "
+    "(`parallelism: int | None = Field(default=None, ge=1)`)"
+)
 
 #: `LlmBackedUserSimulatorConfig` / `LlmAudioUserSimulatorConfig` fields
 #: (2.12.0 = 2.13.0). Both set `extra="allow"`, so a misspelt key is kept and
 #: never read.
 SIMULATOR_KEYS = {
-    "llm_backed": frozenset({"type", "model", "model_configuration", "max_allowed_invocations",
-                             "custom_instructions", "include_function_calls"}),
-    "llm_audio": frozenset({"type", "model", "model_configuration", "max_allowed_invocations",
-                            "custom_instructions", "include_function_calls", "audio_model",
-                            "audio_model_configuration", "include_text_with_audio"}),
+    "llm_backed": frozenset(
+        {
+            "type",
+            "model",
+            "model_configuration",
+            "max_allowed_invocations",
+            "custom_instructions",
+            "include_function_calls",
+        }
+    ),
+    "llm_audio": frozenset(
+        {
+            "type",
+            "model",
+            "model_configuration",
+            "max_allowed_invocations",
+            "custom_instructions",
+            "include_function_calls",
+            "audio_model",
+            "audio_model_configuration",
+            "include_text_with_audio",
+        }
+    ),
 }
 #: Model ids that run on the Live API: `gemini-3.8-live`,
 #: `gemini-live-2.5-flash-native-audio`, `gemini-3.1-flash-live-preview`.
@@ -171,7 +212,9 @@ CRITERION_FIELDS: dict[str, frozenset[str]] = {
     "(none)": frozenset(),
 }
 
-JUDGE_OPTION_FIELDS = frozenset({"judge_model", "judge_model_config", "num_samples", "parallelism_limit"})
+JUDGE_OPTION_FIELDS = frozenset(
+    {"judge_model", "judge_model_config", "num_samples", "parallelism_limit"}
+)
 
 _SRC_CONFIG = "adk-python: evaluation/eval_config.py"
 _SRC_METRICS = "adk-python: evaluation/eval_metrics.py"
@@ -186,7 +229,7 @@ class LoadedConfig:
     raw: Any = None
     styles: set[str] = field(default_factory=set)
     error: str | None = None
-    fmt: str = "eval_config"     # eval_config | foreign | invalid
+    fmt: str = "eval_config"  # eval_config | foreign | invalid
 
     @property
     def ok(self) -> bool:
@@ -240,8 +283,10 @@ class LoadedConfig:
             spec = METRIC_CATALOG.get(name)
             if not spec or spec.reference_kind != "response":
                 continue
-            threshold = value if isinstance(value, (int, float)) and not isinstance(value, bool) else (
-                value.get("threshold") if isinstance(value, dict) else None
+            threshold = (
+                value
+                if isinstance(value, (int, float)) and not isinstance(value, bool)
+                else (value.get("threshold") if isinstance(value, dict) else None)
             )
             if threshold is None or threshold > 0:
                 return True
@@ -250,7 +295,8 @@ class LoadedConfig:
     def rubric_types(self) -> frozenset[str]:
         """The rubric `type`s the configured rubric-based criteria read, for EVS121."""
         return frozenset(
-            spec.rubric_type for name in self.metric_names()
+            spec.rubric_type
+            for name in self.metric_names()
             if (spec := METRIC_CATALOG.get(name)) and spec.rubric_type
         )
 
@@ -289,13 +335,18 @@ def load_config(path: Path | str) -> LoadedConfig:
         # something `adk eval` can read.
         if target.suffix in (".yaml", ".yml"):
             return LoadedConfig(
-                str(target), None, error="not JSON", fmt="foreign",
+                str(target),
+                None,
+                error="not JSON",
+                fmt="foreign",
                 raw=text,
             )
         return LoadedConfig(str(target), None, error=f"invalid JSON: {exc}", fmt="invalid")
 
     if not isinstance(raw, dict):
-        return LoadedConfig(str(target), None, raw=raw, error="top level must be an object", fmt="invalid")
+        return LoadedConfig(
+            str(target), None, raw=raw, error="top level must be an object", fmt="invalid"
+        )
 
     styles = key_style(raw)
     doc = normalize_keys(raw)
@@ -339,8 +390,14 @@ def validate_config(
     path = loaded.path
 
     if loaded.fmt == "invalid":
-        report.add("CFG001", "error", "config", loaded.error or "unreadable config",
-                   path=path, source=_SRC_CONFIG)
+        report.add(
+            "CFG001",
+            "error",
+            "config",
+            loaded.error or "unreadable config",
+            path=path,
+            source=_SRC_CONFIG,
+        )
         return report
 
     if loaded.fmt == "foreign":
@@ -349,12 +406,16 @@ def validate_config(
         # matters if someone expects `adk eval` to read it, so say so and move
         # on rather than failing the run that found it.
         report.add(
-            "CFG002", "warn", "config",
+            "CFG002",
+            "warn",
+            "config",
             "this is not an ADK eval config: `adk eval` reads the file with "
             "EvalConfig.model_validate_json, so it must be JSON with a `criteria` object",
             path=path,
-            fix="if this was meant to configure evals, write an eval_config.json with a "
-                "`criteria` map; otherwise leave it for whatever tool consumes it",
+            fix=(
+                "if this was meant to configure evals, write an eval_config.json with a "
+                "`criteria` map; otherwise leave it for whatever tool consumes it"
+            ),
             source=_SRC_CONFIG,
         )
         return report
@@ -362,44 +423,65 @@ def validate_config(
     doc = loaded.doc or {}
 
     if "camel" in loaded.styles and "snake" in loaded.styles:
-        report.add("CFG003", "warn", "config",
-                   "config mixes camelCase and snake_case keys; both parse, but pick one",
-                   path=path, fix="normalize to snake_case, as in the ADK docs",
-                   source="adk-python: evaluation/common.py")
+        report.add(
+            "CFG003",
+            "warn",
+            "config",
+            "config mixes camelCase and snake_case keys; both parse, but pick one",
+            path=path,
+            fix="normalize to snake_case, as in the ADK docs",
+            source="adk-python: evaluation/common.py",
+        )
 
     unknown_top = sorted(set(doc) - CONFIG_KEYS - MAIN_ONLY_KEYS)
     if unknown_top:
-        report.add("CFG004", "warn", "config",
-                   f"unrecognized top-level key(s): {', '.join(unknown_top)}",
-                   path=path, fix="EvalConfig accepts extra keys and ignores them",
-                   source=_SRC_CONFIG)
+        report.add(
+            "CFG004",
+            "warn",
+            "config",
+            f"unrecognized top-level key(s): {', '.join(unknown_top)}",
+            path=path,
+            fix="EvalConfig accepts extra keys and ignores them",
+            source=_SRC_CONFIG,
+        )
 
     if MULTI_RUN_KEY in doc:
         if runner_at_least(adk_version, "2.14", unprobed=True):
             report.add(
-                "CFG072", "info", "config",
+                "CFG072",
+                "info",
+                "config",
                 "multi_run_config is read by `adk eval` from ADK 2.14.0 (`7f3517e43`): each "
                 "case runs `num_runs` times and the cross-run rules decide the verdict; "
                 "ADK through 2.13.0 ignores it entirely (each case runs once), and "
                 "`AgentEvaluator` and `adk web` ignore it on 2.14.0 as well",
-                path=path, locator=MULTI_RUN_KEY,
-                fix="run it with `adk eval` (run_evals.py) on 2.14.0 or later; `adk eval "
-                    "--num_runs N` (run_evals.py --num-runs N) overrides num_runs",
+                path=path,
+                locator=MULTI_RUN_KEY,
+                fix=(
+                    "run it with `adk eval` (run_evals.py) on 2.14.0 or later; `adk eval "
+                    "--num_runs N` (run_evals.py --num-runs N) overrides num_runs"
+                ),
                 source=_SRC_MULTI_RUN,
             )
         else:
             report.add(
-                "CFG072", "info", "config",
+                "CFG072",
+                "info",
+                "config",
                 "multi_run_config: ADK through 2.13.0 ignores it entirely (each case runs "
                 f"once; runner {adk_version}); `adk eval` reads it from 2.14.0 (`7f3517e43`)",
-                path=path, locator=MULTI_RUN_KEY,
-                fix="on this runner use run_evals.py --runs N and pass_at_k.py for repeated "
-                    "runs; keep the key for the upgrade to 2.14.0",
+                path=path,
+                locator=MULTI_RUN_KEY,
+                fix=(
+                    "on this runner use run_evals.py --runs N and pass_at_k.py for repeated "
+                    "runs; keep the key for the upgrade to 2.14.0"
+                ),
                 source=_SRC_MULTI_RUN,
             )
         _validate_multi_run(doc[MULTI_RUN_KEY], doc.get("criteria"), report, path)
-        _check_pass_k_criteria(doc[MULTI_RUN_KEY], report, path, adk_version=adk_version,
-                               num_runs=num_runs)
+        _check_pass_k_criteria(
+            doc[MULTI_RUN_KEY], report, path, adk_version=adk_version, num_runs=num_runs
+        )
 
     if PARALLELISM_KEY in doc:
         _check_parallelism(doc[PARALLELISM_KEY], report, path, adk_version=adk_version)
@@ -409,24 +491,46 @@ def validate_config(
 
     criteria = doc.get("criteria")
     if criteria is None:
-        report.add("CFG005", "error", "config",
-                   "no `criteria`: without it the eval falls back to "
-                   "tool_trajectory_avg_score 1.0 and response_match_score 0.8",
-                   path=path, fix="declare the metrics you mean to gate on", source=_SRC_CONFIG)
+        report.add(
+            "CFG005",
+            "error",
+            "config",
+            "no `criteria`: without it the eval falls back to "
+            "tool_trajectory_avg_score 1.0 and response_match_score 0.8",
+            path=path,
+            fix="declare the metrics you mean to gate on",
+            source=_SRC_CONFIG,
+        )
         return report
     if not isinstance(criteria, dict):
-        report.add("CFG006", "error", "config", "`criteria` must be an object keyed by metric name",
-                   path=path, source=_SRC_CONFIG)
+        report.add(
+            "CFG006",
+            "error",
+            "config",
+            "`criteria` must be an object keyed by metric name",
+            path=path,
+            source=_SRC_CONFIG,
+        )
         return report
     if not criteria:
-        report.add("CFG007", "error", "config", "`criteria` is empty", path=path,
-                   fix="add at least one metric", source=_SRC_CONFIG)
+        report.add(
+            "CFG007",
+            "error",
+            "config",
+            "`criteria` is empty",
+            path=path,
+            fix="add at least one metric",
+            source=_SRC_CONFIG,
+        )
         return report
 
     custom_metrics = doc.get("custom_metrics") or {}
     for name, value in criteria.items():
         _validate_criterion(
-            name, value, report, path,
+            name,
+            value,
+            report,
+            path,
             custom_metrics=custom_metrics,
             backend=backend,
             known_tools=known_tools,
@@ -436,8 +540,9 @@ def validate_config(
 
     _note_efficiency_metrics(criteria, report, path, adk_version=adk_version)
     _check_trajectory_blind_rubrics(criteria, custom_metrics, report, path)
-    _check_trajectory_judge_builtins(criteria, report, path, builtin_tools=builtin_tools,
-                                     adk_version=adk_version)
+    _check_trajectory_judge_builtins(
+        criteria, report, path, builtin_tools=builtin_tools, adk_version=adk_version
+    )
 
     _validate_custom_metrics(custom_metrics, criteria, report, path, agent_dir=agent_dir)
 
@@ -445,12 +550,16 @@ def validate_config(
         clashing = incompatible_with_user_sim(criteria)
         if clashing:
             report.add(
-                "CFG030", "error", "config",
+                "CFG030",
+                "error",
+                "config",
                 "user simulation is configured together with reference-based metric(s): "
                 f"{', '.join(clashing)}",
                 path=path,
-                fix="a simulated conversation has no fixed reference; use rubric-based, "
-                    "hallucinations_v1, safety_v1 or the multi_turn_* metrics instead",
+                fix=(
+                    "a simulated conversation has no fixed reference; use rubric-based, "
+                    "hallucinations_v1, safety_v1 or the multi_turn_* metrics instead"
+                ),
                 source=_SRC_CRITERIA_DOC,
             )
         _validate_user_simulator(doc["user_simulator_config"], report, path)
@@ -477,22 +586,27 @@ def _note_efficiency_metrics(
         return
     already = set(informational_metrics(criteria))
     report.add(
-        "CFG071", "info", "config",
+        "CFG071",
+        "info",
+        "config",
         "ADK 2.10 also reports four informational efficiency metrics alongside these "
-        "criteria (lower is better, never a pass or a fail): "
-        + ", ".join(INFORMATIONAL_METRICS),
-        path=path, locator="criteria",
+        "criteria (lower is better, never a pass or a fail): " + ", ".join(INFORMATIONAL_METRICS),
+        path=path,
+        locator="criteria",
         fix="nothing to configure; read them with /adk:eval-analyze"
-            + (" and take the named one out of `criteria`" if already else ""),
+        + (" and take the named one out of `criteria`" if already else ""),
         source="adk-python: evaluation/eval_config.py (get_eval_metrics_from_config)",
     )
 
 
 #: Metrics whose judge sees the tool calls, not only the final reply.
-TRAJECTORY_AWARE_METRICS = frozenset({
-    "tool_trajectory_avg_score", "rubric_based_tool_use_quality_v1",
-    "rubric_based_multi_turn_trajectory_quality_v1",
-})
+TRAJECTORY_AWARE_METRICS = frozenset(
+    {
+        "tool_trajectory_avg_score",
+        "rubric_based_tool_use_quality_v1",
+        "rubric_based_multi_turn_trajectory_quality_v1",
+    }
+)
 #: Rubric metrics whose judge reads only the final response.
 FINAL_RESPONSE_RUBRIC_METRICS = frozenset({"rubric_based_final_response_quality_v1"})
 #: Rubric wording that asks about an action the agent took. "call" counts only
@@ -501,21 +615,24 @@ _ACTION_VERB = re.compile(
     r"(?<!\bthe )(?<!\ba )(?<!\ban )(?<!\bthis )(?<!\beach )(?<!\bevery )(?<!\bany )"
     r"(?<!\bone )(?<!\bno )(?<!\btool )(?<!\bfirst )(?<!\bsecond )(?<!\blast )"
     r"\b(?:runs?|ran|calls?|called|invokes?|invoked|executes?|executed)\b",
-    re.I,
+    re.IGNORECASE,
 )
 #: Passive "be called" names something ("must not be called fabrication"); it
 #: is an action only with a tool in view just before it.
-_PASSIVE_CALLED = re.compile(r"\b(?:be|is|are|was|were|been|being)\s+called\b", re.I)
-_TOOLISH = re.compile(r"`[^`]+`|\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b|\btools?\b", re.I)
-_OTHER_ACTORS = frozenset({"model", "user", "caller", "simulator", "judge", "employee",
-                           "claimant", "customer"})
-_ACTION_PHRASES = (
-    re.compile(r"\buse[sd]?\s+(?:the\s+)?(?:\S+\s+){0,4}?tool\b", re.I),
-    re.compile(r"\bcheck(?:s|ed)?\b.{1,80}?\bbefore\b", re.I),
+_PASSIVE_CALLED = re.compile(r"\b(?:be|is|are|was|were|been|being)\s+called\b", re.IGNORECASE)
+_TOOLISH = re.compile(r"`[^`]+`|\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b|\btools?\b", re.IGNORECASE)
+_OTHER_ACTORS = frozenset(
+    {"model", "user", "caller", "simulator", "judge", "employee", "claimant", "customer"}
 )
-_SRC_TRAJECTORY_JUDGE = ("adk-python: evaluation/rubric_based_final_response_quality_v1.py "
-                         "(\"Judge Consistency with the Evidence\": the property is "
-                         "checked against <final_answer>)")
+_ACTION_PHRASES = (
+    re.compile(r"\buse[sd]?\s+(?:the\s+)?(?:\S+\s+){0,4}?tool\b", re.IGNORECASE),
+    re.compile(r"\bcheck(?:s|ed)?\b.{1,80}?\bbefore\b", re.IGNORECASE),
+)
+_SRC_TRAJECTORY_JUDGE = (
+    "adk-python: evaluation/rubric_based_final_response_quality_v1.py "
+    '("Judge Consistency with the Evidence": the property is '
+    "checked against <final_answer>)"
+)
 
 
 def asks_about_actions(text: str) -> bool:
@@ -523,13 +640,16 @@ def asks_about_actions(text: str) -> bool:
     if any(p.search(text) for p in _ACTION_PHRASES):
         return True
     for match in _ACTION_VERB.finditer(text):
-        before = text[:match.start()].split()
+        before = text[: match.start()].split()
         if before and before[-1].lower().strip(",.;:'\"") in _OTHER_ACTORS:
-            continue                       # "before the model ran": not the agent's action
+            continue  # "before the model ran": not the agent's action
         passive = _PASSIVE_CALLED.search(text, max(0, match.start() - 8), match.end())
-        if passive and passive.end() == match.end():
-            if not _TOOLISH.search(text[max(0, match.start() - 50):match.start()]):
-                continue
+        if (
+            passive
+            and passive.end() == match.end()
+            and not _TOOLISH.search(text[max(0, match.start() - 50) : match.start()])
+        ):
+            continue
         return True
     return False
 
@@ -538,12 +658,17 @@ def _has_trajectory_metric(criteria: dict[str, Any], custom_metrics: Any) -> boo
     names = set(criteria)
     if isinstance(custom_metrics, dict):
         names |= set(custom_metrics)
-    return any(name in TRAJECTORY_AWARE_METRICS or "trajectory" in name.lower()
-               or "tool" in name.lower() for name in names)
+    return any(
+        name in TRAJECTORY_AWARE_METRICS or "trajectory" in name.lower() or "tool" in name.lower()
+        for name in names
+    )
 
 
 def _check_trajectory_blind_rubrics(
-    criteria: dict[str, Any], custom_metrics: Any, report: GapReport, path: str,
+    criteria: dict[str, Any],
+    custom_metrics: Any,
+    report: GapReport,
+    path: str,
 ) -> None:
     """CFG075: a rubric about actions under the final-response judge.
 
@@ -569,15 +694,20 @@ def _check_trajectory_blind_rubrics(
                 continue
             rubric_id = rubric.get("rubric_id") or index
             report.add(
-                "CFG075", "info", "config",
+                "CFG075",
+                "info",
+                "config",
                 f"rubric {rubric_id!r} under {name} asks about an action, and no metric in "
                 "this config grades the trajectory: the final-response judge grades the "
                 "final answer and reads the tool calls only as evidence for it; move this "
                 "rubric under `rubric_based_tool_use_quality_v1` or add a trajectory metric",
-                path=path, locator=f"criteria.{name}.rubrics[{index}]",
-                fix="keep reply rubrics about the reply; grade what the agent did where the "
+                path=path,
+                locator=f"criteria.{name}.rubrics[{index}]",
+                fix=(
+                    "keep reply rubrics about the reply; grade what the agent did where the "
                     "judge is asked about tool use (rubric_based_tool_use_quality_v1) or "
-                    "against an expected trajectory (tool_trajectory_avg_score)",
+                    "against an expected trajectory (tool_trajectory_avg_score)"
+                ),
                 source=_SRC_TRAJECTORY_JUDGE,
             )
 
@@ -587,12 +717,17 @@ MULTI_TURN_TRAJECTORY_METRIC = "rubric_based_multi_turn_trajectory_quality_v1"
 TRAJECTORY_BUILTIN_CRASH_THROUGH = "2.13"
 _SRC_TRAJECTORY_BUILTIN = (
     "adk-python v2.13.0: evaluation/rubric_based_multi_turn_trajectory_evaluator.py "
-    "(`for func in tool.function_declarations`); fixed in v2.14.0 by 047815043")
+    "(`for func in tool.function_declarations`); fixed in v2.14.0 by 047815043"
+)
 
 
 def _check_trajectory_judge_builtins(
-    criteria: dict[str, Any], report: GapReport, path: str, *,
-    builtin_tools: list[str] | None, adk_version: str | None,
+    criteria: dict[str, Any],
+    report: GapReport,
+    path: str,
+    *,
+    builtin_tools: list[str] | None,
+    adk_version: str | None,
 ) -> None:
     """CFG076: the multi-turn trajectory judge and a built-in tool, through 2.13.0.
 
@@ -607,30 +742,43 @@ def _check_trajectory_judge_builtins(
         return
     names = ", ".join(sorted(set(builtin_tools)))
     if runner_at_least(adk_version, "2.14", unprobed=True):
-        runner = (f"runner {adk_version}" if adk_version is not None
-                  else "runner not probed, so written for the 2.15 target")
+        runner = (
+            f"runner {adk_version}"
+            if adk_version is not None
+            else "runner not probed, so written for the 2.15 target"
+        )
         report.add(
-            "CFG076", "info", "config",
+            "CFG076",
+            "info",
+            "config",
             f"{MULTI_TURN_TRAJECTORY_METRIC} with built-in tool(s) {names}: through ADK "
             "2.13.0 this judge raises TypeError: 'NoneType' object is not iterable while it "
             "builds its prompt; 2.14.0 (`047815043`) lists built-in tools as `(built-in)`; "
             f"{runner}",
-            path=path, locator=f"criteria.{MULTI_TURN_TRAJECTORY_METRIC}",
-            fix="nothing to change on 2.14.0 or later; if the suite must also run on 2.13.0 "
-                "or earlier, use rubric_based_tool_use_quality_v1 for this agent there",
+            path=path,
+            locator=f"criteria.{MULTI_TURN_TRAJECTORY_METRIC}",
+            fix=(
+                "nothing to change on 2.14.0 or later; if the suite must also run on 2.13.0 "
+                "or earlier, use rubric_based_tool_use_quality_v1 for this agent there"
+            ),
             source=_SRC_TRAJECTORY_BUILTIN,
         )
         return
     report.add(
-        "CFG076", "warn", "config",
+        "CFG076",
+        "warn",
+        "config",
         f"{MULTI_TURN_TRAJECTORY_METRIC} with built-in tool(s) {names}: on ADK 2.13.0 and "
         "earlier the judge raises TypeError: 'NoneType' object is not iterable while it "
         f"builds its prompt, before any score (runner {adk_version}); fixed in 2.14.0 "
         "(`047815043`)",
-        path=path, locator=f"criteria.{MULTI_TURN_TRAJECTORY_METRIC}",
-        fix="upgrade the runner to 2.14.0, or grade the trajectory with "
+        path=path,
+        locator=f"criteria.{MULTI_TURN_TRAJECTORY_METRIC}",
+        fix=(
+            "upgrade the runner to 2.14.0, or grade the trajectory with "
             "rubric_based_tool_use_quality_v1 or tool_trajectory_avg_score, or evaluate a "
-            "variant of the agent without the built-in tool",
+            "variant of the agent without the built-in tool"
+        ),
         source=_SRC_TRAJECTORY_BUILTIN,
     )
 
@@ -657,8 +805,9 @@ def _parallelism_value(value: Any) -> tuple[int | None, str | None]:
     return number, None
 
 
-def _check_parallelism(value: Any, report: GapReport, path: str, *,
-                       adk_version: str | None) -> None:
+def _check_parallelism(
+    value: Any, report: GapReport, path: str, *, adk_version: str | None
+) -> None:
     """CFG077: the top-level `parallelism` key, read from 2.14.0.
 
     A value 2.14.0 rejects is an error on every version: 2.13.0 and earlier
@@ -672,39 +821,57 @@ def _check_parallelism(value: Any, report: GapReport, path: str, *,
     _, problem = _parallelism_value(value)
     if problem:
         report.add(
-            "CFG077", "error", "config",
+            "CFG077",
+            "error",
+            "config",
             f"`parallelism` is {json.dumps(value)}: ADK 2.14.0 (`e9e8f6156`) rejects the "
             f"whole config with a ValidationError ({problem}); 2.13.0 and earlier drop the "
             "key silently, so there the mistake only shows after an upgrade",
-            path=path, locator=PARALLELISM_KEY,
-            fix="set a whole number of at least 1 (cases run at once; the default is 4), "
-                "or remove the key",
+            path=path,
+            locator=PARALLELISM_KEY,
+            fix=(
+                "set a whole number of at least 1 (cases run at once; the default is 4), "
+                "or remove the key"
+            ),
             source=_SRC_PARALLELISM,
         )
         return
     if runner_at_least(adk_version, "2.14", unprobed=True):
-        runner = (f"runner {adk_version}" if adk_version is not None
-                  else "runner not probed, so written for the 2.15 target")
+        runner = (
+            f"runner {adk_version}"
+            if adk_version is not None
+            else "runner not probed, so written for the 2.15 target"
+        )
         report.add(
-            "CFG077", "info", "config",
+            "CFG077",
+            "info",
+            "config",
             "`parallelism` caps how many eval cases run at once from ADK 2.14.0 "
             "(`e9e8f6156`; `adk eval --parallelism N` or the `parallelism=` argument beats "
             "the key, the key beats the default of 4); ADK through 2.13.0 ignores the key; "
             f"{runner}",
-            path=path, locator=PARALLELISM_KEY,
-            fix="nothing to change on 2.14.0 or later; on 2.13.0 and earlier the key is "
-                "ignored and cases run 4 at a time",
+            path=path,
+            locator=PARALLELISM_KEY,
+            fix=(
+                "nothing to change on 2.14.0 or later; on 2.13.0 and earlier the key is "
+                "ignored and cases run 4 at a time"
+            ),
             source=_SRC_PARALLELISM,
         )
         return
     report.add(
-        "CFG077", "warn", "config",
+        "CFG077",
+        "warn",
+        "config",
         f"`parallelism` is ignored by ADK through 2.13.0 (runner {adk_version}): the key is "
         "dropped silently, so cases still run 4 at a time; 2.14.0 (`e9e8f6156`) reads it",
-        path=path, locator=PARALLELISM_KEY,
-        fix="upgrade to 2.14.0, or through 2.13.0 cap concurrency programmatically "
+        path=path,
+        locator=PARALLELISM_KEY,
+        fix=(
+            "upgrade to 2.14.0, or through 2.13.0 cap concurrency programmatically "
             "(`InferenceConfig.parallelism` / `EvaluateConfig.parallelism` on "
-            "`LocalEvalService`) or split the evalset",
+            "`LocalEvalService`) or split the evalset"
+        ),
         source=_SRC_PARALLELISM,
     )
 
@@ -732,9 +899,12 @@ def _validate_criterion(
     if spec is None and not is_custom:
         hint = suggest(name)
         report.add(
-            "CFG010", "error", "config",
+            "CFG010",
+            "error",
+            "config",
             f"unknown metric {name!r}" + (f"; did you mean {hint!r}?" if hint else ""),
-            path=path, locator=locator,
+            path=path,
+            locator=locator,
             fix="use a catalog metric, or register it under `custom_metrics`",
             source=_SRC_METRICS,
         )
@@ -745,15 +915,20 @@ def _validate_criterion(
         # then raises. There is no way to name it harmlessly - `null` is refused
         # by pydantic, and any threshold is refused by the evaluator.
         report.add(
-            "CFG070", "error", "config",
+            "CFG070",
+            "error",
+            "config",
             f"{name} is an informational efficiency metric and cannot be configured: on "
-            "ADK 2.10 the run raises ValueError (\"does not support a threshold: it "
-            "reports a value and never passes or fails\") and on 2.9 the metric is not "
+            'ADK 2.10 the run raises ValueError ("does not support a threshold: it '
+            'reports a value and never passes or fails") and on 2.9 the metric is not '
             "registered at all (NotFoundError)",
-            path=path, locator=locator,
-            fix="remove it from `criteria` entirely; ADK 2.10 reports all four efficiency "
+            path=path,
+            locator=locator,
+            fix=(
+                "remove it from `criteria` entirely; ADK 2.10 reports all four efficiency "
                 "metrics automatically on every eval, and /adk:eval-analyze shows them in "
-                "their own table",
+                "their own table"
+            ),
             source="adk-python: evaluation/_efficiency_evaluators.py",
         )
         return
@@ -765,38 +940,68 @@ def _validate_criterion(
         criterion = value
         raw_threshold = value.get("threshold")
         if raw_threshold is None:
-            report.add("CFG011", "error", "config", "criterion object is missing `threshold`",
-                       path=path, locator=locator,
-                       fix="thresholds are required on a criterion object", source=_SRC_METRICS)
+            report.add(
+                "CFG011",
+                "error",
+                "config",
+                "criterion object is missing `threshold`",
+                path=path,
+                locator=locator,
+                fix="thresholds are required on a criterion object",
+                source=_SRC_METRICS,
+            )
             threshold = None
         elif not isinstance(raw_threshold, (int, float)) or isinstance(raw_threshold, bool):
-            report.add("CFG012", "error", "config", "`threshold` must be a number",
-                       path=path, locator=locator, source=_SRC_METRICS)
+            report.add(
+                "CFG012",
+                "error",
+                "config",
+                "`threshold` must be a number",
+                path=path,
+                locator=locator,
+                source=_SRC_METRICS,
+            )
             threshold = None
         else:
             threshold = float(raw_threshold)
     else:
-        report.add("CFG013", "error", "config",
-                   "criterion must be a threshold number or an object",
-                   path=path, locator=locator, source=_SRC_CONFIG)
+        report.add(
+            "CFG013",
+            "error",
+            "config",
+            "criterion must be a threshold number or an object",
+            path=path,
+            locator=locator,
+            source=_SRC_CONFIG,
+        )
         return
 
     if spec is not None and threshold is not None:
         low, high = spec.value_range
         if not low <= threshold <= high:
             report.add(
-                "CFG014", "error", "config",
+                "CFG014",
+                "error",
+                "config",
                 f"threshold {threshold:g} is outside this metric's range {low:g}-{high:g}",
-                path=path, locator=locator,
+                path=path,
+                locator=locator,
                 fix=f"pick a value in {low:g}-{high:g} (a threshold below the minimum can never fail)",
                 source="adk-python: evaluation/metric_info_providers.py",
             )
         elif threshold == low and low == 0.0:
-            report.add("CFG015", "info", "config",
-                       "threshold 0 disables this metric as a gate; it will always pass",
-                       path=path, locator=locator,
-                       fix="intentional for trajectory-first suites; remove the metric if you "
-                           "did not mean to score it")
+            report.add(
+                "CFG015",
+                "info",
+                "config",
+                "threshold 0 disables this metric as a gate; it will always pass",
+                path=path,
+                locator=locator,
+                fix=(
+                    "intentional for trajectory-first suites; remove the metric if you "
+                    "did not mean to score it"
+                ),
+            )
 
     if spec is not None and criterion:
         key = "VertexCriterion" if spec.needs_vertex else spec.criterion_class
@@ -804,11 +1009,16 @@ def _validate_criterion(
         unknown = sorted(set(criterion) - allowed)
         if unknown:
             report.add(
-                "CFG016", "warn", "config",
+                "CFG016",
+                "warn",
+                "config",
                 f"field(s) this criterion ignores: {', '.join(unknown)}",
-                path=path, locator=locator,
-                fix=f"{spec.criterion_class} accepts {', '.join(sorted(allowed))}; extra keys "
-                    "are accepted and silently dropped, so a typo changes nothing",
+                path=path,
+                locator=locator,
+                fix=(
+                    f"{spec.criterion_class} accepts {', '.join(sorted(allowed))}; extra keys "
+                    "are accepted and silently dropped, so a typo changes nothing"
+                ),
                 source=_SRC_METRICS,
             )
 
@@ -817,37 +1027,53 @@ def _validate_criterion(
         if match_type is not None:
             normalized = str(match_type).upper().replace("-", "_").replace(" ", "_")
             if normalized not in MATCH_TYPES:
-                report.add("CFG017", "error", "config",
-                           f"`match_type` {match_type!r} is not one of {', '.join(MATCH_TYPES)}",
-                           path=path, locator=locator, source=_SRC_METRICS)
+                report.add(
+                    "CFG017",
+                    "error",
+                    "config",
+                    f"`match_type` {match_type!r} is not one of {', '.join(MATCH_TYPES)}",
+                    path=path,
+                    locator=locator,
+                    source=_SRC_METRICS,
+                )
         if criterion.get("ignore_args"):
             report.add(
-                "CFG018", "warn", "config",
+                "CFG018",
+                "warn",
+                "config",
                 "`ignore_args` is on, so argument mistakes cannot fail this metric",
-                path=path, locator=locator,
-                fix="a right tool called with the wrong id still passes; keep args checked in "
-                    "the suite that gates releases",
+                path=path,
+                locator=locator,
+                fix=(
+                    "a right tool called with the wrong id still passes; keep args checked in "
+                    "the suite that gates releases"
+                ),
                 source=_SRC_METRICS,
             )
 
     if name == TOOL_PARAMETER_MATCH and not is_custom:
-        _check_tool_parameter_match(criterion, report, path, locator,
-                                    adk_version=adk_version, agent_dir=agent_dir)
+        _check_tool_parameter_match(
+            criterion, report, path, locator, adk_version=adk_version, agent_dir=agent_dir
+        )
 
     if spec is not None and spec.requires_rubrics:
         rubrics = criterion.get("rubrics")
         if not rubrics:
             report.add(
-                "CFG020", "warn", "config",
+                "CFG020",
+                "warn",
+                "config",
                 "no rubrics on the criterion: the effective rubric list must be non-empty, "
                 "so every eval case has to supply type-matching rubrics or evaluation raises",
-                path=path, locator=locator,
+                path=path,
+                locator=locator,
                 fix=f"add rubrics here, or per case with type {spec.rubric_type!r}",
                 source=_SRC_CRITERIA_DOC,
             )
         else:
-            _validate_rubric_list(rubrics, report, path, locator, known_tools=known_tools,
-                                  adk_version=adk_version)
+            _validate_rubric_list(
+                rubrics, report, path, locator, known_tools=known_tools, adk_version=adk_version
+            )
 
     if spec is not None and spec.needs_judge and not spec.needs_vertex:
         # Vertex-served metrics are scored by the evaluation service, which
@@ -856,32 +1082,45 @@ def _validate_criterion(
 
     if spec is not None and spec.needs_vertex and backend is not None and not backend.vertex_ready:
         report.add(
-            "CFG021", "error", "config",
+            "CFG021",
+            "error",
+            "config",
             f"{name} calls the Vertex AI Gen AI Evaluation Service, which needs either "
             "GOOGLE_API_KEY, or GOOGLE_CLOUD_PROJECT + GOOGLE_CLOUD_LOCATION with ADC",
-            path=path, locator=locator,
-            fix="set one of the two in the agent's .env, or drop this metric. The facade "
+            path=path,
+            locator=locator,
+            fix=(
+                "set one of the two in the agent's .env, or drop this metric. The facade "
                 "takes GOOGLE_API_KEY first and only then falls back to project + location, "
-                "so an API key alone is enough to run it",
+                "so an API key alone is enough to run it"
+            ),
             source="adk-python: evaluation/vertex_ai_eval_facade.py",
         )
     elif spec is not None and spec.needs_judge and backend is not None and not backend.judge_ready:
         report.add(
-            "CFG022", "error", "config",
+            "CFG022",
+            "error",
+            "config",
             f"{name} needs a judge model, but no backend is configured: it needs either "
             "GOOGLE_API_KEY, or GOOGLE_CLOUD_PROJECT + GOOGLE_CLOUD_LOCATION with ADC",
-            path=path, locator=locator,
+            path=path,
+            locator=locator,
             fix="configure the agent's .env before running this suite",
             source=_SRC_CRITERIA_DOC,
         )
 
     if name == "hallucinations_v1" and not criterion.get("evaluate_intermediate_nl_responses"):
         report.add(
-            "CFG023", "warn", "config",
+            "CFG023",
+            "warn",
+            "config",
             "only the final response is checked for groundedness",
-            path=path, locator=locator,
-            fix="set `evaluate_intermediate_nl_responses` to true to audit every "
-                "natural-language message the agent emits, not just the last one",
+            path=path,
+            locator=locator,
+            fix=(
+                "set `evaluate_intermediate_nl_responses` to true to audit every "
+                "natural-language message the agent emits, not just the last one"
+            ),
             source=_SRC_CRITERIA_DOC,
         )
 
@@ -890,112 +1129,217 @@ def _validate_judge_options(options: Any, report: GapReport, path: str, locator:
     where = f"{locator}.judge_model_options"
     if options is None:
         report.add(
-            "CFG024", "warn", "config",
+            "CFG024",
+            "warn",
+            "config",
             f"no `judge_model_options`: the judge defaults to "
             f"{JUDGE_DEFAULTS['judge_model']} with num_samples={JUDGE_DEFAULTS['num_samples']}",
-            path=path, locator=locator,
-            fix="name the judge model explicitly; the library default is a model this "
+            path=path,
+            locator=locator,
+            fix=(
+                "name the judge model explicitly; the library default is a model this "
                 "plugin's policy treats as deprecated, and 5 samples per invocation is "
-                "five times the cost of 1",
+                "five times the cost of 1"
+            ),
             source=_SRC_METRICS,
         )
         return
     if not isinstance(options, dict):
-        report.add("CFG025", "error", "config", "`judge_model_options` must be an object",
-                   path=path, locator=where, source=_SRC_METRICS)
+        report.add(
+            "CFG025",
+            "error",
+            "config",
+            "`judge_model_options` must be an object",
+            path=path,
+            locator=where,
+            source=_SRC_METRICS,
+        )
         return
 
     unknown = sorted(set(options) - JUDGE_OPTION_FIELDS)
     if unknown:
-        report.add("CFG026", "warn", "config",
-                   f"unrecognized judge option(s): {', '.join(unknown)}",
-                   path=path, locator=where, source=_SRC_METRICS)
+        report.add(
+            "CFG026",
+            "warn",
+            "config",
+            f"unrecognized judge option(s): {', '.join(unknown)}",
+            path=path,
+            locator=where,
+            source=_SRC_METRICS,
+        )
 
     judge_model = options.get("judge_model")
     if not judge_model:
-        report.add("CFG027", "warn", "config",
-                   f"`judge_model` unset, so it defaults to {JUDGE_DEFAULTS['judge_model']}",
-                   path=path, locator=where, fix="set it explicitly", source=_SRC_METRICS)
+        report.add(
+            "CFG027",
+            "warn",
+            "config",
+            f"`judge_model` unset, so it defaults to {JUDGE_DEFAULTS['judge_model']}",
+            path=path,
+            locator=where,
+            fix="set it explicitly",
+            source=_SRC_METRICS,
+        )
     else:
         grade = classify_model_id(str(judge_model))
         if grade == "deprecated":
-            report.add("CFG028", "warn", "config",
-                       f"judge model {judge_model!r} is deprecated",
-                       path=path, locator=where,
-                       fix="use an alias id such as gemini-flash-latest; the id still "
-                           "resolves today, so this is a clock running down rather than "
-                           "a break",
-                       source="adk-recipes/AGENTS.md")
+            report.add(
+                "CFG028",
+                "warn",
+                "config",
+                f"judge model {judge_model!r} is deprecated",
+                path=path,
+                locator=where,
+                fix=(
+                    "use an alias id such as gemini-flash-latest; the id still "
+                    "resolves today, so this is a clock running down rather than "
+                    "a break"
+                ),
+                source="adk-recipes/AGENTS.md",
+            )
         elif grade == "preview":
-            report.add("CFG029", "warn", "config",
-                       f"judge model {judge_model!r} is a preview id and will be withdrawn",
-                       path=path, locator=where,
-                       fix="prefer an alias id such as gemini-flash-latest")
+            report.add(
+                "CFG029",
+                "warn",
+                "config",
+                f"judge model {judge_model!r} is a preview id and will be withdrawn",
+                path=path,
+                locator=where,
+                fix="prefer an alias id such as gemini-flash-latest",
+            )
 
     samples = options.get("num_samples")
     if samples is not None:
         if not isinstance(samples, int) or isinstance(samples, bool) or samples < 1:
-            report.add("CFG031", "error", "config", "`num_samples` must be an integer >= 1",
-                       path=path, locator=where, source=_SRC_METRICS)
+            report.add(
+                "CFG031",
+                "error",
+                "config",
+                "`num_samples` must be an integer >= 1",
+                path=path,
+                locator=where,
+                source=_SRC_METRICS,
+            )
         elif samples == 1:
-            report.add("CFG032", "info", "config",
-                       "num_samples=1: one judge call per invocation, so a single unlucky "
-                       "sample decides the verdict",
-                       path=path, locator=where,
-                       fix="3 gives a majority vote for three times the cost")
+            report.add(
+                "CFG032",
+                "info",
+                "config",
+                "num_samples=1: one judge call per invocation, so a single unlucky "
+                "sample decides the verdict",
+                path=path,
+                locator=where,
+                fix="3 gives a majority vote for three times the cost",
+            )
         elif samples > 5:
-            report.add("CFG033", "warn", "config",
-                       f"num_samples={samples} multiplies judge cost by {samples}",
-                       path=path, locator=where, fix="3 is usually enough for a stable vote")
+            report.add(
+                "CFG033",
+                "warn",
+                "config",
+                f"num_samples={samples} multiplies judge cost by {samples}",
+                path=path,
+                locator=where,
+                fix="3 is usually enough for a stable vote",
+            )
 
 
 def _validate_rubric_list(
-    rubrics: Any, report: GapReport, path: str, locator: str, *, known_tools: set[str] | None,
+    rubrics: Any,
+    report: GapReport,
+    path: str,
+    locator: str,
+    *,
+    known_tools: set[str] | None,
     adk_version: str | None = None,
 ) -> None:
     if not isinstance(rubrics, list):
-        report.add("CFG040", "error", "config", "`rubrics` must be an array",
-                   path=path, locator=locator, source=_SRC_CRITERIA_DOC)
+        report.add(
+            "CFG040",
+            "error",
+            "config",
+            "`rubrics` must be an array",
+            path=path,
+            locator=locator,
+            source=_SRC_CRITERIA_DOC,
+        )
         return
     seen: set[str] = set()
     for index, rubric in enumerate(rubrics):
         where = f"{locator}.rubrics[{index}]"
         if not isinstance(rubric, dict):
-            report.add("CFG041", "error", "config", "rubric must be an object",
-                       path=path, locator=where, source=_SRC_CRITERIA_DOC)
+            report.add(
+                "CFG041",
+                "error",
+                "config",
+                "rubric must be an object",
+                path=path,
+                locator=where,
+                source=_SRC_CRITERIA_DOC,
+            )
             continue
         rubric_id = rubric.get("rubric_id")
         if not rubric_id:
-            report.add("CFG042", "error", "config", "rubric is missing `rubric_id`",
-                       path=path, locator=where, source=_SRC_CRITERIA_DOC)
+            report.add(
+                "CFG042",
+                "error",
+                "config",
+                "rubric is missing `rubric_id`",
+                path=path,
+                locator=where,
+                source=_SRC_CRITERIA_DOC,
+            )
         elif rubric_id in seen:
-            report.add("CFG043", "error", "config", f"duplicate `rubric_id` {rubric_id!r}",
-                       path=path, locator=where,
-                       fix="per-rubric scores are reported by id; duplicates are ambiguous",
-                       source=_SRC_CRITERIA_DOC)
+            report.add(
+                "CFG043",
+                "error",
+                "config",
+                f"duplicate `rubric_id` {rubric_id!r}",
+                path=path,
+                locator=where,
+                fix="per-rubric scores are reported by id; duplicates are ambiguous",
+                source=_SRC_CRITERIA_DOC,
+            )
         else:
             seen.add(str(rubric_id))
 
         content = rubric.get("rubric_content")
         if not isinstance(content, dict):
-            report.add("CFG044", "error", "config",
-                       "rubric needs a `rubric_content` object",
-                       path=path, locator=where, source=_SRC_CRITERIA_DOC)
+            report.add(
+                "CFG044",
+                "error",
+                "config",
+                "rubric needs a `rubric_content` object",
+                path=path,
+                locator=where,
+                source=_SRC_CRITERIA_DOC,
+            )
             continue
         if not content.get("text_property"):
             from .evalset import missing_text_property_finding  # local import: avoids a cycle
 
             severity, message, fix = missing_text_property_finding(
-                "CFG044", "config", adk_version=adk_version)
-            report.add("CFG044", severity, "config", message, path=path, locator=where,
-                       fix=fix, source=_SRC_CRITERIA_DOC)
+                "CFG044", "config", adk_version=adk_version
+            )
+            report.add(
+                "CFG044",
+                severity,
+                "config",
+                message,
+                path=path,
+                locator=where,
+                fix=fix,
+                source=_SRC_CRITERIA_DOC,
+            )
             continue
 
         from .rubrics import lint_rubric_text  # local import: avoids a cycle
 
         for finding in lint_rubric_text(
-            str(content["text_property"]), rubric_id=str(rubric_id or index),
-            known_tools=known_tools, path=path, locator=where,
+            str(content["text_property"]),
+            rubric_id=str(rubric_id or index),
+            known_tools=known_tools,
+            path=path,
+            locator=where,
         ):
             report.findings.append(finding)
 
@@ -1011,33 +1355,58 @@ def _validate_custom_metrics(
     if not custom_metrics:
         return
     if not isinstance(custom_metrics, dict):
-        report.add("CFG050", "error", "config",
-                   "`custom_metrics` must be an object keyed by metric name",
-                   path=path, source=_SRC_CONFIG)
+        report.add(
+            "CFG050",
+            "error",
+            "config",
+            "`custom_metrics` must be an object keyed by metric name",
+            path=path,
+            source=_SRC_CONFIG,
+        )
         return
 
     for name, config in custom_metrics.items():
         locator = f"custom_metrics.{name}"
         if name not in criteria:
             report.add(
-                "CFG051", "warn", "config",
+                "CFG051",
+                "warn",
+                "config",
                 f"custom metric {name!r} is defined but not listed in `criteria`, so it never runs",
-                path=path, locator=locator,
-                fix=f'add "{name}": <threshold> to criteria', source=_SRC_CONFIG,
+                path=path,
+                locator=locator,
+                fix=f'add "{name}": <threshold> to criteria',
+                source=_SRC_CONFIG,
             )
         if not isinstance(config, dict):
-            report.add("CFG052", "error", "config", "custom metric config must be an object",
-                       path=path, locator=locator, source=_SRC_CONFIG)
+            report.add(
+                "CFG052",
+                "error",
+                "config",
+                "custom metric config must be an object",
+                path=path,
+                locator=locator,
+                source=_SRC_CONFIG,
+            )
             continue
         unknown = sorted(set(config) - CUSTOM_METRIC_KEYS)
         if unknown:
-            hint = ("; the metric's value range goes under `metric_info.metric_value_info."
-                    "interval` (min_value / max_value)") if "metric" in unknown else ""
+            hint = (
+                (
+                    "; the metric's value range goes under `metric_info.metric_value_info."
+                    "interval` (min_value / max_value)"
+                )
+                if "metric" in unknown
+                else ""
+            )
             report.add(
-                "CFG057", "warn", "config",
+                "CFG057",
+                "warn",
+                "config",
                 f"unrecognized key(s) on custom metric {name!r}: {', '.join(unknown)}; "
                 "CustomMetricConfig ignores them" + hint,
-                path=path, locator=locator,
+                path=path,
+                locator=locator,
                 fix="the keys are `code_config`, `metric_info` and `description`",
                 source="adk-python: evaluation/eval_config.py (CustomMetricConfig)",
             )
@@ -1046,42 +1415,66 @@ def _validate_custom_metrics(
             problem = _metric_info_problem(info)
             if problem:
                 report.add(
-                    "CFG058", "error", "config",
+                    "CFG058",
+                    "error",
+                    "config",
                     f"`metric_info` on custom metric {name!r} {problem}, so EvalConfig "
                     "fails to load",
-                    path=path, locator=f"{locator}.metric_info",
-                    fix='{"metric_name": "<name>", "metric_value_info": {"interval": '
+                    path=path,
+                    locator=f"{locator}.metric_info",
+                    fix=(
+                        '{"metric_name": "<name>", "metric_value_info": {"interval": '
                         '{"min_value": 0.0, "max_value": 1.0}}}; ADK overwrites '
-                        "`metric_name` with the key, but the field is still required",
+                        "`metric_name` with the key, but the field is still required"
+                    ),
                     source="adk-python: evaluation/eval_metrics.py (MetricInfo)",
                 )
         code_config = config.get("code_config")
         if not isinstance(code_config, dict) or not code_config.get("name"):
-            report.add("CFG053", "error", "config",
-                       "custom metric needs `code_config.name`: the dotted import path of the "
-                       "evaluation function",
-                       path=path, locator=locator, source=_SRC_CONFIG)
+            report.add(
+                "CFG053",
+                "error",
+                "config",
+                "custom metric needs `code_config.name`: the dotted import path of the "
+                "evaluation function",
+                path=path,
+                locator=locator,
+                source=_SRC_CONFIG,
+            )
             continue
         dotted = str(code_config["name"])
         if not _DOTTED.match(dotted):
-            report.add("CFG054", "error", "config",
-                       f"`code_config.name` {dotted!r} is not a dotted import path "
-                       "(module.function)",
-                       path=path, locator=locator, source=_SRC_CONFIG)
+            report.add(
+                "CFG054",
+                "error",
+                "config",
+                f"`code_config.name` {dotted!r} is not a dotted import path (module.function)",
+                path=path,
+                locator=locator,
+                source=_SRC_CONFIG,
+            )
         elif agent_dir and not _dotted_path_exists(dotted, agent_dir):
             report.add(
-                "CFG055", "warn", "config",
+                "CFG055",
+                "warn",
+                "config",
                 f"could not find {dotted!r} under the agent project",
-                path=path, locator=locator,
-                fix="the path must be importable from the working directory where the eval "
-                    "runs; check the module name and that the package is on sys.path",
+                path=path,
+                locator=locator,
+                fix=(
+                    "the path must be importable from the working directory where the eval "
+                    "runs; check the module name and that the package is on sys.path"
+                ),
                 source=_SRC_CONFIG,
             )
         report.add(
-            "CFG056", "info", "config",
+            "CFG056",
+            "info",
+            "config",
             f"custom metric {name!r} must read its threshold from "
             "`eval_metric.criterion.threshold`",
-            path=path, locator=locator,
+            path=path,
+            locator=locator,
             fix="ADK blanks `eval_metric.threshold` before calling a custom function",
             source="adk-python: evaluation/custom_metric_evaluator.py",
         )
@@ -1110,8 +1503,11 @@ def _metric_info_problem(info: Any) -> str | None:
         return None
     if not isinstance(interval, dict):
         return "has a `metric_value_info.interval` that is not an object"
-    missing = [key for key in ("min_value", "max_value")
-               if not isinstance(interval.get(key), (int, float)) or isinstance(interval.get(key), bool)]
+    missing = [
+        key
+        for key in ("min_value", "max_value")
+        if not isinstance(interval.get(key), (int, float)) or isinstance(interval.get(key), bool)
+    ]
     if missing:
         return f"has an interval without a numeric {' and '.join(missing)}"
     if interval["min_value"] > interval["max_value"]:
@@ -1134,49 +1530,90 @@ def _dotted_path_exists(dotted: str, agent_dir: Path | str) -> bool:
 def _validate_user_simulator(config: Any, report: GapReport, path: str) -> None:
     locator = "user_simulator_config"
     if not isinstance(config, dict):
-        report.add("CFG060", "error", "config", "`user_simulator_config` must be an object",
-                   path=path, locator=locator,
-                   source="adk-python: evaluation/simulation/llm_backed_user_simulator.py")
+        report.add(
+            "CFG060",
+            "error",
+            "config",
+            "`user_simulator_config` must be an object",
+            path=path,
+            locator=locator,
+            source="adk-python: evaluation/simulation/llm_backed_user_simulator.py",
+        )
         return
     sim_type = config.get("type")
     if sim_type is None:
-        report.add("CFG061", "info", "config",
-                   "`type` unset; ADK back-fills \"llm_backed\"",
-                   path=path, locator=locator, source=_SRC_CONFIG)
+        report.add(
+            "CFG061",
+            "info",
+            "config",
+            '`type` unset; ADK back-fills "llm_backed"',
+            path=path,
+            locator=locator,
+            source=_SRC_CONFIG,
+        )
     elif sim_type not in ("llm_backed", "llm_audio"):
-        report.add("CFG062", "error", "config",
-                   f"`type` {sim_type!r} must be \"llm_backed\" or \"llm_audio\"",
-                   path=path, locator=locator, source=_SRC_CONFIG)
+        report.add(
+            "CFG062",
+            "error",
+            "config",
+            f'`type` {sim_type!r} must be "llm_backed" or "llm_audio"',
+            path=path,
+            locator=locator,
+            source=_SRC_CONFIG,
+        )
 
     model = config.get("model")
     if not model:
-        report.add("CFG063", "warn", "config",
-                   f"no simulator `model`; it defaults to {JUDGE_DEFAULTS['judge_model']}",
-                   path=path, locator=locator, fix="name the model explicitly")
+        report.add(
+            "CFG063",
+            "warn",
+            "config",
+            f"no simulator `model`; it defaults to {JUDGE_DEFAULTS['judge_model']}",
+            path=path,
+            locator=locator,
+            fix="name the model explicitly",
+        )
     elif classify_model_id(str(model)) == "deprecated":
-        report.add("CFG064", "warn", "config", f"simulator model {model!r} is deprecated",
-                   path=path, locator=locator,
-                   fix="use an alias id such as gemini-flash-latest",
-                   source="adk-recipes/AGENTS.md")
+        report.add(
+            "CFG064",
+            "warn",
+            "config",
+            f"simulator model {model!r} is deprecated",
+            path=path,
+            locator=locator,
+            fix="use an alias id such as gemini-flash-latest",
+            source="adk-recipes/AGENTS.md",
+        )
 
     instructions = config.get("custom_instructions")
     if isinstance(instructions, str) and instructions:
         for token in ("stop_signal", "conversation_plan", "conversation_history"):
             if f"{{{{ {token} }}}}" not in instructions and f"{{{{{token}}}}}" not in instructions:
                 report.add(
-                    "CFG065", "error", "config",
+                    "CFG065",
+                    "error",
+                    "config",
                     f"`custom_instructions` drops the required {{{{ {token} }}}} placeholder",
-                    path=path, locator=locator,
-                    fix="a custom simulator prompt must keep stop_signal, conversation_plan "
-                        "and conversation_history",
+                    path=path,
+                    locator=locator,
+                    fix=(
+                        "a custom simulator prompt must keep stop_signal, conversation_plan "
+                        "and conversation_history"
+                    ),
                     source="adk-docs: docs/evaluate/user-sim.md",
                 )
 
     if config.get("max_allowed_invocations") in (None, -1):
-        report.add("CFG066", "warn", "config",
-                   "no `max_allowed_invocations` cap: a simulated conversation can run long "
-                   "and every turn costs model calls",
-                   path=path, locator=locator, fix="set a small cap while iterating")
+        report.add(
+            "CFG066",
+            "warn",
+            "config",
+            "no `max_allowed_invocations` cap: a simulated conversation can run long "
+            "and every turn costs model calls",
+            path=path,
+            locator=locator,
+            fix="set a small cap while iterating",
+        )
 
 
 def _is_number(value: Any) -> bool:
@@ -1186,13 +1623,23 @@ def _is_number(value: Any) -> bool:
 def _validate_multi_run(config: Any, criteria: Any, report: GapReport, path: str) -> None:
     """CFG073: what `MultiRunConfig` (ADK 2.14.0) would reject. `pass_at_k` /
     `pass_hat_k` entries in `cross_run_criteria` are left to CFG078."""
+
     def bad(message: str, locator: str) -> None:
-        report.add("CFG073", "error", "config", message, path=path, locator=locator,
-                   fix="see MultiRunConfig: num_runs >= 1, max_crashed_runs >= 0, score "
-                       "methods (mean_over_invocations, mean_of_runs, min_over_runs) as plain "
-                       'names, pass-count methods as {"method": "pass_rate", "threshold": '
-                       "0..1}, cross_run_scoring_by_metric keys from `criteria`",
-                   source=_SRC_MULTI_RUN)
+        report.add(
+            "CFG073",
+            "error",
+            "config",
+            message,
+            path=path,
+            locator=locator,
+            fix=(
+                "see MultiRunConfig: num_runs >= 1, max_crashed_runs >= 0, score "
+                "methods (mean_over_invocations, mean_of_runs, min_over_runs) as plain "
+                'names, pass-count methods as {"method": "pass_rate", "threshold": '
+                "0..1}, cross_run_scoring_by_metric keys from `criteria`"
+            ),
+            source=_SRC_MULTI_RUN,
+        )
 
     where = MULTI_RUN_KEY
     if not isinstance(config, dict):
@@ -1200,25 +1647,30 @@ def _validate_multi_run(config: Any, criteria: Any, report: GapReport, path: str
         return
     unknown = sorted(set(config) - MULTI_RUN_FIELDS)
     if unknown:
-        bad(f"unrecognized multi_run_config key(s): {', '.join(unknown)} (MultiRunConfig "
-            "forbids extra keys)", where)
+        bad(
+            f"unrecognized multi_run_config key(s): {', '.join(unknown)} (MultiRunConfig "
+            "forbids extra keys)",
+            where,
+        )
 
     num_runs = config.get("num_runs")
-    if num_runs is not None and (not isinstance(num_runs, int) or isinstance(num_runs, bool)
-                                 or num_runs < 1):
+    if num_runs is not None and (
+        not isinstance(num_runs, int) or isinstance(num_runs, bool) or num_runs < 1
+    ):
         bad(f"`num_runs` {num_runs!r} must be an integer >= 1", f"{where}.num_runs")
     crashed = config.get("max_crashed_runs")
-    if crashed is not None and (not isinstance(crashed, int) or isinstance(crashed, bool)
-                                or crashed < 0):
-        bad(f"`max_crashed_runs` {crashed!r} must be an integer >= 0",
-            f"{where}.max_crashed_runs")
+    if crashed is not None and (
+        not isinstance(crashed, int) or isinstance(crashed, bool) or crashed < 0
+    ):
+        bad(f"`max_crashed_runs` {crashed!r} must be an integer >= 0", f"{where}.max_crashed_runs")
 
     methods = dict(MULTI_RUN_METHODS)
     custom = config.get("custom_methods")
     if custom is not None:
         if not isinstance(custom, dict):
-            bad("`custom_methods` must be an object keyed by method name",
-                f"{where}.custom_methods")
+            bad(
+                "`custom_methods` must be an object keyed by method name", f"{where}.custom_methods"
+            )
         else:
             for name, entry in custom.items():
                 at = f"{where}.custom_methods.{name}"
@@ -1227,28 +1679,44 @@ def _validate_multi_run(config: Any, criteria: Any, report: GapReport, path: str
                     continue
                 code = entry.get("code_config") if isinstance(entry, dict) else None
                 if not isinstance(code, dict) or not code.get("name"):
-                    bad(f"custom method {name!r} needs `code_config.name`, the dotted path "
-                        "of its function", at)
+                    bad(
+                        f"custom method {name!r} needs `code_config.name`, the dotted path "
+                        "of its function",
+                        at,
+                    )
                 uses_scores = entry.get("uses_scores") if isinstance(entry, dict) else None
                 if not isinstance(uses_scores, bool):
-                    bad(f"custom method {name!r} needs a boolean `uses_scores` (true: "
-                        "combines scores; false: counts passing runs)", at)
+                    bad(
+                        f"custom method {name!r} needs a boolean `uses_scores` (true: "
+                        "combines scores; false: counts passing runs)",
+                        at,
+                    )
                 else:
                     methods[str(name)] = uses_scores
 
     def rule(value: Any, at: str, *, object_only: bool = False) -> None:
         if isinstance(value, str) and not object_only:
             if value not in methods:
-                bad(f"unknown cross-run method {value!r}; built-in: "
-                    f"{', '.join(sorted(MULTI_RUN_METHODS))}", at)
+                bad(
+                    f"unknown cross-run method {value!r}; built-in: "
+                    f"{', '.join(sorted(MULTI_RUN_METHODS))}",
+                    at,
+                )
             elif not methods[value]:
-                bad(f"{value!r} counts passing runs, so it needs a threshold of its own: "
-                    f'write {{"method": "{value}", "threshold": ...}}', at)
+                bad(
+                    f"{value!r} counts passing runs, so it needs a threshold of its own: "
+                    f'write {{"method": "{value}", "threshold": ...}}',
+                    at,
+                )
             return
         if not isinstance(value, dict):
-            bad("a cross-run rule must be a method name or an object "
-                '{"method": ..., "threshold": 0..1}' if not object_only else
-                'a cross-run criterion must be an object {"method": ..., "threshold": 0..1}', at)
+            bad(
+                "a cross-run rule must be a method name or an object "
+                '{"method": ..., "threshold": 0..1}'
+                if not object_only
+                else 'a cross-run criterion must be an object {"method": ..., "threshold": 0..1}',
+                at,
+            )
             return
         method = value.get("method")
         threshold = value.get("threshold")
@@ -1256,11 +1724,17 @@ def _validate_multi_run(config: Any, criteria: Any, report: GapReport, path: str
         if extra:
             bad(f"unrecognized key(s) in a cross-run rule: {', '.join(extra)}", at)
         if not isinstance(method, str) or method not in methods:
-            bad(f"unknown cross-run method {method!r}; built-in: "
-                f"{', '.join(sorted(MULTI_RUN_METHODS))}", at)
+            bad(
+                f"unknown cross-run method {method!r}; built-in: "
+                f"{', '.join(sorted(MULTI_RUN_METHODS))}",
+                at,
+            )
         elif methods[method]:
-            bad(f"{method!r} combines scores, so it is judged against the metric's threshold "
-                "in `criteria` and takes no threshold here: write it as a plain name", at)
+            bad(
+                f"{method!r} combines scores, so it is judged against the metric's threshold "
+                "in `criteria` and takes no threshold here: write it as a plain name",
+                at,
+            )
         if not _is_number(threshold) or not 0.0 <= float(threshold) <= 1.0:
             bad(f"a cross-run rule needs a `threshold` between 0 and 1, got {threshold!r}", at)
 
@@ -1269,25 +1743,31 @@ def _validate_multi_run(config: Any, criteria: Any, report: GapReport, path: str
     by_metric = config.get("cross_run_scoring_by_metric")
     if by_metric is not None:
         if not isinstance(by_metric, dict):
-            bad("`cross_run_scoring_by_metric` must be an object keyed by metric name",
-                f"{where}.cross_run_scoring_by_metric")
+            bad(
+                "`cross_run_scoring_by_metric` must be an object keyed by metric name",
+                f"{where}.cross_run_scoring_by_metric",
+            )
         else:
             names = set(criteria) if isinstance(criteria, dict) else set()
             for metric, value in by_metric.items():
                 at = f"{where}.cross_run_scoring_by_metric.{metric}"
                 if metric not in names:
-                    bad(f"cross_run_scoring_by_metric names {metric!r}, which is not in "
-                        "`criteria` (EvalConfig rejects it)", at)
+                    bad(
+                        f"cross_run_scoring_by_metric names {metric!r}, which is not in "
+                        "`criteria` (EvalConfig rejects it)",
+                        at,
+                    )
                 rule(value, at)
     criteria_rules = config.get("cross_run_criteria")
     if criteria_rules is not None:
         if not isinstance(criteria_rules, list):
-            bad("`cross_run_criteria` must be a list of rule objects",
-                f"{where}.cross_run_criteria")
+            bad(
+                "`cross_run_criteria` must be a list of rule objects", f"{where}.cross_run_criteria"
+            )
         else:
             for index, value in enumerate(criteria_rules):
                 if isinstance(value, dict) and value.get("method") in PASS_K_METHODS:
-                    continue                   # CFG078
+                    continue  # CFG078
                 rule(value, f"{where}.cross_run_criteria[{index}]", object_only=True)
 
 
@@ -1302,8 +1782,9 @@ def _effective_num_runs(config: dict[str, Any], num_runs: int | None) -> int:
     return 1
 
 
-def _check_pass_k_criteria(config: Any, report: GapReport, path: str, *,
-                           adk_version: str | None, num_runs: int | None) -> None:
+def _check_pass_k_criteria(
+    config: Any, report: GapReport, path: str, *, adk_version: str | None, num_runs: int | None
+) -> None:
     """CFG078: `pass_at_k` / `pass_hat_k` entries in `cross_run_criteria`.
 
     Through 2.13.0 the whole `multi_run_config` is dropped (warn: ignored). On
@@ -1326,42 +1807,60 @@ def _check_pass_k_criteria(config: Any, report: GapReport, path: str, *,
         subject = f"`cross_run_criteria[{index}].method` is `{method}`"
         if not runner_at_least(adk_version, "2.14", unprobed=True):
             report.add(
-                "CFG078", "warn", "config",
+                "CFG078",
+                "warn",
+                "config",
                 f"{subject}: ADK through 2.13.0 ignores `multi_run_config` entirely (each "
                 f"case runs once; runner {adk_version}), and 2.14.0 and 2.14.1 reject "
                 f"pass-k criteria; 2.15.0 and later (`{PASS_K_COMMIT}`) read them",
-                path=path, locator=at,
-                fix="upgrade to 2.15.0, or on the older release compute pass@k from repeated "
-                    "runs with run_evals.py --runs N and pass_at_k.py",
+                path=path,
+                locator=at,
+                fix=(
+                    "upgrade to 2.15.0, or on the older release compute pass@k from repeated "
+                    "runs with run_evals.py --runs N and pass_at_k.py"
+                ),
                 source=_SRC_PASS_K,
             )
             continue
         if not runner_at_least(adk_version, PASS_K_SINCE, unprobed=True):
             if "k" not in entry and "threshold" not in entry:
-                quoted = (f"`1 validation error for EvalConfig`: `multi_run_config."
-                          f"cross_run_criteria.{index}.threshold  Field required` (with a "
-                          "threshold it fails as an unknown method instead)")
+                quoted = (
+                    f"`1 validation error for EvalConfig`: `multi_run_config."
+                    f"cross_run_criteria.{index}.threshold  Field required` (with a "
+                    "threshold it fails as an unknown method instead)"
+                )
             elif "k" not in entry:
-                quoted = (f"`Value error, cross_run_criteria[{index}]: Unknown method: "
-                          f"'{method}'. Built-in methods: ['mean_of_runs', "
-                          "'mean_over_invocations', 'min_over_runs', 'pass_rate'].`")
+                quoted = (
+                    f"`Value error, cross_run_criteria[{index}]: Unknown method: "
+                    f"'{method}'. Built-in methods: ['mean_of_runs', "
+                    "'mean_over_invocations', 'min_over_runs', 'pass_rate'].`"
+                )
             elif "threshold" not in entry:
-                quoted = (f"`2 validation errors for EvalConfig`: `multi_run_config."
-                          f"cross_run_criteria.{index}.threshold  Field required` and "
-                          f"`multi_run_config.cross_run_criteria.{index}.k  Extra inputs are "
-                          "not permitted`")
+                quoted = (
+                    f"`2 validation errors for EvalConfig`: `multi_run_config."
+                    f"cross_run_criteria.{index}.threshold  Field required` and "
+                    f"`multi_run_config.cross_run_criteria.{index}.k  Extra inputs are "
+                    "not permitted`"
+                )
             else:
-                quoted = (f"`1 validation error for EvalConfig`: `multi_run_config."
-                          f"cross_run_criteria.{index}.k  Extra inputs are not permitted`")
+                quoted = (
+                    f"`1 validation error for EvalConfig`: `multi_run_config."
+                    f"cross_run_criteria.{index}.k  Extra inputs are not permitted`"
+                )
             report.add(
-                "CFG078", "error", "config",
+                "CFG078",
+                "error",
+                "config",
                 f"{subject}: ADK 2.14.1 (like 2.14.0) has no pass-k criterion, so the whole eval config "
                 f"fails to load and `adk eval` stops: {quoted}; 2.15.0 "
                 f"(`{PASS_K_COMMIT}`) adds `PassKMultiRunCriterion`; runner {adk_version}",
-                path=path, locator=at,
-                fix="upgrade to 2.15.0, or on 2.14.0 / 2.14.1 remove the entry (or use "
-                    "{\"method\": \"pass_rate\", \"threshold\": ...}) and compute pass@k "
-                    "with run_evals.py --runs N and pass_at_k.py",
+                path=path,
+                locator=at,
+                fix=(
+                    "upgrade to 2.15.0, or on 2.14.0 / 2.14.1 remove the entry (or use "
+                    '{"method": "pass_rate", "threshold": ...}) and compute pass@k '
+                    "with run_evals.py --runs N and pass_at_k.py"
+                ),
                 source=_SRC_PASS_K,
             )
             continue
@@ -1369,45 +1868,62 @@ def _check_pass_k_criteria(config: Any, report: GapReport, path: str, *,
         runs = _effective_num_runs(config, num_runs)
         if "k" not in entry:
             report.add(
-                "CFG078", "error", "config",
+                "CFG078",
+                "error",
+                "config",
                 f"{subject} with no `k`: 2.15.0 rejects the config with "
                 f"`multi_run_config.cross_run_criteria.{index}.PassKMultiRunCriterion.k  "
                 "Field required`",
-                path=path, locator=at,
+                path=path,
+                locator=at,
                 fix=f"add `k`, a whole number from 1 to the run count ({runs} here)",
                 source=_SRC_PASS_K,
             )
         elif not isinstance(k, int) or isinstance(k, bool) or k < 1:
             report.add(
-                "CFG078", "error", "config",
+                "CFG078",
+                "error",
+                "config",
                 f"{subject} with `k` {json.dumps(k)}: 2.15.0 rejects the config "
                 f"with `multi_run_config.cross_run_criteria.{index}.PassKMultiRunCriterion.k  "
                 "Input should be greater than or equal to 1`",
-                path=path, locator=at,
+                path=path,
+                locator=at,
                 fix=f"set `k` to a whole number from 1 to the run count ({runs} here)",
                 source=_SRC_PASS_K,
             )
         elif k > runs:
-            where = ("`--num_runs`" if isinstance(num_runs, int) and num_runs >= 1 else
-                     "`multi_run_config.num_runs`" if "num_runs" in config else
-                     "the default of one run (no `num_runs`)")
+            where = (
+                "`--num_runs`"
+                if isinstance(num_runs, int) and num_runs >= 1
+                else "`multi_run_config.num_runs`"
+                if "num_runs" in config
+                else "the default of one run (no `num_runs`)"
+            )
             report.add(
-                "CFG078", "error", "config",
+                "CFG078",
+                "error",
+                "config",
                 f"{subject} with `k` {k}, but each case runs {runs} time(s) ({where}): the "
                 "config loads, but `adk eval` refuses it before inference, since k of n runs "
                 "needs k <= n",
-                path=path, locator=at,
+                path=path,
+                locator=at,
                 fix=f"raise `num_runs` (or `--num_runs`) to at least {k}, or lower `k`",
                 source=_SRC_PASS_K,
             )
         threshold = entry.get("threshold")
-        if "threshold" in entry and (not _is_number(threshold)
-                                     or not 0.0 <= float(threshold) <= 1.0):
+        if "threshold" in entry and (
+            not _is_number(threshold) or not 0.0 <= float(threshold) <= 1.0
+        ):
             report.add(
-                "CFG078", "error", "config",
+                "CFG078",
+                "error",
+                "config",
                 f"{subject} with `threshold` {json.dumps(threshold)}: a pass-k threshold must "
                 "be between 0 and 1",
-                path=path, locator=at,
+                path=path,
+                locator=at,
                 fix="set a threshold between 0 and 1, or leave it out to only report the value",
                 source=_SRC_PASS_K,
             )
@@ -1415,23 +1931,41 @@ def _check_pass_k_criteria(config: Any, report: GapReport, path: str, *,
             symbol = "pass@" if method == "pass_at_k" else "pass^"
             shown_k = k if isinstance(k, int) and not isinstance(k, bool) and k >= 1 else "k"
             report.add(
-                "CFG078", "info", "config",
+                "CFG078",
+                "info",
+                "config",
                 f"{subject} with no `threshold`: informational, never fails the case; "
                 "`adk eval` prints it by default from 2.15.0 (no `--print_detailed_results` "
                 f"needed): per case in the multi-run table (`{symbol}{shown_k}=0.83`) and as "
                 f"the set mean under the pass/fail counts (`{symbol}{shown_k}: 0.92 (mean over "
                 "N cases)`)",
-                path=path, locator=at,
+                path=path,
+                locator=at,
                 fix="add a `threshold` (0..1) if this rule should decide the verdict",
                 source=_SRC_PASS_K,
             )
 
 
 #: Directories never searched for a `register_arg_matcher` call.
-_SKIP_DIRS = frozenset({".venv", "venv", "env", ".git", "node_modules", "site-packages",
-                        "__pycache__", ".tox", ".nox", "build", "dist"})
-_REGISTER_ARG_MATCHER = re.compile(r"@\s*(?:[\w.]+\.)?register_arg_matcher\b"
-                                   r"|\bregister_arg_matcher\s*\(")
+_SKIP_DIRS = frozenset(
+    {
+        ".venv",
+        "venv",
+        "env",
+        ".git",
+        "node_modules",
+        "site-packages",
+        "__pycache__",
+        ".tox",
+        ".nox",
+        "build",
+        "dist",
+    }
+)
+_REGISTER_ARG_MATCHER = re.compile(
+    r"@\s*(?:[\w.]+\.)?register_arg_matcher\b"
+    r"|\bregister_arg_matcher\s*\("
+)
 _MAX_SCANNED_FILES = 2000
 _registers_cache: dict[str, bool] = {}
 
@@ -1502,9 +2036,15 @@ def _match_type_is_valid(value: Any) -> tuple[bool, str | None]:
     return False, None
 
 
-def _check_tool_parameter_match(criterion: dict[str, Any], report: GapReport, path: str,
-                                locator: str, *, adk_version: str | None,
-                                agent_dir: Path | str | None) -> None:
+def _check_tool_parameter_match(
+    criterion: dict[str, Any],
+    report: GapReport,
+    path: str,
+    locator: str,
+    *,
+    adk_version: str | None,
+    agent_dir: Path | str | None,
+) -> None:
     """CFG079: `criteria.tool_parameter_match` (2.15.0 and later, `04ba41209`).
 
     On a release through 2.14.1 it is an error: the config loads, `adk eval`
@@ -1519,43 +2059,64 @@ def _check_tool_parameter_match(criterion: dict[str, Any], report: GapReport, pa
     """
     if not runner_at_least(adk_version, TOOL_PARAMETER_MATCH_SINCE, unprobed=True):
         report.add(
-            "CFG079", "error", "config",
+            "CFG079",
+            "error",
+            "config",
             "`tool_parameter_match` is not registered on any released ADK through 2.14.1: "
             "`adk eval` logs `tool_parameter_match not found in registry.` and the metric "
             "reads NOT_EVALUATED while the case is judged on its other metrics (with none, "
             "the whole case reads NOT_EVALUATED); 2.15.0 adds it "
             f"(`{TOOL_PARAMETER_MATCH_COMMIT}`); runner {adk_version}",
-            path=path, locator=locator,
-            fix="upgrade to 2.15.0 (`google-adk[eval]==2.15.*`), or on 2.14.1 and earlier "
+            path=path,
+            locator=locator,
+            fix=(
+                "upgrade to 2.15.0 (`google-adk[eval]==2.15.*`), or on 2.14.1 and earlier "
                 "grade arguments with `tool_trajectory_avg_score` (all or nothing per call; "
-                "keep `ignore_args` off)",
+                "keep `ignore_args` off)"
+            ),
             source=_SRC_TOOL_PARAMETER_MATCH_RELEASE,
         )
         return
 
-    consequence = ("the evaluator raises ``expects a criterion of type "
-                   "`ToolParameterMatchCriterion` `` and the run silently reads NOT_EVALUATED")
-    custom_ok = None   # computed on first need
+    consequence = (
+        "the evaluator raises ``expects a criterion of type "
+        "`ToolParameterMatchCriterion` `` and the run silently reads NOT_EVALUATED"
+    )
+    custom_ok = None  # computed on first need
 
     def bad(message: str, at: str, fix: str) -> None:
-        report.add("CFG079", "error", "config", f"{message}: {consequence}",
-                   path=path, locator=at, fix=fix, source=_SRC_TOOL_PARAMETER_MATCH)
+        report.add(
+            "CFG079",
+            "error",
+            "config",
+            f"{message}: {consequence}",
+            path=path,
+            locator=at,
+            fix=fix,
+            source=_SRC_TOOL_PARAMETER_MATCH,
+        )
 
     match_type = criterion.get("match_type")
-    valid, normalized = (True, "IN_ORDER") if match_type is None else \
-        _match_type_is_valid(match_type)
+    valid, normalized = (
+        (True, "IN_ORDER") if match_type is None else _match_type_is_valid(match_type)
+    )
     if not valid:
-        bad(f"`match_type` {json.dumps(match_type)} is not one of {', '.join(MATCH_TYPES)} "
-            "(any case, `-` or `_`)", f"{locator}.match_type",
+        bad(
+            f"`match_type` {json.dumps(match_type)} is not one of {', '.join(MATCH_TYPES)} "
+            "(any case, `-` or `_`)",
+            f"{locator}.match_type",
             "use EXACT, IN_ORDER or ANY_ORDER (ANY_ORDER when a retried call should be "
-            "scored on its best attempt)")
+            "scored on its best attempt)",
+        )
 
     def matcher(value: Any, at: str) -> None:
         nonlocal custom_ok
         if not isinstance(value, dict):
-            bad("a matcher must be an object with a `type`", at,
-                'write {"type": "exact"}; the built-ins are '
-                + ", ".join(ARG_MATCHER_FIELDS))
+            bad(
+                "a matcher must be an object with a `type`",
+                at,
+                'write {"type": "exact"}; the built-ins are ' + ", ".join(ARG_MATCHER_FIELDS),
+            )
             return
         value = normalize_keys(value)
         kind = value.get("type")
@@ -1564,91 +2125,128 @@ def _check_tool_parameter_match(criterion: dict[str, Any], report: GapReport, pa
                 custom_ok = project_registers_arg_matcher(agent_dir)
             if custom_ok and isinstance(kind, str) and kind:
                 report.add(
-                    "CFG079", "info", "config",
+                    "CFG079",
+                    "info",
+                    "config",
                     f"matcher `type` {json.dumps(kind)} is not one of ADK's six "
                     f"({', '.join(ARG_MATCHER_FIELDS)}); the project calls "
                     "`register_arg_matcher`, so it is taken to be a custom matcher: if "
                     "the module that registers it is not imported by the time the "
                     f"evaluator runs, {consequence}",
-                    path=path, locator=f"{at}.type",
-                    fix="make the agent package import the module that registers the "
-                        "matcher, and check that its `type` default is this name",
+                    path=path,
+                    locator=f"{at}.type",
+                    fix=(
+                        "make the agent package import the module that registers the "
+                        "matcher, and check that its `type` default is this name"
+                    ),
                     source=_SRC_TOOL_PARAMETER_MATCH,
                 )
                 return
-            bad(f"matcher `type` {json.dumps(kind)} is not one of "
+            bad(
+                f"matcher `type` {json.dumps(kind)} is not one of "
                 f"{', '.join(ARG_MATCHER_FIELDS)}, and no `register_arg_matcher` call was "
-                "found in the project", f"{at}.type",
+                "found in the project",
+                f"{at}.type",
                 "use a built-in matcher, or subclass `BaseArgMatcher` and register it with "
-                "`@register_arg_matcher` in a module the agent imports")
+                "`@register_arg_matcher` in a module the agent imports",
+            )
             return
         allowed = ARG_MATCHER_FIELDS[kind]
         extra = sorted(set(value) - allowed)
         if extra:
-            bad(f"`{kind}` matcher has field(s) it does not take: {', '.join(extra)} "
-                "(matchers forbid extra keys)", at,
+            bad(
+                f"`{kind}` matcher has field(s) it does not take: {', '.join(extra)} "
+                "(matchers forbid extra keys)",
+                at,
                 f"`{kind}` takes {', '.join(sorted(allowed))}"
-                + ("; `tolerance` belongs to the `numeric` matcher"
-                   if "tolerance" in extra else ""))
+                + (
+                    "; `tolerance` belongs to the `numeric` matcher" if "tolerance" in extra else ""
+                ),
+            )
         if kind == "numeric" and "tolerance" in value:
             tolerance = value["tolerance"]
             if not _is_number(tolerance) or float(tolerance) < 0:
-                bad(f"`tolerance` {json.dumps(tolerance)} must be a number >= 0",
-                    f"{at}.tolerance", "set the largest difference that still counts as a "
-                    "match, for example 0.01; 0 (the default) means equal")
+                bad(
+                    f"`tolerance` {json.dumps(tolerance)} must be a number >= 0",
+                    f"{at}.tolerance",
+                    "set the largest difference that still counts as a "
+                    "match, for example 0.01; 0 (the default) means equal",
+                )
         if kind == "semantic" and "timeout_seconds" in value:
             timeout = value["timeout_seconds"]
             if timeout is not None and (not _is_number(timeout) or float(timeout) <= 0):
-                bad(f"`timeout_seconds` {json.dumps(timeout)} must be a number > 0",
-                    f"{at}.timeout_seconds", "leave it out for the default of 60 seconds")
+                bad(
+                    f"`timeout_seconds` {json.dumps(timeout)} must be a number > 0",
+                    f"{at}.timeout_seconds",
+                    "leave it out for the default of 60 seconds",
+                )
 
     args_matcher = criterion.get("args_matcher")
     where = f"{locator}.args_matcher"
     if isinstance(args_matcher, dict):
         extra = sorted(set(args_matcher) - ARGS_MATCHER_KEYS)
         if extra:
-            hint = ("; a matcher `type` goes under `default_matcher` or "
-                    "`per_arg_matchers.<arg>`") if "type" in extra else ""
-            bad(f"`args_matcher` has key(s) `ToolArgsMatcher` does not take: "
-                f"{', '.join(extra)}{hint}", where,
+            hint = (
+                ("; a matcher `type` goes under `default_matcher` or `per_arg_matchers.<arg>`")
+                if "type" in extra
+                else ""
+            )
+            bad(
+                f"`args_matcher` has key(s) `ToolArgsMatcher` does not take: "
+                f"{', '.join(extra)}{hint}",
+                where,
                 "`args_matcher` takes `default_matcher`, `per_arg_matchers` (argument name "
-                "-> matcher) and `allow_extra_args`")
+                "-> matcher) and `allow_extra_args`",
+            )
         if args_matcher.get("default_matcher") is not None:
             matcher(args_matcher["default_matcher"], f"{where}.default_matcher")
         per_arg = args_matcher.get("per_arg_matchers")
         if per_arg is not None:
             if not isinstance(per_arg, dict):
-                bad("`per_arg_matchers` must be an object keyed by argument name",
+                bad(
+                    "`per_arg_matchers` must be an object keyed by argument name",
                     f"{where}.per_arg_matchers",
-                    'write {"<arg>": {"type": "casefold"}, ...}')
+                    'write {"<arg>": {"type": "casefold"}, ...}',
+                )
             else:
                 for arg, entry in per_arg.items():
                     matcher(entry, f"{where}.per_arg_matchers.{arg}")
         if "allow_extra_args" in args_matcher:
             report.add(
-                "CFG079", "info", "config",
+                "CFG079",
+                "info",
+                "config",
                 "`args_matcher.allow_extra_args` does not affect this metric: each call "
                 "scores the mean of its expected arguments' scores, and extra arguments "
                 "never lower it",
-                path=path, locator=f"{where}.allow_extra_args",
+                path=path,
+                locator=f"{where}.allow_extra_args",
                 fix="remove it; to fail on extra arguments use `tool_trajectory_avg_score`",
                 source=_SRC_TOOL_PARAMETER_MATCH,
             )
     elif args_matcher is not None:
-        bad("`args_matcher` must be an object", where,
-            'write {"per_arg_matchers": {"<arg>": {"type": "casefold"}}}')
+        bad(
+            "`args_matcher` must be an object",
+            where,
+            'write {"per_arg_matchers": {"<arg>": {"type": "casefold"}}}',
+        )
 
     if valid and normalized == "IN_ORDER":
         report.add(
-            "CFG079", "info", "config",
+            "CFG079",
+            "info",
+            "config",
             "`tool_parameter_match` with match_type "
             + ("IN_ORDER" if match_type is not None else "unset (IN_ORDER)")
             + " pairs calls by name alone, so a retried call is scored on its first "
             "attempt; use ANY_ORDER when retries are legitimate",
-            path=path, locator=f"{locator}.match_type" if match_type is not None else locator,
-            fix='set "match_type": "ANY_ORDER" to score each expected call on its best '
+            path=path,
+            locator=f"{locator}.match_type" if match_type is not None else locator,
+            fix=(
+                'set "match_type": "ANY_ORDER" to score each expected call on its best '
                 "same-name attempt (it scores every same-name pair, which multiplies the "
-                "cost of a `semantic` matcher); keep IN_ORDER when a retry is itself a fault",
+                "cost of a `semantic` matcher); keep IN_ORDER when a retry is itself a fault"
+            ),
             source=_SRC_TOOL_PARAMETER_MATCH,
         )
 
@@ -1659,35 +2257,50 @@ def looks_live(model: str | None) -> bool:
     return is_live_model_id(model)
 
 
-def validate_live_and_audio(doc: dict[str, Any], report: GapReport, path: str, *,
-                            agent_models: list[str] | None = None) -> None:
+def validate_live_and_audio(
+    doc: dict[str, Any], report: GapReport, path: str, *, agent_models: list[str] | None = None
+) -> None:
     """SIM032-SIM034: live and audio settings ADK accepts without complaint."""
     live = doc.get("live_model_config")
     if live is not None:
         timeout = live.get("timeout_seconds") if isinstance(live, dict) else None
-        if isinstance(live, dict) and "timeout_seconds" in live and (
-                not _is_number(timeout) or timeout <= 0):
+        if (
+            isinstance(live, dict)
+            and "timeout_seconds" in live
+            and (not _is_number(timeout) or timeout <= 0)
+        ):
             report.add(
-                "SIM032", "warn", "simulation",
+                "SIM032",
+                "warn",
+                "simulation",
                 f"`live_model_config.timeout_seconds` is {timeout!r}: ADK accepts it; plugin "
                 "policy: a non-positive timeout is not a meaningful live run",
-                path=path, locator="live_model_config.timeout_seconds",
-                fix="omit it for ADK's default of 300 seconds, or set a positive number of "
-                    "seconds",
+                path=path,
+                locator="live_model_config.timeout_seconds",
+                fix=(
+                    "omit it for ADK's default of 300 seconds, or set a positive number of seconds"
+                ),
                 source="adk-python: evaluation/eval_config.py (LiveModelConfig)",
             )
         models = [m for m in (agent_models or []) if m]
         if models and not any(looks_live(m) for m in models):
             report.add(
-                "SIM033", "warn", "simulation",
+                "SIM033",
+                "warn",
+                "simulation",
                 "`live_model_config` is set, so `adk eval` runs inference over the Live API, "
                 f"but the agent's model ({', '.join(sorted(set(models)))}) does not look like "
                 "a live model (no `live` or `native-audio` in the id)",
-                path=path, locator="live_model_config",
-                fix="point the agent at a Live API model for these cases, or drop "
-                    "`live_model_config` to run the same cases in text",
-                source="adk-python: evaluation/eval_config.py (LiveModelConfig: \"Required "
-                       "for Live API models\")",
+                path=path,
+                locator="live_model_config",
+                fix=(
+                    "point the agent at a Live API model for these cases, or drop "
+                    "`live_model_config` to run the same cases in text"
+                ),
+                source=(
+                    'adk-python: evaluation/eval_config.py (LiveModelConfig: "Required '
+                    'for Live API models")'
+                ),
             )
     simulator = doc.get("user_simulator_config")
     if isinstance(simulator, dict):
@@ -1697,14 +2310,18 @@ def validate_live_and_audio(doc: dict[str, Any], report: GapReport, path: str, *
             unknown = sorted(set(simulator) - known)
             if unknown:
                 report.add(
-                    "SIM034", "warn", "simulation",
+                    "SIM034",
+                    "warn",
+                    "simulation",
                     f"unknown key(s) in `user_simulator_config` for {sim_type}: "
                     f"{', '.join(unknown)}; ADK uses extra=allow, so a typo is accepted "
                     "silently and never read",
-                    path=path, locator="user_simulator_config",
+                    path=path,
+                    locator="user_simulator_config",
                     fix=f"the {sim_type} keys are {', '.join(sorted(known))}",
-                    source=_SRC_SIM_AUDIO if sim_type == "llm_audio" else
-                    "adk-python: evaluation/simulation/llm_backed_user_simulator.py",
+                    source=_SRC_SIM_AUDIO
+                    if sim_type == "llm_audio"
+                    else "adk-python: evaluation/simulation/llm_backed_user_simulator.py",
                 )
 
 

@@ -45,39 +45,58 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from adk_skills.adk_subprocess import describe_runner, run_pytest  # noqa: E402
-from adk_skills.env import detail_table_crash_finding, resolve_runner  # noqa: E402
-from adk_skills.layout import detect_layout  # noqa: E402
-from adk_skills.report import EXIT_USAGE  # noqa: E402
+from adk_skills.adk_subprocess import describe_runner, run_pytest
+from adk_skills.env import detail_table_crash_finding, resolve_runner
+from adk_skills.layout import detect_layout
+from adk_skills.report import EXIT_USAGE
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("path", nargs="?", default=".")
     parser.add_argument("-k", dest="expression", help="pytest -k expression")
-    parser.add_argument("--num-runs", type=int,
-                        help="sets ADK_EVAL_NUM_RUNS; note AgentEvaluator averages across runs, "
-                             "so use /adk:eval-run --runs N for pass@k instead. Must be >= 1: "
-                             "ADK 2.10 raises ValueError for less")
-    parser.add_argument("--agent-name",
-                        help="evaluate this sub-agent instead of the root agent "
-                             "(AgentEvaluator only; `adk eval` cannot do this)")
+    parser.add_argument(
+        "--num-runs",
+        type=int,
+        help=(
+            "sets ADK_EVAL_NUM_RUNS; note AgentEvaluator averages across runs, "
+            "so use /adk:eval-run --runs N for pass@k instead. Must be >= 1: "
+            "ADK 2.10 raises ValueError for less"
+        ),
+    )
+    parser.add_argument(
+        "--agent-name",
+        help=(
+            "evaluate this sub-agent instead of the root agent "
+            "(AgentEvaluator only; `adk eval` cannot do this)"
+        ),
+    )
     parser.add_argument("--tests", help="test path (default: the project's eval tests)")
-    parser.add_argument("--behavioral", action="store_true",
-                        help="run tests/eval/test_behaviors.py instead of the AgentEvaluator "
-                             "suite")
-    parser.add_argument("--runs", type=int,
-                        help="--behavioral: run each behaviour N times (sets ADK_EVAL_RUNS)")
-    parser.add_argument("--min-pass-rate", type=float,
-                        help="--behavioral: the per-behaviour pass-rate floor, 0..1 (sets "
-                             "ADK_EVAL_MIN_PASS_RATE; default 1.0)")
+    parser.add_argument(
+        "--behavioral",
+        action="store_true",
+        help=("run tests/eval/test_behaviors.py instead of the AgentEvaluator suite"),
+    )
+    parser.add_argument(
+        "--runs", type=int, help="--behavioral: run each behaviour N times (sets ADK_EVAL_RUNS)"
+    )
+    parser.add_argument(
+        "--min-pass-rate",
+        type=float,
+        help=(
+            "--behavioral: the per-behaviour pass-rate floor, 0..1 (sets "
+            "ADK_EVAL_MIN_PASS_RATE; default 1.0)"
+        ),
+    )
     # Everything this script does not know goes to pytest, before or after `--`;
     # a positional REMAINDER would swallow flags written after the path.
     raw = list(sys.argv[1:] if argv is None else argv)
     passthrough: list[str] = []
     if "--" in raw:
         cut = raw.index("--")
-        raw, passthrough = raw[:cut], raw[cut + 1:]
+        raw, passthrough = raw[:cut], raw[cut + 1 :]
     args, unknown = parser.parse_known_args(raw)
     args.pytest_args = unknown + passthrough
 
@@ -88,9 +107,11 @@ def main(argv: list[str] | None = None) -> int:
 
     layout = detect_layout(target)
     if (args.runs is not None or args.min_pass_rate is not None) and not args.behavioral:
-        print("error: --runs and --min-pass-rate apply to --behavioral; for the "
-              "AgentEvaluator suite measure reliability with /adk:eval-run --runs N",
-              file=sys.stderr)
+        print(
+            "error: --runs and --min-pass-rate apply to --behavioral; for the "
+            "AgentEvaluator suite measure reliability with /adk:eval-run --runs N",
+            file=sys.stderr,
+        )
         return EXIT_USAGE
     if args.runs is not None and args.runs < 1:
         print("error: --runs must be at least 1", file=sys.stderr)
@@ -101,12 +122,19 @@ def main(argv: list[str] | None = None) -> int:
     tests = args.tests
     behavior_file = None
     if args.behavioral and not tests:
-        candidates = [Path(p) for p in layout.pytest_eval_files if Path(p).name == "test_behaviors.py"]
-        candidates.append(Path(layout.project_root or target) / "tests" / "eval" / "test_behaviors.py")
+        candidates = [
+            Path(p) for p in layout.pytest_eval_files if Path(p).name == "test_behaviors.py"
+        ]
+        candidates.append(
+            Path(layout.project_root or target) / "tests" / "eval" / "test_behaviors.py"
+        )
         behavior_file = next((c for c in candidates if c.is_file()), None)
         if behavior_file is None:
-            print("error: no tests/eval/test_behaviors.py. Write one with "
-                  "gen_test_eval.py --behavioral.", file=sys.stderr)
+            print(
+                "error: no tests/eval/test_behaviors.py. Write one with "
+                "gen_test_eval.py --behavioral.",
+                file=sys.stderr,
+            )
             return EXIT_USAGE
         tests = str(behavior_file)
     if not tests:
@@ -115,8 +143,11 @@ def main(argv: list[str] | None = None) -> int:
         else:
             candidate = Path(layout.project_root or target) / "tests" / "eval"
             if not candidate.is_dir():
-                print("error: no pytest eval suite found. Generate one with "
-                      "/adk:agent-create, or run /adk:eval-run instead.", file=sys.stderr)
+                print(
+                    "error: no pytest eval suite found. Generate one with "
+                    "/adk:agent-create, or run /adk:eval-run instead.",
+                    file=sys.stderr,
+                )
                 return EXIT_USAGE
             tests = str(candidate)
 
@@ -130,11 +161,17 @@ def main(argv: list[str] | None = None) -> int:
     detail_table = detail_table_crash_finding(runner, has_pytest_evals=True, running=True)
     if detail_table:
         label = "warning" if detail_table["severity"] == "warn" else "note"
-        print(f"{label}: ENV016 {detail_table['message']}\n  fix: {detail_table['fix']}",
-              file=sys.stderr)
+        print(
+            f"{label}: ENV016 {detail_table['message']}\n  fix: {detail_table['fix']}",
+            file=sys.stderr,
+        )
 
     pytest_args = [tests, "-v"]
-    if not args.behavioral and Path(tests).is_dir() and (Path(tests) / "test_behaviors.py").is_file():
+    if (
+        not args.behavioral
+        and Path(tests).is_dir()
+        and (Path(tests) / "test_behaviors.py").is_file()
+    ):
         # Behavioural checks are their own gate, with their own run count.
         pytest_args.append(f"--ignore={Path(tests) / 'test_behaviors.py'}")
     if args.expression:
@@ -156,17 +193,21 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Tests:  {tests}")
     if args.agent_name:
         print(f"Agent:  {args.agent_name} (sub-agent; the test must pass agent_name through)")
-    outcome = run_pytest(pytest_args, runner=runner, cwd=layout.project_root or target,
-                         env=env or None)
+    outcome = run_pytest(
+        pytest_args, runner=runner, cwd=layout.project_root or target, env=env or None
+    )
     print(outcome.stdout)
     if outcome.stderr:
         print(outcome.stderr, file=sys.stderr)
     output = f"{outcome.stdout}\n{outcome.stderr}"
     if "NoneType takes no arguments" in output and "tabulate" in output:
-        print("note: ENV016 the `TypeError: NoneType takes no arguments` above comes from "
-              "tabulate < 0.10 in AgentEvaluator's detail table, not from the agent: the "
-              "real pass/fail was lost. Install 'tabulate>=0.10' in the runner's environment, "
-              "or pass print_detailed_results=False, and run again.", file=sys.stderr)
+        print(
+            "note: ENV016 the `TypeError: NoneType takes no arguments` above comes from "
+            "tabulate < 0.10 in AgentEvaluator's detail table, not from the agent: the "
+            "real pass/fail was lost. Install 'tabulate>=0.10' in the runner's environment, "
+            "or pass print_detailed_results=False, and run again.",
+            file=sys.stderr,
+        )
     return outcome.returncode
 
 

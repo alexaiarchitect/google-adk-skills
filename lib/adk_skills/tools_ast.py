@@ -27,16 +27,23 @@ from __future__ import annotations
 import ast
 import json
 import re
-from dataclasses import dataclass, field, asdict
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
-from . import DEPRECATED_MODELS
 from .env import classify_model_id, is_live_model_id, runner_at_least, version_at_least
 from .report import Finding
 from .skills import (
-    MAX_INSTRUCTION_LINES, MAX_INSTRUCTION_TOKENS, MIN_DESCRIPTION_CHARS, UNREADABLE,
-    SkillInfo, descriptions_overlap, inline_skill, load_skill_dir, load_skills_dir,
+    MAX_INSTRUCTION_LINES,
+    MAX_INSTRUCTION_TOKENS,
+    MIN_DESCRIPTION_CHARS,
+    UNREADABLE,
+    SkillInfo,
+    descriptions_overlap,
+    inline_skill,
+    load_skill_dir,
+    load_skills_dir,
     repeated_share,
 )
 
@@ -60,18 +67,37 @@ WRAPPER_TOOL_CALLS = {"FunctionTool", "LongRunningFunctionTool"}
 #: real tools with real trajectory names, so they must never be reported as
 #: "the agent does not define this".
 OPAQUE_TOOL_CALLS = {
-    "McpToolset", "VertexAiSearchTool", "PreloadMemoryTool", "LoadMemoryTool",
-    "ExampleTool", "APIHubToolset", "OpenAPIToolset", "BigQueryToolset",
-    "ApplicationIntegrationToolset", "LangchainTool", "CrewaiTool",
-    "GoogleApiToolset", "ComputerUseToolset", "AgentTool", "VertexAiSearchTool",
-    "GoogleSearchTool", "UrlContextTool", "BuiltInCodeExecutionTool",
+    "McpToolset",
+    "VertexAiSearchTool",
+    "PreloadMemoryTool",
+    "LoadMemoryTool",
+    "ExampleTool",
+    "APIHubToolset",
+    "OpenAPIToolset",
+    "BigQueryToolset",
+    "ApplicationIntegrationToolset",
+    "LangchainTool",
+    "CrewaiTool",
+    "GoogleApiToolset",
+    "ComputerUseToolset",
+    "AgentTool",
+    "GoogleSearchTool",
+    "UrlContextTool",
+    "BuiltInCodeExecutionTool",
 }
 
 #: Bare tool objects ADK exports ready-made.
 OPAQUE_TOOL_NAMES = {
-    "google_search", "built_in_code_execution", "url_context", "exit_loop",
-    "transfer_to_agent", "load_artifacts", "load_memory", "preload_memory",
-    "enterprise_web_search", "google_maps_grounding",
+    "google_search",
+    "built_in_code_execution",
+    "url_context",
+    "exit_loop",
+    "transfer_to_agent",
+    "load_artifacts",
+    "load_memory",
+    "preload_memory",
+    "enterprise_web_search",
+    "google_maps_grounding",
 }
 
 #: Parameter names and annotations ADK fills in; never part of the declaration.
@@ -86,8 +112,15 @@ HOOK_PREFIXES = ("before_", "after_", "on_")
 FORBIDDEN_GCC_FIELDS = {"tools", "system_instruction", "response_schema"}
 #: Sampling kwargs that belong inside `generate_content_config`.
 MISPLACED_MODEL_KWARGS = {
-    "temperature", "top_p", "top_k", "max_output_tokens", "candidate_count",
-    "stop_sequences", "seed", "safety_settings", "response_mime_type",
+    "temperature",
+    "top_p",
+    "top_k",
+    "max_output_tokens",
+    "candidate_count",
+    "stop_sequences",
+    "seed",
+    "safety_settings",
+    "response_mime_type",
 }
 
 #: AGT084: model ids this plugin treats as thinking models, where
@@ -100,10 +133,11 @@ THINKING_MODEL_ALIASES = ("gemini-flash-latest", "gemini-pro-latest", "gemini-fl
 #: Below this an output cap on a thinking model starts to cut reasoning short.
 MIN_THINKING_OUTPUT_TOKENS = 1024
 _SRC_THINKING_CAP = (
-    "Google Developers Blog, \"Cost per task: Using cheap classifiers to route across Gemini "
-    "models and thinking levels\" (https://developers.googleblog.com/cost-per-task-using-"
+    'Google Developers Blog, "Cost per task: Using cheap classifiers to route across Gemini '
+    'models and thinking levels" (https://developers.googleblog.com/cost-per-task-using-'
     "cheap-classifiers-to-route-across-gemini-models-and-thinking-levels/); thinking family "
-    "set by this plugin (adk-docs lists no thinking model ids)")
+    "set by this plugin (adk-docs lists no thinking model ids)"
+)
 
 
 def is_thinking_model_id(model: str | None) -> bool:
@@ -112,8 +146,7 @@ def is_thinking_model_id(model: str | None) -> bool:
     if not model:
         return False
     model = str(model).strip().lower()
-    if model.startswith("models/"):
-        model = model[len("models/"):]
+    model = model.removeprefix("models/")
     if is_live_model_id(model) or "-tts" in model:
         return False
     return model in THINKING_MODEL_ALIASES or model.startswith(THINKING_MODEL_PREFIXES)
@@ -121,10 +154,14 @@ def is_thinking_model_id(model: str | None) -> bool:
 
 BLOCKING_CALLS = {
     "time.sleep": "time.sleep",
-    "requests.get": "requests", "requests.post": "requests", "requests.put": "requests",
-    "requests.delete": "requests", "requests.request": "requests",
+    "requests.get": "requests",
+    "requests.post": "requests",
+    "requests.put": "requests",
+    "requests.delete": "requests",
+    "requests.request": "requests",
     "urllib.request.urlopen": "urllib",
-    "subprocess.run": "subprocess", "subprocess.check_output": "subprocess",
+    "subprocess.run": "subprocess",
+    "subprocess.check_output": "subprocess",
     "socket.create_connection": "socket",
 }
 
@@ -179,15 +216,20 @@ SKILL_CALLS = {"Skill"}
 SKILL_DIR_LOADERS = {"load_skill_from_dir": "one", "load_skills_from_dir": "many"}
 #: Loaders whose skills exist only at runtime.
 SKILL_REMOTE_LOADERS = {
-    "load_skill_from_gcs_dir": "gcs", "load_skills_from_gcs_dir": "gcs",
+    "load_skill_from_gcs_dir": "gcs",
+    "load_skills_from_gcs_dir": "gcs",
     "list_skills_in_gcs_dir": "gcs",
 }
 #: The tools a SkillToolset generates. `list_skills` is dropped under
 #: `SkillDiscoveryMode.EAGER`; `unload_skill` exists only with
 #: `ADK_ENABLE_SKILL_LIFECYCLE`; `search_skills` only with a `registry`.
 SKILL_TOOL_NAMES = (
-    "list_skills", "load_skill", "load_skill_resource", "run_skill_script",
-    "unload_skill", "search_skills",
+    "list_skills",
+    "load_skill",
+    "load_skill_resource",
+    "run_skill_script",
+    "unload_skill",
+    "search_skills",
 )
 SKILL_LIFECYCLE_MODES = ("PERSISTENT", "BOUNDED", "EPHEMERAL")
 #: The release that added `SkillLifecycleConfig` / `SkillLifecycleMode` /
@@ -204,8 +246,10 @@ COMPACTION_CONFIG_BOUNDS: dict[str, tuple[str, int] | None] = {
     "token_threshold": ("gt", 0),
     "event_retention_size": ("ge", 0),
 }
-COMPACTION_PAIRS = (("compaction_interval", "overlap_size"),
-                    ("token_threshold", "event_retention_size"))
+COMPACTION_PAIRS = (
+    ("compaction_interval", "overlap_size"),
+    ("token_threshold", "event_retention_size"),
+)
 #: A conversation this long is where uncompacted history starts to dominate the
 #: request; a user-simulation scenario can run longer still.
 LONG_CONVERSATION_INVOCATIONS = 6
@@ -229,6 +273,7 @@ _SRC_WORKFLOW = "adk-docs: docs/2.0/index.md"
 # data
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class FieldSpec:
     """One Pydantic model field and the constraints an eval case must respect."""
@@ -248,7 +293,11 @@ class FieldSpec:
     description: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {k: v for k, v in asdict(self).items() if v not in (None, [], False) or k in ("name", "required")}
+        return {
+            k: v
+            for k, v in asdict(self).items()
+            if v not in (None, [], False) or k in ("name", "required")
+        }
 
 
 @dataclass
@@ -274,11 +323,13 @@ class ParamSpec:
     name: str
     annotation: str | None = None
     has_default: bool = False
-    model: str | None = None          # a Pydantic model used as the parameter type
-    injected: bool = False            # ToolContext / CallbackContext, not part of the schema
+    model: str | None = None  # a Pydantic model used as the parameter type
+    injected: bool = False  # ToolContext / CallbackContext, not part of the schema
 
     def to_dict(self) -> dict[str, Any]:
-        return {k: v for k, v in asdict(self).items() if v not in (None, False)} | {"name": self.name}
+        return {k: v for k, v in asdict(self).items() if v not in (None, False)} | {
+            "name": self.name
+        }
 
 
 @dataclass
@@ -495,9 +546,12 @@ class SkillToolsetSpec:
     @property
     def tool_names(self) -> list[str]:
         """The tools this toolset can put in a trajectory, prefixed as ADK does."""
-        names = [n for n in SKILL_TOOL_NAMES
-                 if not (n == "list_skills" and self.discovery_mode == "EAGER")
-                 and not (n == "search_skills" and not self.registry)]
+        names = [
+            n
+            for n in SKILL_TOOL_NAMES
+            if not (n == "list_skills" and self.discovery_mode == "EAGER")
+            and not (n == "search_skills" and not self.registry)
+        ]
         if self.tool_name_prefix:
             names = [f"{self.tool_name_prefix}_{n}" for n in names]
         return names
@@ -745,6 +799,7 @@ class ModuleFacts:
 # small AST helpers
 # ---------------------------------------------------------------------------
 
+
 def _literal(node: ast.AST | None) -> Any:
     if node is None:
         return None
@@ -939,28 +994,32 @@ def _string_value(node: ast.AST | None, constants: dict[str, str] | None = None)
         return constants.get(node.attr)
     if isinstance(node, ast.JoinedStr):
         return "".join(
-            part.value for part in node.values if isinstance(part, ast.Constant) and isinstance(part.value, str)
+            part.value
+            for part in node.values
+            if isinstance(part, ast.Constant) and isinstance(part.value, str)
         )
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
         left = _string_value(node.left, constants) or ""
         right = _string_value(node.right, constants) or ""
         return left + right
-    if isinstance(node, ast.Call):
-        # "".join([...]) and textwrap.dedent("""...""")
-        if isinstance(node.func, ast.Attribute) and node.func.attr in ("join", "dedent", "format"):
-            parts = [_string_value(arg, constants) for arg in node.args]
-            if isinstance(node.func.value, (ast.List, ast.Tuple)):
-                parts = [_string_value(e, constants) for e in node.func.value.elts]
-            return "".join(p for p in parts if p)
+    # "".join([...]) and textwrap.dedent("""...""")
+    if (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr in ("join", "dedent", "format")
+    ):
+        parts = [_string_value(arg, constants) for arg in node.args]
+        if isinstance(node.func.value, (ast.List, ast.Tuple)):
+            parts = [_string_value(e, constants) for e in node.func.value.elts]
+        return "".join(p for p in parts if p)
     return None
 
 
 def _env_fallback(node: ast.AST | None) -> str | None:
     """The default in `os.getenv("X", "default")`, when there is one."""
-    if isinstance(node, ast.Call) and _name_of(node) in ("getenv", "get"):
-        if len(node.args) >= 2:
-            fallback = _literal(node.args[1])
-            return fallback if isinstance(fallback, str) else None
+    if isinstance(node, ast.Call) and _name_of(node) in ("getenv", "get") and len(node.args) >= 2:
+        fallback = _literal(node.args[1])
+        return fallback if isinstance(fallback, str) else None
     return None
 
 
@@ -975,6 +1034,7 @@ def _env_lookup(node: ast.AST | None) -> bool:
 # ---------------------------------------------------------------------------
 # extraction
 # ---------------------------------------------------------------------------
+
 
 def _is_pydantic_model(node: ast.ClassDef) -> str | None:
     for base in node.bases:
@@ -993,11 +1053,13 @@ def _field_spec(name: str, annotation: ast.expr | None, value: ast.expr | None) 
             spec.literal_values = [
                 _literal(element)
                 for element in (
-                    annotation.slice.elts if isinstance(annotation.slice, ast.Tuple) else [annotation.slice]
+                    annotation.slice.elts
+                    if isinstance(annotation.slice, ast.Tuple)
+                    else [annotation.slice]
                 )
             ]
         elif "Literal[" in text:
-            inner = text[text.index("Literal[") + 8:]
+            inner = text[text.index("Literal[") + 8 :]
             inner = inner.rsplit("]", 1)[0]
             try:
                 spec.literal_values = list(ast.literal_eval(f"[{inner}]"))
@@ -1013,7 +1075,10 @@ def _field_spec(name: str, annotation: ast.expr | None, value: ast.expr | None) 
         positional_default = value.args[0] if value.args else None
         if positional_default is not None:
             default = _literal(positional_default)
-            is_ellipsis = isinstance(positional_default, ast.Constant) and positional_default.value is Ellipsis
+            is_ellipsis = (
+                isinstance(positional_default, ast.Constant)
+                and positional_default.value is Ellipsis
+            )
             if not is_ellipsis:
                 spec.required = False
                 spec.default = default
@@ -1067,7 +1132,9 @@ def _is_hook(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
     return False
 
 
-def _collect_tool(node: ast.FunctionDef | ast.AsyncFunctionDef, models: dict[str, ModelSpec]) -> ToolSpec:
+def _collect_tool(
+    node: ast.FunctionDef | ast.AsyncFunctionDef, models: dict[str, ModelSpec]
+) -> ToolSpec:
     spec = ToolSpec(
         name=node.name,
         docstring=ast.get_docstring(node),
@@ -1092,7 +1159,10 @@ def _collect_tool(node: ast.FunctionDef | ast.AsyncFunctionDef, models: dict[str
             has_default=index >= defaults_start,
         )
         base_annotation = (annotation or "").replace("Optional[", "").rstrip("]")
-        if base_annotation in INJECTED_ANNOTATIONS or arg.arg in ("tool_context", "callback_context"):
+        if base_annotation in INJECTED_ANNOTATIONS or arg.arg in (
+            "tool_context",
+            "callback_context",
+        ):
             param.injected = True
         if base_annotation in models:
             param.model = base_annotation
@@ -1100,7 +1170,10 @@ def _collect_tool(node: ast.FunctionDef | ast.AsyncFunctionDef, models: dict[str
     for arg in args.kwonlyargs:
         annotation = _unparse(arg.annotation)
         param = ParamSpec(name=arg.arg, annotation=annotation, has_default=True)
-        if (annotation or "") in INJECTED_ANNOTATIONS or arg.arg in ("tool_context", "callback_context"):
+        if (annotation or "") in INJECTED_ANNOTATIONS or arg.arg in (
+            "tool_context",
+            "callback_context",
+        ):
             param.injected = True
         spec.params.append(param)
 
@@ -1116,14 +1189,21 @@ def _collect_tool(node: ast.FunctionDef | ast.AsyncFunctionDef, models: dict[str
                 if isinstance(value, ast.Constant) and isinstance(value.value, str):
                     spec.large_return_chars = max(spec.large_return_chars, len(value.value))
                 elif isinstance(value, ast.JoinedStr):
-                    size = sum(len(p.value) for p in value.values
-                               if isinstance(p, ast.Constant) and isinstance(p.value, str))
+                    size = sum(
+                        len(p.value)
+                        for p in value.values
+                        if isinstance(p, ast.Constant) and isinstance(p.value, str)
+                    )
                     spec.large_return_chars = max(spec.large_return_chars, size)
                 elif isinstance(value, ast.BinOp) and isinstance(value.op, ast.Mult):
                     text, count = _literal(value.left), _literal(value.right)
                     if isinstance(count, str):
                         text, count = count, text
-                    if isinstance(text, str) and isinstance(count, int) and not isinstance(count, bool):
+                    if (
+                        isinstance(text, str)
+                        and isinstance(count, int)
+                        and not isinstance(count, bool)
+                    ):
                         spec.large_return_chars = max(spec.large_return_chars, len(text) * count)
                 elif isinstance(value, ast.Name) and value.id not in spec.returned_names:
                     spec.returned_names.append(value.id)
@@ -1202,7 +1282,7 @@ def _is_instruction_provider(node: ast.expr, facts: ModuleFacts | None) -> bool:
     if isinstance(node, ast.Lambda):
         return True
     if isinstance(node, ast.Call):
-        return False                      # a call that builds text, e.g. dedent(...)
+        return False  # a call that builds text, e.g. dedent(...)
     name = _name_of(node)
     if not name or facts is None:
         return False
@@ -1230,7 +1310,8 @@ def _dynamic_call(node: ast.AST) -> str | None:
 
 
 def scan_static_instruction(
-    node: ast.AST | None, facts: ModuleFacts | None = None,
+    node: ast.AST | None,
+    facts: ModuleFacts | None = None,
 ) -> tuple[str, list[str]]:
     """(readable text, reasons it is not byte-identical) for `static_instruction=`.
 
@@ -1352,8 +1433,11 @@ def _config_fields(node: ast.AST | None, facts: ModuleFacts | None) -> dict[str,
     if isinstance(node, ast.Call):
         return {kw.arg: kw.value for kw in node.keywords if kw.arg}
     if isinstance(node, ast.Dict):
-        return {k.value: v for k, v in zip(node.keys, node.values)
-                if isinstance(k, ast.Constant) and isinstance(k.value, str)}
+        return {
+            k.value: v
+            for k, v in zip(node.keys, node.values)
+            if isinstance(k, ast.Constant) and isinstance(k.value, str)
+        }
     return {}
 
 
@@ -1369,7 +1453,8 @@ def _gcc_token_settings(node: ast.AST | None, facts: ModuleFacts | None) -> tupl
     level = _follow_constant(thinking.get("thinking_level"), facts)
     level_name = _literal(level) if isinstance(level, ast.Constant) else _name_of(level)
     off = (budget == 0 and not isinstance(budget, bool)) or (
-        isinstance(level_name, str) and level_name.upper() == "MINIMAL")
+        isinstance(level_name, str) and level_name.upper() == "MINIMAL"
+    )
     return cap, off
 
 
@@ -1379,7 +1464,9 @@ def _gcc_token_settings(node: ast.AST | None, facts: ModuleFacts | None) -> tupl
 CLAUDE_SAMPLING_FIELDS = ("temperature", "top_p", "top_k")
 
 
-def _gcc_sampling_settings(node: ast.AST | None, facts: ModuleFacts | None) -> tuple[list[str], str]:
+def _gcc_sampling_settings(
+    node: ast.AST | None, facts: ModuleFacts | None
+) -> tuple[list[str], str]:
     """(sampling fields set, what turns reasoning on) of a `generate_content_config`.
 
     A field counts unless it is a literal `None` (also through a module
@@ -1403,8 +1490,11 @@ def _gcc_sampling_settings(node: ast.AST | None, facts: ModuleFacts | None) -> t
     thinking = _config_fields(fields.get("thinking_config"), facts)
     budget = _literal(_follow_constant(thinking.get("thinking_budget"), facts))
     if isinstance(budget, int) and not isinstance(budget, bool) and budget != 0:
-        reasoning = (f"`thinking_budget={budget}`" if not reasoning
-                     else f"{reasoning} and `thinking_budget={budget}`")
+        reasoning = (
+            f"`thinking_budget={budget}`"
+            if not reasoning
+            else f"{reasoning} and `thinking_budget={budget}`"
+        )
     return sampling, reasoning
 
 
@@ -1425,7 +1515,9 @@ def _gcc_sets_base_url(node: ast.AST | None, facts: ModuleFacts | None) -> bool:
 
 
 def _collect_agent(
-    var: str | None, call: ast.Call, call_name: str,
+    var: str | None,
+    call: ast.Call,
+    call_name: str,
     constants: dict[str, str] | None = None,
     env_constants: dict[str, str | None] | None = None,
     facts: ModuleFacts | None = None,
@@ -1448,11 +1540,11 @@ def _collect_agent(
         if spec.model is None and target is not model_node:
             literal = _literal(target)
             if isinstance(literal, str):
-                spec.model_constant = literal      # `MODEL = "gemini-3.8-live"`
-    spec.model_is_cascade = (isinstance(target, ast.Call)
-                             and _name_of(target.func) == "CascadeLive")
-    if isinstance(target, ast.Call) and not (_name_of(target) in ("getenv", "get")
-                                             and _env_lookup(target)):
+                spec.model_constant = literal  # `MODEL = "gemini-3.8-live"`
+    spec.model_is_cascade = isinstance(target, ast.Call) and _name_of(target.func) == "CascadeLive"
+    if isinstance(target, ast.Call) and not (
+        _name_of(target) in ("getenv", "get") and _env_lookup(target)
+    ):
         spec.model_wrapper = _name_of(target.func)
 
     instruction_node = _kwarg(call, "instruction")
@@ -1552,8 +1644,12 @@ def _collect_app(var: str, call: ast.Call, facts: ModuleFacts | None = None) -> 
             resolved = expr_constants[name]
         if isinstance(resolved, ast.Constant) and resolved.value is None:
             spec.context_cache_set = False
-        elif isinstance(resolved, ast.Call) and _name_of(resolved.func) == "ContextCacheConfig" \
-                and all(kw.arg for kw in resolved.keywords) and not resolved.args:
+        elif (
+            isinstance(resolved, ast.Call)
+            and _name_of(resolved.func) == "ContextCacheConfig"
+            and all(kw.arg for kw in resolved.keywords)
+            and not resolved.args
+        ):
             config: dict[str, Any] = {}
             for keyword in resolved.keywords:
                 literal = _literal(keyword.value)
@@ -1563,13 +1659,19 @@ def _collect_app(var: str, call: ast.Call, facts: ModuleFacts | None = None) -> 
             spec.context_cache_expr = _unparse(cache)
 
     compaction = _kwarg(call, "events_compaction_config")
-    if compaction is not None and not (isinstance(compaction, ast.Constant) and compaction.value is None):
+    if compaction is not None and not (
+        isinstance(compaction, ast.Constant) and compaction.value is None
+    ):
         spec.events_compaction_set = True
         resolved = _follow_constant(compaction, facts)
         if isinstance(resolved, ast.Constant) and resolved.value is None:
             spec.events_compaction_set = False
-        elif isinstance(resolved, ast.Call) and _name_of(resolved.func) == "EventsCompactionConfig" \
-                and all(kw.arg for kw in resolved.keywords) and not resolved.args:
+        elif (
+            isinstance(resolved, ast.Call)
+            and _name_of(resolved.func) == "EventsCompactionConfig"
+            and all(kw.arg for kw in resolved.keywords)
+            and not resolved.args
+        ):
             config = {}
             for keyword in resolved.keywords:
                 value = _follow_constant(keyword.value, facts)
@@ -1581,7 +1683,9 @@ def _collect_app(var: str, call: ast.Call, facts: ModuleFacts | None = None) -> 
     return spec
 
 
-def _follow_constant(node: ast.AST | None, facts: ModuleFacts | None, _seen: frozenset[str] = frozenset()) -> ast.AST | None:
+def _follow_constant(
+    node: ast.AST | None, facts: ModuleFacts | None, _seen: frozenset[str] = frozenset()
+) -> ast.AST | None:
     """Follow `NAME` (or `module.NAME`) to the module-level expression it holds."""
     expr_constants = facts.expr_constants if facts else {}
     while isinstance(node, (ast.Name, ast.Attribute)):
@@ -1597,8 +1701,10 @@ def _follow_constant(node: ast.AST | None, facts: ModuleFacts | None, _seen: fro
 # skills
 # ---------------------------------------------------------------------------
 
-def _resolve_path(node: ast.AST | None, file: str | None, facts: ModuleFacts | None,
-                  _depth: int = 0) -> tuple[Path | None, bool]:
+
+def _resolve_path(
+    node: ast.AST | None, file: str | None, facts: ModuleFacts | None, _depth: int = 0
+) -> tuple[Path | None, bool]:
     """(path, anchored) for a path expression, when it can be read.
 
     `anchored` is True when the path is built from `__file__`, so it does not
@@ -1635,8 +1741,21 @@ def _resolve_path(node: ast.AST | None, file: str | None, facts: ModuleFacts | N
         func = node.func
         name = _name_of(func)
         dotted = _dotted(func)
-        if name in ("Path", "PurePath", "PosixPath", "str", "fspath", "abspath", "realpath",
-                    "normpath", "expanduser") and node.args:
+        if (
+            name
+            in (
+                "Path",
+                "PurePath",
+                "PosixPath",
+                "str",
+                "fspath",
+                "abspath",
+                "realpath",
+                "normpath",
+                "expanduser",
+            )
+            and node.args
+        ):
             if len(node.args) > 1 and name in ("Path", "PurePath", "PosixPath"):
                 parts = [_resolve_path(a, file, facts, _depth + 1) for a in node.args]
                 if any(p is None for p, _ in parts):
@@ -1711,7 +1830,9 @@ def _resource_counts(node: ast.AST | None, facts: ModuleFacts) -> dict[str, int]
 
 
 def _inline_skill(call: ast.Call, file: str | None, facts: ModuleFacts) -> SkillInfo:
-    fm_node = _follow_constant(_kwarg(call, "frontmatter") or (call.args[0] if call.args else None), facts)
+    fm_node = _follow_constant(
+        _kwarg(call, "frontmatter") or (call.args[0] if call.args else None), facts
+    )
     frontmatter: dict[str, Any] = {}
     if isinstance(fm_node, ast.Call) and all(kw.arg for kw in fm_node.keywords):
         for keyword in fm_node.keywords:
@@ -1726,17 +1847,29 @@ def _inline_skill(call: ast.Call, file: str | None, facts: ModuleFacts) -> Skill
     instructions_node = _kwarg(call, "instructions")
     if instructions_node is None and len(call.args) > 1:
         instructions_node = call.args[1]
-    instructions = _string_value(instructions_node, facts.str_constants) if instructions_node is not None else None
+    instructions = (
+        _string_value(instructions_node, facts.str_constants)
+        if instructions_node is not None
+        else None
+    )
     unreadable = instructions_node is not None and instructions is None
     return inline_skill(
-        frontmatter, instructions, _resource_counts(_kwarg(call, "resources"), facts),
-        file=file, lineno=call.lineno, unreadable=unreadable,
+        frontmatter,
+        instructions,
+        _resource_counts(_kwarg(call, "resources"), facts),
+        file=file,
+        lineno=call.lineno,
+        unreadable=unreadable,
     )
 
 
-def _resolve_skills(node: ast.AST | None, file: str | None, facts: ModuleFacts,
-                    _seen: frozenset[str] = frozenset(), _depth: int = 0,
-                    ) -> tuple[list[SkillInfo], str | None]:
+def _resolve_skills(
+    node: ast.AST | None,
+    file: str | None,
+    facts: ModuleFacts,
+    _seen: frozenset[str] = frozenset(),
+    _depth: int = 0,
+) -> tuple[list[SkillInfo], str | None]:
     """(skills, why the set is not fully known) for a `skills=` expression."""
     if node is None or (isinstance(node, ast.Constant) and node.value is None):
         return [], None
@@ -1761,8 +1894,9 @@ def _resolve_skills(node: ast.AST | None, file: str | None, facts: ModuleFacts,
         name = _name_of(node)
         if not name or name in _seen or name not in facts.expr_constants:
             return [], f"`{_unparse(node)}` is not a module-level value this review can read"
-        skills, reason = _resolve_skills(facts.expr_constants[name], file, facts,
-                                         _seen | {name}, _depth + 1)
+        skills, reason = _resolve_skills(
+            facts.expr_constants[name], file, facts, _seen | {name}, _depth + 1
+        )
         reasons = [reason] if reason else []
         for added in facts.list_mutations.get(name, []):
             more, more_reason = _resolve_skills(added, file, facts, _seen | {name}, _depth + 1)
@@ -1775,18 +1909,25 @@ def _resolve_skills(node: ast.AST | None, file: str | None, facts: ModuleFacts,
         if call_name in SKILL_CALLS:
             return [_inline_skill(node, file, facts)], None
         if call_name in SKILL_DIR_LOADERS:
-            target = _kwarg(node, "skill_dir") or _kwarg(node, "skills_dir") or \
-                (node.args[0] if node.args else None)
+            target = (
+                _kwarg(node, "skill_dir")
+                or _kwarg(node, "skills_dir")
+                or (node.args[0] if node.args else None)
+            )
             path, anchored = _resolve_path(target, file, facts)
             located = _locate(path, anchored, file) if path is not None else None
             if located is None:
-                return [], f"`{call_name}({_unparse(target)})` takes a path this review cannot resolve"
+                return (
+                    [],
+                    f"`{call_name}({_unparse(target)})` takes a path this review cannot resolve",
+                )
             if SKILL_DIR_LOADERS[call_name] == "one":
                 return [load_skill_dir(located, file=file, lineno=node.lineno)], None
             return load_skills_dir(located, file=file, lineno=node.lineno), None
         if call_name in SKILL_REMOTE_LOADERS or (call_name and "gcs" in call_name.lower()):
-            return [SkillInfo(name=None, source="gcs", file=file, lineno=node.lineno,
-                              unreadable=True)], "skills are loaded from GCS at run time"
+            return [
+                SkillInfo(name=None, source="gcs", file=file, lineno=node.lineno, unreadable=True)
+            ], "skills are loaded from GCS at run time"
         if call_name in ("list", "sorted", "tuple") and node.args:
             return _resolve_skills(node.args[0], file, facts, _seen, _depth + 1)
     return [], f"`{_unparse(node)}` is built at run time"
@@ -1809,18 +1950,23 @@ def _lifecycle_value(node: ast.AST, facts: ModuleFacts) -> Any:
     return _unparse(node)
 
 
-def _collect_skill_toolset(var: str | None, call: ast.Call, file: str | None,
-                           facts: ModuleFacts) -> SkillToolsetSpec:
-    spec = SkillToolsetSpec(var=var, file=file, lineno=call.lineno,
-                            kwargs=[kw.arg for kw in call.keywords if kw.arg])
+def _collect_skill_toolset(
+    var: str | None, call: ast.Call, file: str | None, facts: ModuleFacts
+) -> SkillToolsetSpec:
+    spec = SkillToolsetSpec(
+        var=var, file=file, lineno=call.lineno, kwargs=[kw.arg for kw in call.keywords if kw.arg]
+    )
     skills_node = _kwarg(call, "skills") or (call.args[0] if call.args else None)
     spec.skills, reason = _resolve_skills(skills_node, file, facts)
     registry = _kwarg(call, "registry")
-    spec.registry = registry is not None and not (isinstance(registry, ast.Constant) and registry.value is None)
+    spec.registry = registry is not None and not (
+        isinstance(registry, ast.Constant) and registry.value is None
+    )
     reasons = [reason] if reason else []
     if spec.registry:
-        spec.skills.append(SkillInfo(name=None, source="registry", file=file,
-                                     lineno=call.lineno, unreadable=True))
+        spec.skills.append(
+            SkillInfo(name=None, source="registry", file=file, lineno=call.lineno, unreadable=True)
+        )
         reasons.append("a skill registry adds skills at run time (`search_skills`)")
     if any(kw.arg is None for kw in call.keywords):
         reasons.append("`**kwargs` decides the rest at run time")
@@ -1833,16 +1979,25 @@ def _collect_skill_toolset(var: str | None, call: ast.Call, file: str | None,
         resolved = _follow_constant(mode, facts)
         if isinstance(resolved, ast.Attribute) and resolved.attr in ("LAZY", "EAGER"):
             spec.discovery_mode = resolved.attr
-        elif isinstance(_literal(resolved), str) and _literal(resolved).upper() in ("LAZY", "EAGER"):
+        elif isinstance(_literal(resolved), str) and _literal(resolved).upper() in (
+            "LAZY",
+            "EAGER",
+        ):
             spec.discovery_mode = _literal(resolved).upper()
         else:
             spec.discovery_mode = _unparse(mode)
 
     lifecycle = _kwarg(call, "lifecycle_config")
-    if lifecycle is not None and not (isinstance(lifecycle, ast.Constant) and lifecycle.value is None):
+    if lifecycle is not None and not (
+        isinstance(lifecycle, ast.Constant) and lifecycle.value is None
+    ):
         resolved = _follow_constant(lifecycle, facts)
-        if isinstance(resolved, ast.Call) and _name_of(resolved.func) == "SkillLifecycleConfig" \
-                and all(kw.arg for kw in resolved.keywords) and not resolved.args:
+        if (
+            isinstance(resolved, ast.Call)
+            and _name_of(resolved.func) == "SkillLifecycleConfig"
+            and all(kw.arg for kw in resolved.keywords)
+            and not resolved.args
+        ):
             spec.lifecycle_config = {
                 kw.arg: _lifecycle_value(kw.value, facts) for kw in resolved.keywords
             }
@@ -1876,12 +2031,15 @@ def _collect_list_mutations(tree: ast.Module, facts: ModuleFacts) -> None:
         if node.func.attr == "extend":
             facts.list_mutations.setdefault(owner.id, []).append(added)
         else:
-            facts.list_mutations.setdefault(owner.id, []).append(ast.List(elts=[added], ctx=ast.Load()))
+            facts.list_mutations.setdefault(owner.id, []).append(
+                ast.List(elts=[added], ctx=ast.Load())
+            )
 
 
 # ---------------------------------------------------------------------------
 # entry points
 # ---------------------------------------------------------------------------
+
 
 def collect_constants(path: Path | str, facts: ModuleFacts) -> None:
     """Record the module-level names an agent's kwargs refer to.
@@ -1982,10 +2140,12 @@ def extract_file(path: Path | str, facts: ModuleFacts | None = None) -> ModuleFa
             for alias in node.names:
                 facts.imports.add(f"{module}.{alias.name}")
                 imports_here.add(f"{module}.{alias.name}")
-                if (module.startswith("google.adk.plugins.") and alias.name in PLUGIN_EXPORTS
-                        and any(part.startswith("_") for part in module.split("."))):
-                    facts.private_plugin_imports.append(
-                        (file_key, node.lineno, module, alias.name))
+                if (
+                    module.startswith("google.adk.plugins.")
+                    and alias.name in PLUGIN_EXPORTS
+                    and any(part.startswith("_") for part in module.split("."))
+                ):
+                    facts.private_plugin_imports.append((file_key, node.lineno, module, alias.name))
 
     # Pass 1: Pydantic models, so tool parameters can resolve to them.
     for node in ast.walk(tree):
@@ -2021,7 +2181,8 @@ def extract_file(path: Path | str, facts: ModuleFacts | None = None) -> ModuleFa
     for node in ast.walk(tree):
         if isinstance(node, ast.Call) and _name_of(node.func) in SKILL_TOOLSET_CALLS:
             facts.skill_toolsets.append(
-                _collect_skill_toolset(assigned.get(id(node)), node, file_key, facts))
+                _collect_skill_toolset(assigned.get(id(node)), node, file_key, facts)
+            )
 
     # Pass 3: agents, apps and state writes.
     for node in ast.walk(tree):
@@ -2035,7 +2196,11 @@ def extract_file(path: Path | str, facts: ModuleFacts | None = None) -> ModuleFa
                     break
             if isinstance(value, ast.Call) and call_name in AGENT_CALLS:
                 agent = _collect_agent(
-                    var, value, call_name, facts.str_constants, facts.env_constants,
+                    var,
+                    value,
+                    call_name,
+                    facts.str_constants,
+                    facts.env_constants,
                     facts=facts,
                 )
                 agent.file = file_key
@@ -2048,8 +2213,12 @@ def extract_file(path: Path | str, facts: ModuleFacts | None = None) -> ModuleFa
             returned = _name_of(node.value)
             if returned in AGENT_CALLS:
                 agent = _collect_agent(
-                    None, node.value, returned or "",
-                    facts.str_constants, facts.env_constants, facts=facts,
+                    None,
+                    node.value,
+                    returned or "",
+                    facts.str_constants,
+                    facts.env_constants,
+                    facts=facts,
                 )
                 agent.file = file_key
                 facts.agents.append(agent)
@@ -2090,10 +2259,15 @@ def _collect_state_writes(tree: ast.Module, file_key: str, facts: ModuleFacts) -
                         continue
                     text = _unparse(target) or ""
                     if ".state[" in text and text.split(".state[")[0].endswith("session"):
-                        facts.state_writes.append(StateWrite(
-                            path=file_key, lineno=child.lineno, text=text,
-                            enclosing=enclosing, is_hook=in_hook,
-                        ))
+                        facts.state_writes.append(
+                            StateWrite(
+                                path=file_key,
+                                lineno=child.lineno,
+                                text=text,
+                                enclosing=enclosing,
+                                is_hook=in_hook,
+                            )
+                        )
             walk(child, enclosing, in_hook)
 
     walk(tree, None, False)
@@ -2123,17 +2297,18 @@ def _resolve_tool_candidates(facts: ModuleFacts) -> None:
         preferred = None
         for candidate in candidates:
             module = Path(candidate.file or "").stem
-            if any(dotted.endswith(f".{name}") and f".{module}." in f".{dotted}."
-                   for dotted in imported):
+            if any(
+                dotted.endswith(f".{name}") and f".{module}." in f".{dotted}."
+                for dotted in imported
+            ):
                 preferred = candidate
                 break
         if preferred is None:
             # Prefer a definition sitting beside the agent, then the shortest
             # path: a top-level module beats something buried in a subpackage.
-            preferred = sorted(
-                candidates,
-                key=lambda c: (c.file not in agent_files, len(Path(c.file or "").parts)),
-            )[0]
+            preferred = min(
+                candidates, key=lambda c: (c.file not in agent_files, len(Path(c.file or "").parts))
+            )
         facts.tools[name] = preferred
 
 
@@ -2153,9 +2328,7 @@ def _resolve_agent_tool_names(facts: ModuleFacts) -> None:
         if variable in facts.agent_tool_targets:
             facts.agent_tool_targets.setdefault(declared, facts.agent_tool_targets[variable])
         for agent in facts.agents:
-            agent.opaque_tools = [
-                declared if t == variable else t for t in agent.opaque_tools
-            ]
+            agent.opaque_tools = [declared if t == variable else t for t in agent.opaque_tools]
 
 
 def resolve_tool(facts: ModuleFacts, name: str) -> ToolBinding:
@@ -2178,14 +2351,19 @@ def resolve_tool(facts: ModuleFacts, name: str) -> ToolBinding:
     if spec is not None:
         if facts.tools_unresolved:
             return ToolBinding(
-                name=name, status="unresolved", spec=spec,
-                reason="defined in this project; the tool list is built at runtime, "
-                       "so whether it is bound cannot be read",
+                name=name,
+                status="unresolved",
+                spec=spec,
+                reason=(
+                    "defined in this project; the tool list is built at runtime, "
+                    "so whether it is bound cannot be read"
+                ),
             )
         return ToolBinding(name=name, status="defined_not_bound", spec=spec)
     if facts.tools_unresolved:
         return ToolBinding(
-            name=name, status="unresolved",
+            name=name,
+            status="unresolved",
             reason="this agent builds its tool list at runtime, so absence proves nothing",
         )
     return ToolBinding(name=name, status="unknown")
@@ -2203,7 +2381,7 @@ def tool_resolver(facts: ModuleFacts):
 def extract_project(paths: Iterable[Path | str]) -> ModuleFacts:
     facts = ModuleFacts()
     files = list(paths)
-    for path in files:               # constants first: agent.py may import prompt.py
+    for path in files:  # constants first: agent.py may import prompt.py
         collect_constants(path, facts)
     for path in files:
         extract_file(path, facts)
@@ -2226,7 +2404,8 @@ def extract_module(path: Path | str) -> ModuleFacts:
         files = [target]
     else:
         files = [
-            p for p in sorted(target.rglob("*.py"))
+            p
+            for p in sorted(target.rglob("*.py"))
             if "__pycache__" not in p.parts and ".venv" not in p.parts
         ]
     return extract_project(files)
@@ -2236,14 +2415,33 @@ def extract_module(path: Path | str) -> ModuleFacts:
 # review rules
 # ---------------------------------------------------------------------------
 
+
 def analyze(facts: ModuleFacts) -> list[Finding]:
     """Findings that follow from the extracted facts. Appended to `facts`."""
     findings: list[Finding] = []
 
-    def add(fid: str, severity: str, message: str, *, path: str | None = None,
-            locator: str | None = None, fix: str | None = None, source: str | None = None) -> None:
-        findings.append(Finding(id=fid, severity=severity, area="agent", message=message,
-                                path=path, locator=locator, fix=fix, source=source))
+    def add(
+        fid: str,
+        severity: str,
+        message: str,
+        *,
+        path: str | None = None,
+        locator: str | None = None,
+        fix: str | None = None,
+        source: str | None = None,
+    ) -> None:
+        findings.append(
+            Finding(
+                id=fid,
+                severity=severity,
+                area="agent",
+                message=message,
+                path=path,
+                locator=locator,
+                fix=fix,
+                source=source,
+            )
+        )
 
     bound = facts.bound_tool_names
 
@@ -2253,154 +2451,275 @@ def analyze(facts: ModuleFacts) -> list[Finding]:
         locator = f"line {agent.lineno}"
 
         if agent.call in DEPRECATED_AGENT_CALLS:
-            add("AGT001", "warn",
+            add(
+                "AGT001",
+                "warn",
                 f"{agent.call} is superseded by google.adk.workflow.Workflow in ADK 2.x",
-                path=agent.file, locator=locator,
-                fix="port to a Workflow graph; keep the shell only where an LlmAgent must be "
-                    "able to transfer into the orchestrated block, which Workflow cannot yet do",
-                source=_SRC_WORKFLOW)
+                path=agent.file,
+                locator=locator,
+                fix=(
+                    "port to a Workflow graph; keep the shell only where an LlmAgent must be "
+                    "able to transfer into the orchestrated block, which Workflow cannot yet do"
+                ),
+                source=_SRC_WORKFLOW,
+            )
 
         if agent.name and not agent.name.isidentifier():
-            add("AGT011", "error", f"agent name {agent.name!r} is not a valid Python identifier",
-                path=agent.file, locator=locator,
+            add(
+                "AGT011",
+                "error",
+                f"agent name {agent.name!r} is not a valid Python identifier",
+                path=agent.file,
+                locator=locator,
                 fix="use letters, digits and underscores, starting with a letter",
-                source=_SRC_BASE_AGENT)
+                source=_SRC_BASE_AGENT,
+            )
         elif agent.name == "user":
-            add("AGT011", "error", 'agent name "user" is reserved and will be rejected',
-                path=agent.file, locator=locator, fix="rename the agent", source=_SRC_BASE_AGENT)
-        elif ("name" not in agent.kwargs and agent.call in LLM_AGENT_CALLS
-              and not agent.kwargs_unresolved):
-            add("AGT012", "error", f"{where} has no `name`, which is required",
-                path=agent.file, locator=locator, source=_SRC_LLM_AGENT)
+            add(
+                "AGT011",
+                "error",
+                'agent name "user" is reserved and will be rejected',
+                path=agent.file,
+                locator=locator,
+                fix="rename the agent",
+                source=_SRC_BASE_AGENT,
+            )
+        elif (
+            "name" not in agent.kwargs
+            and agent.call in LLM_AGENT_CALLS
+            and not agent.kwargs_unresolved
+        ):
+            add(
+                "AGT012",
+                "error",
+                f"{where} has no `name`, which is required",
+                path=agent.file,
+                locator=locator,
+                source=_SRC_LLM_AGENT,
+            )
 
         if "global_instruction" in agent.kwargs:
-            add("AGT002", "warn", "`global_instruction` is deprecated",
-                path=agent.file, locator=locator,
-                fix="move it to GlobalInstructionPlugin on the App", source=_SRC_LLM_AGENT)
+            add(
+                "AGT002",
+                "warn",
+                "`global_instruction` is deprecated",
+                path=agent.file,
+                locator=locator,
+                fix="move it to GlobalInstructionPlugin on the App",
+                source=_SRC_LLM_AGENT,
+            )
 
         if agent.static_instruction_dynamic:
-            add("AGT060", "warn",
+            add(
+                "AGT060",
+                "warn",
                 f"{who}: `static_instruction` is not byte-identical between requests "
                 f"({'; '.join(agent.static_instruction_dynamic)})",
-                path=agent.file, locator=locator,
-                fix="keep `static_instruction` a plain literal (or a module constant holding "
+                path=agent.file,
+                locator=locator,
+                fix=(
+                    "keep `static_instruction` a plain literal (or a module constant holding "
                     "one): it is the cached prefix, so any change invalidates the cache, and "
                     "ADK sends it verbatim, so `{var}` placeholders are never filled there. "
                     "Move the varying part to `instruction=`, which supports placeholders "
-                    "and an InstructionProvider and is sent after the static prefix",
-                source=f"{_SRC_LLM_AGENT} (static_instruction); {_SRC_CACHE_DOC}")
+                    "and an InstructionProvider and is sent after the static prefix"
+                ),
+                source=f"{_SRC_LLM_AGENT} (static_instruction); {_SRC_CACHE_DOC}",
+            )
 
-        if (agent.call in LLM_AGENT_CALLS and agent.instruction_len >= LARGE_INSTRUCTION_CHARS
-                and not agent.has_static_instruction
-                and not any(app.context_cache_set for app in facts.apps)):
-            add("AGT061", "info",
+        if (
+            agent.call in LLM_AGENT_CALLS
+            and agent.instruction_len >= LARGE_INSTRUCTION_CHARS
+            and not agent.has_static_instruction
+            and not any(app.context_cache_set for app in facts.apps)
+        ):
+            add(
+                "AGT061",
+                "info",
                 f"{who}: the instruction is {agent.instruction_len:,} characters "
                 f"(about {agent.instruction_len // 4:,} tokens) and nothing caches it",
-                path=agent.file, locator=locator,
-                fix="move the unchanging part into `static_instruction=` and set "
+                path=agent.file,
+                locator=locator,
+                fix=(
+                    "move the unchanging part into `static_instruction=` and set "
                     "`context_cache_config=ContextCacheConfig(...)` on the App; caching starts "
                     "on a session's second turn and needs a prefix of 2,048 tokens (Gemini 2.5) "
                     "or 4,096 (Gemini 3 and later; ADK lists no separate Gemini 4 floor), so a "
-                    "single-turn agent gains nothing",
-                source=f"{_SRC_CACHE_CONFIG}; {_SRC_CACHE_DOC}")
+                    "single-turn agent gains nothing"
+                ),
+                source=f"{_SRC_CACHE_CONFIG}; {_SRC_CACHE_DOC}",
+            )
 
         misplaced = sorted(set(agent.kwargs) & MISPLACED_MODEL_KWARGS)
         if misplaced:
-            add("AGT016", "error",
+            add(
+                "AGT016",
+                "error",
                 f"{', '.join(misplaced)} passed straight to {agent.call}, which raises at construction",
-                path=agent.file, locator=locator,
+                path=agent.file,
+                locator=locator,
                 fix="move them into generate_content_config=types.GenerateContentConfig(...)",
-                source=_SRC_LLM_AGENT)
+                source=_SRC_LLM_AGENT,
+            )
 
         if agent.call in LLM_AGENT_CALLS:
-            if (not agent.has_instruction and not agent.has_static_instruction
-                    and not agent.kwargs_unresolved):
-                add("AGT020", "warn", f"{where} has no `instruction`",
-                    path=agent.file, locator=locator,
-                    fix="the instruction is the agent's contract; without it behaviour is "
-                        "whatever the model guesses, and nothing is testable",
-                    source=_SRC_LLM_AGENT)
+            if (
+                not agent.has_instruction
+                and not agent.has_static_instruction
+                and not agent.kwargs_unresolved
+            ):
+                add(
+                    "AGT020",
+                    "warn",
+                    f"{where} has no `instruction`",
+                    path=agent.file,
+                    locator=locator,
+                    fix=(
+                        "the instruction is the agent's contract; without it behaviour is "
+                        "whatever the model guesses, and nothing is testable"
+                    ),
+                    source=_SRC_LLM_AGENT,
+                )
             grade = classify_model_id(agent.model)
             if agent.model and grade == "deprecated":
-                add("AGT005", "warn",
+                add(
+                    "AGT005",
+                    "warn",
                     f"{who}: model {agent.model!r} is deprecated",
-                    path=agent.file, locator=locator,
-                    fix="read the id from the environment (MODEL_NAME) and default to an alias "
+                    path=agent.file,
+                    locator=locator,
+                    fix=(
+                        "read the id from the environment (MODEL_NAME) and default to an alias "
                         "such as gemini-flash-latest; the id still resolves today, so this is a "
-                        "clock running down rather than a break",
-                    source="adk-recipes/AGENTS.md")
+                        "clock running down rather than a break"
+                    ),
+                    source="adk-recipes/AGENTS.md",
+                )
             elif agent.model and grade == "preview":
-                add("AGT006", "warn",
+                add(
+                    "AGT006",
+                    "warn",
                     f"{who}: model {agent.model!r} is a preview id that will be withdrawn",
-                    path=agent.file, locator=locator, fix="prefer an alias id, or read MODEL_NAME",
-                    source="adk-recipes/AGENTS.md")
+                    path=agent.file,
+                    locator=locator,
+                    fix="prefer an alias id, or read MODEL_NAME",
+                    source="adk-recipes/AGENTS.md",
+                )
             elif agent.model and grade == "pinned" and not agent.model_from_env:
-                add("AGT004", "warn", f"model {agent.model!r} is hardcoded",
-                    path=agent.file, locator=locator,
+                add(
+                    "AGT004",
+                    "warn",
+                    f"model {agent.model!r} is hardcoded",
+                    path=agent.file,
+                    locator=locator,
                     fix="read it from MODEL_NAME so the agent survives a model retirement",
-                    source="model policy: skills/agent-review/references/model-policy.md")
-            elif (agent.model is None and not agent.model_from_env
-                  and "model" not in agent.kwargs and not agent.kwargs_unresolved):
-                add("AGT007", "info", f"{who} sets no model, so it inherits one",
-                    path=agent.file, locator=locator,
+                    source="model policy: skills/agent-review/references/model-policy.md",
+                )
+            elif (
+                agent.model is None
+                and not agent.model_from_env
+                and "model" not in agent.kwargs
+                and not agent.kwargs_unresolved
+            ):
+                add(
+                    "AGT007",
+                    "info",
+                    f"{who} sets no model, so it inherits one",
+                    path=agent.file,
+                    locator=locator,
                     fix="fine for a sub-agent; the root agent should be explicit",
-                    source=_SRC_LLM_AGENT)
+                    source=_SRC_LLM_AGENT,
+                )
 
         cap = agent.gcc_max_output_tokens
         thinking_model = agent.model or agent.model_constant
-        if (agent.call in LLM_AGENT_CALLS and cap is not None
-                and cap < MIN_THINKING_OUTPUT_TOKENS and not agent.gcc_thinking_off
-                and is_thinking_model_id(thinking_model)):
-            add("AGT084", "info",
+        if (
+            agent.call in LLM_AGENT_CALLS
+            and cap is not None
+            and cap < MIN_THINKING_OUTPUT_TOKENS
+            and not agent.gcc_thinking_off
+            and is_thinking_model_id(thinking_model)
+        ):
+            add(
+                "AGT084",
+                "info",
                 f"max_output_tokens={cap} on {thinking_model} is a ceiling, not a thinking "
                 "budget: a hard turn spends the cap on reasoning and stops mid-chain, so the "
                 "reply is truncated or wrong; easy turns use the same thinking tokens "
                 "either way",
-                path=agent.file, locator=locator,
-                fix="bound the answer with the instruction or `thinking_config`, not the "
+                path=agent.file,
+                locator=locator,
+                fix=(
+                    "bound the answer with the instruction or `thinking_config`, not the "
                     f"output size; keep max_output_tokens at least "
-                    f"{MIN_THINKING_OUTPUT_TOKENS} on thinking models, or drop it",
-                source=_SRC_THINKING_CAP)
+                    f"{MIN_THINKING_OUTPUT_TOKENS} on thinking models, or drop it"
+                ),
+                source=_SRC_THINKING_CAP,
+            )
 
         if agent.gcc_forbidden:
-            add("AGT003", "error",
+            add(
+                "AGT003",
+                "error",
                 f"generate_content_config carries {', '.join(sorted(agent.gcc_forbidden))}, "
                 "which ADK rejects at construction"
-                + (" (for the base URL: `Base URL is a transport setting and must be set on "
-                   "the model or its client, not via "
-                   "LlmAgent.generate_content_config.http_options.base_url.`, 2.9.2 through "
-                   "2.14.1)" if "http_options.base_url" in agent.gcc_forbidden else ""),
-                path=agent.file, locator=locator,
-                fix="tools go in `tools=`, the system prompt in `instruction=`, a response "
+                + (
+                    " (for the base URL: `Base URL is a transport setting and must be set on "
+                    "the model or its client, not via "
+                    "LlmAgent.generate_content_config.http_options.base_url.`, 2.9.2 through "
+                    "2.14.1)"
+                    if "http_options.base_url" in agent.gcc_forbidden
+                    else ""
+                ),
+                path=agent.file,
+                locator=locator,
+                fix=(
+                    "tools go in `tools=`, the system prompt in `instruction=`, a response "
                     "schema in `output_schema=`, and a base URL on the model or its client "
-                    "(e.g. `Gemini(model=..., base_url=...)`)",
-                source=_SRC_LLM_AGENT)
+                    "(e.g. `Gemini(model=..., base_url=...)`)"
+                ),
+                source=_SRC_LLM_AGENT,
+            )
 
         duplicates = {name for name in agent.sub_agents if agent.sub_agents.count(name) > 1}
         if duplicates:
-            add("AGT015", "warn",
+            add(
+                "AGT015",
+                "warn",
                 f"duplicate sub_agent name(s): {', '.join(sorted(duplicates))}",
-                path=agent.file, locator=locator,
+                path=agent.file,
+                locator=locator,
                 fix=DUPLICATE_NAME_FIX,
-                source=_SRC_BASE_AGENT)
+                source=_SRC_BASE_AGENT,
+            )
 
         if agent.output_schema and agent.sub_agents:
-            add("AGT021", "warn",
+            add(
+                "AGT021",
+                "warn",
                 f"{who} sets both `output_schema` and `sub_agents`",
-                path=agent.file, locator=locator,
-                fix="structured output competes with delegation: the model is asked to emit "
+                path=agent.file,
+                locator=locator,
+                fix=(
+                    "structured output competes with delegation: the model is asked to emit "
                     "a fixed schema and to hand the turn to a sub-agent in the same breath, "
                     "so routing becomes unpredictable. Keep the schema on a leaf agent and "
-                    "let the parent route, or drop the sub-agents from this one",
-                source=_SRC_LLM_AGENT)
+                    "let the parent route, or drop the sub-agents from this one"
+                ),
+                source=_SRC_LLM_AGENT,
+            )
 
         if agent.output_schema and agent.tools:
-            add("AGT019", "info",
+            add(
+                "AGT019",
+                "info",
                 f"{where} sets both output_schema and tools; supported in ADK 2.x, but the "
                 "model may answer with structured output instead of calling a tool",
-                path=agent.file, locator=locator,
+                path=agent.file,
+                locator=locator,
                 fix="if a tool is skipped, check the trajectory before blaming the prompt",
-                source=_SRC_LLM_AGENT)
+                source=_SRC_LLM_AGENT,
+            )
 
     for name in sorted(bound):
         binding = resolve_tool(facts, name)
@@ -2410,30 +2729,41 @@ def analyze(facts: ModuleFacts) -> list[Finding]:
             # A toolset or a built-in tool object is bound on purpose and has no
             # contract to read here, so it is not worth a note; a plain imported
             # function is, because its contract exists somewhere reviewable.
-            add("AGT030", "info",
+            add(
+                "AGT030",
+                "info",
                 f"tool {name!r} is bound but not defined in this project (imported)",
-                fix="static checks cannot see its contract; review it where it is defined")
+                fix="static checks cannot see its contract; review it where it is defined",
+            )
 
     for app in facts.apps:
         for problem in cache_config_problems(app.context_cache_config):
-            add("AGT062", "error",
+            add(
+                "AGT062",
+                "error",
                 f"App {app.name or app.var!r}: ContextCacheConfig {problem}, so building the "
                 "App raises a ValidationError",
-                path=app.file, locator=f"line {app.lineno}",
-                fix="cache_intervals must be 1..100 (default 10), ttl_seconds > 0 (default "
+                path=app.file,
+                locator=f"line {app.lineno}",
+                fix=(
+                    "cache_intervals must be 1..100 (default 10), ttl_seconds > 0 (default "
                     "1800), min_tokens >= 0 (default 0); the only other field is "
-                    "create_http_options",
-                source=_SRC_CACHE_CONFIG)
+                    "create_http_options"
+                ),
+                source=_SRC_CACHE_CONFIG,
+            )
 
     for app in facts.apps:
         if not app.context_cache_set:
             continue
-        agent = next((a for a in facts.agents if a.var and a.var == app.root_agent), None) \
+        agent = (
+            next((a for a in facts.agents if a.var and a.var == app.root_agent), None)
             or facts.root_agent()
+        )
         if agent is None or agent.call not in LLM_AGENT_CALLS or agent.kwargs_unresolved:
             continue
         if agent.instruction_is_dynamic and not agent.has_static_instruction:
-            continue                       # the prefix is built at runtime: unknowable
+            continue  # the prefix is built at runtime: unknowable
         min_tokens = (app.context_cache_config or {}).get("min_tokens")
         if not isinstance(min_tokens, int) or isinstance(min_tokens, bool):
             min_tokens = 0
@@ -2442,7 +2772,9 @@ def analyze(facts: ModuleFacts) -> list[Finding]:
         if estimate >= max(min_tokens, floor):
             continue
         tools = len(agent.tools) + len(agent.opaque_tools)
-        add("AGT067", "info",
+        add(
+            "AGT067",
+            "info",
             f"context caching is enabled on App {app.name or app.var!r} with "
             f"min_tokens={min_tokens}, but the static prefix is about {estimate:,} tokens "
             f"({agent.cache_prefix_chars:,} chars of instruction plus {tools} tool "
@@ -2452,23 +2784,33 @@ def analyze(facts: ModuleFacts) -> list[Finding]:
             f"{CACHE_FLOOR_TOKENS['Gemini 3']:,} (Gemini 3 and later; ADK lists no separate "
             "Gemini 4 floor), so early turns never qualify and "
             "later hits are mostly history, not the prefix",
-            path=app.file, locator=f"line {app.lineno}",
-            fix="grow the static procedure (it is what the cache is for); lower min_tokens "
+            path=app.file,
+            locator=f"line {app.lineno}",
+            fix=(
+                "grow the static procedure (it is what the cache is for); lower min_tokens "
                 "only if the prefix really is above the model floor; or drop "
                 "context_cache_config and rely on the provider's implicit caching. The "
-                "break-even in the caching guidance is around 32k tokens of static context",
-            source=f"{_SRC_CACHE_CONFIG}; {_SRC_CACHE_DOC}")
+                "break-even in the caching guidance is around 32k tokens of static context"
+            ),
+            source=f"{_SRC_CACHE_CONFIG}; {_SRC_CACHE_DOC}",
+        )
 
     for app in facts.apps:
         for problem in compaction_config_problems(app.events_compaction_config):
-            add("AGT076", "error",
+            add(
+                "AGT076",
+                "error",
                 f"App {app.name or app.var!r}: EventsCompactionConfig {problem}, so building "
                 "the App raises a ValidationError",
-                path=app.file, locator=f"line {app.lineno}",
-                fix="set the sliding window as a pair (compaction_interval > 0 with "
+                path=app.file,
+                locator=f"line {app.lineno}",
+                fix=(
+                    "set the sliding window as a pair (compaction_interval > 0 with "
                     "overlap_size >= 0), the token trigger as a pair (token_threshold > 0 with "
-                    "event_retention_size >= 0), or both; the only other field is summarizer",
-                source=_SRC_COMPACTION)
+                    "event_retention_size >= 0), or both; the only other field is summarizer"
+                ),
+                source=_SRC_COMPACTION,
+            )
 
     findings.extend(_skill_findings(facts))
     findings.extend(_sub_agent_scope_findings(facts))
@@ -2476,13 +2818,17 @@ def analyze(facts: ModuleFacts) -> list[Finding]:
 
     for file_key, lineno, module, name in facts.private_plugin_imports:
         since = PLUGIN_EXPORTS.get(name, "2.0")
-        add("AGT065", "warn",
+        add(
+            "AGT065",
+            "warn",
             f"`{name}` is imported from the private module `{module}`",
-            path=file_key, locator=f"line {lineno}",
+            path=file_key,
+            locator=f"line {lineno}",
             fix=f"import it from the package: `from google.adk.plugins import {name}`; the "
-                "package re-exports it lazily and the private module may move"
-                + (f". It needs ADK {since} or later" if since != "2.0" else ""),
-            source="adk-python: plugins/__init__.py")
+            "package re-exports it lazily and the private module may move"
+            + (f". It needs ADK {since} or later" if since != "2.0" else ""),
+            source="adk-python: plugins/__init__.py",
+        )
 
     for write in facts.state_writes:
         if write.is_hook:
@@ -2490,33 +2836,50 @@ def analyze(facts: ModuleFacts) -> list[Finding]:
             # so it can set state before the run continues; ADK's own plugins do
             # this, so it is the documented shape rather than a mistake.
             continue
-        add("AGT013", "warn",
+        add(
+            "AGT013",
+            "warn",
             f"writes session state directly ({write.text})",
-            path=write.path, locator=f"line {write.lineno}",
-            fix="assign through ctx.state / tool_context.state so the change lands in an event; "
-                "a direct write is not persisted and is not replayed",
-            source=_SRC_STATE_DOC)
+            path=write.path,
+            locator=f"line {write.lineno}",
+            fix=(
+                "assign through ctx.state / tool_context.state so the change lands in an event; "
+                "a direct write is not persisted and is not replayed"
+            ),
+            source=_SRC_STATE_DOC,
+        )
 
     if facts.agent_unresolved:
         root = facts.root_agent()
-        add("AGT055", "info",
+        add(
+            "AGT055",
+            "info",
             "agent construction is not statically readable "
             f"({facts.agent_unresolved_reason}); model, instruction and tool checks were "
             "skipped, use load_agent.py for the loaded facts",
             path=root.file if root else None,
             locator=f"line {root.lineno}" if root else None,
-            fix="nothing is necessarily wrong: this is a note that the review is partial. "
+            fix=(
+                "nothing is necessarily wrong: this is a note that the review is partial. "
                 "`load_agent.py <project>` imports the agent through ADK's own loader and "
                 "reports the resolved name, model, instruction size and tools; an expected "
                 "tool call is also treated as unverifiable rather than unknown while this "
-                "holds",
-            source="adk-python: cli/utils/agent_loader.py")
+                "holds"
+            ),
+            source="adk-python: cli/utils/agent_loader.py",
+        )
 
     if facts.agents and facts.app is None:
-        add("AGT014", "info", "no `App` is exported",
-            fix="the loader prefers `app = App(name=..., root_agent=root_agent)`, which is also "
-                "how plugins, context caching and resumability reach an eval run",
-            source="adk-python: apps/app.py")
+        add(
+            "AGT014",
+            "info",
+            "no `App` is exported",
+            fix=(
+                "the loader prefers `app = App(name=..., root_agent=root_agent)`, which is also "
+                "how plugins, context caching and resumability reach an eval run"
+            ),
+            source="adk-python: apps/app.py",
+        )
 
     facts.findings.extend(findings)
     return findings
@@ -2570,16 +2933,22 @@ def compaction_config_problems(config: dict[str, Any] | None) -> list[str]:
     given = {k for k, v in config.items() if v is not None}
     for first, second in COMPACTION_PAIRS:
         if (first in given) != (second in given):
-            problems.append(f"sets {first if first in given else second} without "
-                            f"{second if first in given else first} (they must be set together)")
+            problems.append(
+                f"sets {first if first in given else second} without "
+                f"{second if first in given else first} (they must be set together)"
+            )
     if not any(first in given or second in given for first, second in COMPACTION_PAIRS):
-        problems.append("configures no trigger (neither compaction_interval/overlap_size nor "
-                        "token_threshold/event_retention_size)")
+        problems.append(
+            "configures no trigger (neither compaction_interval/overlap_size nor "
+            "token_threshold/event_retention_size)"
+        )
     return problems
 
 
 def _agents_for_toolset(facts: ModuleFacts, toolset: SkillToolsetSpec) -> list[AgentSpec]:
-    bound = [a for a in facts.agents if a.call in LLM_AGENT_CALLS and toolset.label in a.opaque_tools]
+    bound = [
+        a for a in facts.agents if a.call in LLM_AGENT_CALLS and toolset.label in a.opaque_tools
+    ]
     return bound or [a for a in facts.agents if a.call in LLM_AGENT_CALLS]
 
 
@@ -2587,10 +2956,28 @@ def _skill_findings(facts: ModuleFacts) -> list[Finding]:
     """AGT070-AGT073, AGT075 and AGT083: the skills a SkillToolset registers."""
     found: list[Finding] = []
 
-    def add(fid: str, severity: str, message: str, *, path: str | None, locator: str | None,
-            fix: str, source: str) -> None:
-        found.append(Finding(id=fid, severity=severity, area="skill", message=message,
-                             path=path, locator=locator, fix=fix, source=source))
+    def add(
+        fid: str,
+        severity: str,
+        message: str,
+        *,
+        path: str | None,
+        locator: str | None,
+        fix: str,
+        source: str,
+    ) -> None:
+        found.append(
+            Finding(
+                id=fid,
+                severity=severity,
+                area="skill",
+                message=message,
+                path=path,
+                locator=locator,
+                fix=fix,
+                source=source,
+            )
+        )
 
     for toolset in facts.skill_toolsets:
         locator = f"line {toolset.lineno}"
@@ -2601,60 +2988,94 @@ def _skill_findings(facts: ModuleFacts) -> list[Finding]:
             where = skill.path if skill.source == "dir" and skill.path else skill.file
             where_locator = None if skill.source == "dir" else f"line {skill.lineno}"
             if skill.problems:
-                add("AGT070", "error",
+                add(
+                    "AGT070",
+                    "error",
                     f"skill {label!r} ({skill.source}): {'; '.join(skill.problems)}, so loading "
                     "it raises and the agent never starts",
-                    path=where, locator=where_locator,
-                    fix="frontmatter needs `name` (lowercase kebab-case, at most 64 "
+                    path=where,
+                    locator=where_locator,
+                    fix=(
+                        "frontmatter needs `name` (lowercase kebab-case, at most 64 "
                         "characters, equal to the skill's directory name) and `description` "
                         "(non-empty, at most 1,024 characters). snake_case names are accepted "
-                        "only with the experimental SNAKE_CASE_SKILL_NAME feature enabled",
-                    source=f"{_SRC_SKILL_MODELS} (Frontmatter); adk-python: skills/_utils.py")
+                        "only with the experimental SNAKE_CASE_SKILL_NAME feature enabled"
+                    ),
+                    source=f"{_SRC_SKILL_MODELS} (Frontmatter); adk-python: skills/_utils.py",
+                )
             lines = skill.instruction_lines
             tokens = skill.instruction_tokens_estimate
             if lines > MAX_INSTRUCTION_LINES or tokens > MAX_INSTRUCTION_TOKENS:
-                add("AGT071", "warn",
+                add(
+                    "AGT071",
+                    "warn",
                     f"skill {label!r}: the instructions are {lines:,} lines (about {tokens:,} "
                     f"tokens), past the ~{MAX_INSTRUCTION_LINES} lines / ~{MAX_INSTRUCTION_TOKENS:,} "
                     "tokens a skill body should stay under",
-                    path=where, locator=where_locator,
-                    fix="keep SKILL.md to the procedure and move detail into references/ files; "
+                    path=where,
+                    locator=where_locator,
+                    fix=(
+                        "keep SKILL.md to the procedure and move detail into references/ files; "
                         "the body is sent whole on every `load_skill`, while a reference is "
-                        "fetched only when the model asks for it with `load_skill_resource`",
-                    source=f"{_SRC_SKILL_TOOLSET}; agentskills.io specification")
-            if skill.description and not skill.problems and skill.description_chars < MIN_DESCRIPTION_CHARS:
-                add("AGT073", "info",
+                        "fetched only when the model asks for it with `load_skill_resource`"
+                    ),
+                    source=f"{_SRC_SKILL_TOOLSET}; agentskills.io specification",
+                )
+            if (
+                skill.description
+                and not skill.problems
+                and skill.description_chars < MIN_DESCRIPTION_CHARS
+            ):
+                add(
+                    "AGT073",
+                    "info",
                     f"skill {label!r}: the description is {skill.description_chars} characters, "
                     "which rarely says both what the skill does and when to use it",
-                    path=where, locator=where_locator,
-                    fix="the description is the only part of a skill the model sees before "
+                    path=where,
+                    locator=where_locator,
+                    fix=(
+                        "the description is the only part of a skill the model sees before "
                         "activating it; name the task, the trigger phrases and what it is not "
-                        "for, so activation cases can pass",
-                    source=f"{_SRC_SKILL_MODELS} (L1 metadata)")
+                        "for, so activation cases can pass"
+                    ),
+                    source=f"{_SRC_SKILL_MODELS} (L1 metadata)",
+                )
             if skill.instructions:
                 for agent in _agents_for_toolset(facts, toolset):
                     share, repeated, total = repeated_share(skill.instructions, agent.spec_text)
                     if repeated and share >= 0.4:
-                        add("AGT072", "info",
+                        add(
+                            "AGT072",
+                            "info",
                             f"the instruction of agent {agent.name or agent.var!r} already carries "
                             f"{repeated} of skill {label!r}'s {total} distinct line(s) "
                             f"({share:.0%}) verbatim",
-                            path=agent.file, locator=f"line {agent.lineno}",
-                            fix="pick one home for the procedure: in the skill it loads only "
+                            path=agent.file,
+                            locator=f"line {agent.lineno}",
+                            fix=(
+                                "pick one home for the procedure: in the skill it loads only "
                                 "when needed (progressive disclosure), in the instruction it is "
                                 "paid for on every request. Leave the instruction a pointer to "
-                                "the skill",
-                            source=_SRC_SKILL_TOOLSET)
+                                "the skill"
+                            ),
+                            source=_SRC_SKILL_TOOLSET,
+                        )
         config = toolset.lifecycle_config or {}
         cap = config.get("max_active_skills")
         if isinstance(cap, int) and not isinstance(cap, bool) and cap < 1:
-            add("AGT075", "error",
+            add(
+                "AGT075",
+                "error",
                 f"SkillLifecycleConfig(max_active_skills={cap}) raises ValueError "
                 "(`max_active_skills` must be at least 1)",
-                path=toolset.file, locator=locator,
-                fix="use 1 or more (default 5); the cap counts only BOUNDED skills, so to stop "
-                    "skills piling up use BOUNDED with a small cap, or EPHEMERAL",
-                source=f"{_SRC_SKILL_TOOLSET} (SkillLifecycleConfig.__post_init__)")
+                path=toolset.file,
+                locator=locator,
+                fix=(
+                    "use 1 or more (default 5); the cap counts only BOUNDED skills, so to stop "
+                    "skills piling up use BOUNDED with a small cap, or EPHEMERAL"
+                ),
+                source=f"{_SRC_SKILL_TOOLSET} (SkillLifecycleConfig.__post_init__)",
+            )
     found.extend(_skill_overlap_findings(facts))
     return found
 
@@ -2662,9 +3083,10 @@ def _skill_findings(facts: ModuleFacts) -> list[Finding]:
 _SRC_SKILL_OVERLAP = (
     "adk-python v2.13.0: skills/prompt.py (format_skills_as_xml: name and description "
     "only), tools/skill_toolset.py (list_skills, SkillDiscoveryMode.EAGER); Google Cloud "
-    "Blog, \"Five rules for evaluating agent skills before they bloat your context "
-    "window\" (https://cloud.google.com/blog/topics/developers-practitioners/"
-    "evaluate-agent-skills-before-they-bloat-your-context-window)")
+    'Blog, "Five rules for evaluating agent skills before they bloat your context '
+    'window" (https://cloud.google.com/blog/topics/developers-practitioners/'
+    "evaluate-agent-skills-before-they-bloat-your-context-window)"
+)
 
 
 def _skill_overlap_findings(facts: ModuleFacts) -> list[Finding]:
@@ -2686,41 +3108,56 @@ def _skill_overlap_findings(facts: ModuleFacts) -> list[Finding]:
     found: list[Finding] = []
     seen: set[tuple[int, int]] = set()
     for group in groups:
-        readable = [s for s in group if s.description and not s.problems
-                    and s.source not in ("registry", "gcs")]
+        readable = [
+            s
+            for s in group
+            if s.description and not s.problems and s.source not in ("registry", "gcs")
+        ]
         for i, first in enumerate(readable):
-            for second in readable[i + 1:]:
+            for second in readable[i + 1 :]:
                 key = tuple(sorted((id(first), id(second))))
                 if key in seen or first is second:
                     continue
                 seen.add(key)
                 hit, jaccard, containment = descriptions_overlap(
-                    first.description, second.description)
+                    first.description, second.description
+                )
                 if not hit:
                     continue
                 a = first.name or (Path(first.path).name if first.path else "inline skill")
                 b = second.name or (Path(second.path).name if second.path else "inline skill")
                 where = first.path if first.source == "dir" and first.path else first.file
-                found.append(Finding(
-                    id="AGT083", severity="info", area="skill",
-                    message=f"skills {a!r} and {b!r} describe themselves with mostly the "
+                found.append(
+                    Finding(
+                        id="AGT083",
+                        severity="info",
+                        area="skill",
+                        message=(
+                            f"skills {a!r} and {b!r} describe themselves with mostly the "
                             f"same words (Jaccard {jaccard:.2f}, containment "
                             f"{containment:.2f}): the model chooses a skill from "
                             "`list_skills`' name and description alone (or from the same "
                             "list in the system instruction under EAGER discovery), so the "
-                            "broader one can take requests meant for the other",
-                    path=where,
-                    locator=None if first.source == "dir" else f"line {first.lineno}",
-                    fix="say what each does and when, in words the other does not use; add "
-                        "an activation case per skill whose prompt must load that skill and "
-                        "not its sibling",
-                    source=_SRC_SKILL_OVERLAP,
-                ))
+                            "broader one can take requests meant for the other"
+                        ),
+                        path=where,
+                        locator=None if first.source == "dir" else f"line {first.lineno}",
+                        fix=(
+                            "say what each does and when, in words the other does not use; add "
+                            "an activation case per skill whose prompt must load that skill and "
+                            "not its sibling"
+                        ),
+                        source=_SRC_SKILL_OVERLAP,
+                    )
+                )
     return found
 
 
 def skill_lifecycle_findings(
-    facts: ModuleFacts, *, env_enabled: bool | None, adk_version: str | None = None,
+    facts: ModuleFacts,
+    *,
+    env_enabled: bool | None,
+    adk_version: str | None = None,
     path: str | None = None,
 ) -> list[Finding]:
     """AGT074: a lifecycle config that leans on the experimental flag.
@@ -2731,7 +3168,6 @@ def skill_lifecycle_findings(
     of released skills' instructions from the request. `env_enabled` is what
     the agent's `.env` says (None when no .env was read).
     """
-    from .env import version_at_least  # local import: env imports nothing from here
 
     found: list[Finding] = []
     for toolset in facts.skill_toolsets:
@@ -2747,24 +3183,35 @@ def skill_lifecycle_findings(
             continue
         version_note = ""
         if adk_version and not version_at_least(adk_version, SKILL_LIFECYCLE_SINCE):
-            version_note = (f" The runner is ADK {adk_version}: SkillLifecycleConfig and "
-                            f"SkillLifecycleMode only exist from {SKILL_LIFECYCLE_SINCE}, so "
-                            "the import fails there.")
-        found.append(Finding(
-            id="AGT074", severity="info", area="skill",
-            message=f"SkillToolset {toolset.label!r} releases skills "
-                    f"({', '.join(sorted(m for m in modes if m)) or 'skill_overrides'}) but "
-                    "ADK_ENABLE_SKILL_LIFECYCLE is not set in the agent's .env, so there is no "
-                    "`unload_skill` tool and released skills' instructions are not pruned from "
-                    "the request." + version_note,
-            path=path or toolset.file, locator=f"line {toolset.lineno}",
-            fix="the modes, the max_active_skills cap and skill_overrides work without the "
-                "flag; set ADK_ENABLE_SKILL_LIFECYCLE=1 if the model should be able to unload "
-                "a skill itself and released instructions should leave the prompt. It is "
-                "experimental (ADK 2.10+)",
-            source=f"{_SRC_SKILL_TOOLSET}; adk-python: features/_feature_registry.py "
-                   "(SKILL_LIFECYCLE)",
-        ))
+            version_note = (
+                f" The runner is ADK {adk_version}: SkillLifecycleConfig and "
+                f"SkillLifecycleMode only exist from {SKILL_LIFECYCLE_SINCE}, so "
+                "the import fails there."
+            )
+        found.append(
+            Finding(
+                id="AGT074",
+                severity="info",
+                area="skill",
+                message=f"SkillToolset {toolset.label!r} releases skills "
+                f"({', '.join(sorted(m for m in modes if m)) or 'skill_overrides'}) but "
+                "ADK_ENABLE_SKILL_LIFECYCLE is not set in the agent's .env, so there is no "
+                "`unload_skill` tool and released skills' instructions are not pruned from "
+                "the request." + version_note,
+                path=path or toolset.file,
+                locator=f"line {toolset.lineno}",
+                fix=(
+                    "the modes, the max_active_skills cap and skill_overrides work without the "
+                    "flag; set ADK_ENABLE_SKILL_LIFECYCLE=1 if the model should be able to unload "
+                    "a skill itself and released instructions should leave the prompt. It is "
+                    "experimental (ADK 2.10+)"
+                ),
+                source=(
+                    f"{_SRC_SKILL_TOOLSET}; adk-python: features/_feature_registry.py "
+                    "(SKILL_LIFECYCLE)"
+                ),
+            )
+        )
     return found
 
 
@@ -2792,25 +3239,36 @@ def _sub_agent_scope_findings(facts: ModuleFacts) -> list[Finding]:
             if child.include_contents not in (None, "default") or child_var in reported:
                 continue
             reported.add(child_var)
-            found.append(Finding(
-                id="AGT078", severity="info", area="agent",
-                message=f"sub-agent {child.name or child_var!r} (a transfer target of "
+            found.append(
+                Finding(
+                    id="AGT078",
+                    severity="info",
+                    area="agent",
+                    message=(
+                        f"sub-agent {child.name or child_var!r} (a transfer target of "
                         f"{parent.name or parent.var!r}) keeps include_contents='default', so "
-                        "each of its requests carries the whole conversation history",
-                path=child.file, locator=f"line {child.lineno}",
-                fix="if it only needs the handed-over request and state, set "
-                    "include_contents='none' (it then sees its instruction and the current "
-                    "turn); or call it as an AgentTool, which runs it in a fresh session with "
-                    "only the request. Keep 'default' where it genuinely needs the history",
-                source=f"{_SRC_LLM_AGENT} (include_contents); adk-python: tools/agent_tool.py",
-            ))
+                        "each of its requests carries the whole conversation history"
+                    ),
+                    path=child.file,
+                    locator=f"line {child.lineno}",
+                    fix=(
+                        "if it only needs the handed-over request and state, set "
+                        "include_contents='none' (it then sees its instruction and the current "
+                        "turn); or call it as an AgentTool, which runs it in a fresh session with "
+                        "only the request. Keep 'default' where it genuinely needs the history"
+                    ),
+                    source=f"{_SRC_LLM_AGENT} (include_contents); adk-python: tools/agent_tool.py",
+                )
+            )
     return found
 
 
-DUPLICATE_NAME_FIX = ("ADK never raises, but from 2.13 it warns for every clash; `find_agent()` "
-                      "returns the first match in a depth-first walk, so transfers and "
-                      "lookups by name reach whichever agent comes first; give every agent "
-                      "in the tree a unique name")
+DUPLICATE_NAME_FIX = (
+    "ADK never raises, but from 2.13 it warns for every clash; `find_agent()` "
+    "returns the first match in a depth-first walk, so transfers and "
+    "lookups by name reach whichever agent comes first; give every agent "
+    "in the tree a unique name"
+)
 
 
 def agent_trees(facts: ModuleFacts) -> list[list[tuple[AgentSpec, tuple[str, ...]]]]:
@@ -2827,7 +3285,7 @@ def agent_trees(facts: ModuleFacts) -> list[list[tuple[AgentSpec, tuple[str, ...
     for root in roots:
         nodes: list[tuple[AgentSpec, tuple[str, ...]]] = []
 
-        def walk(agent: AgentSpec, path: tuple[str, ...]) -> None:
+        def walk(agent: AgentSpec, path: tuple[str, ...], nodes: list = nodes) -> None:
             nodes.append((agent, path))
             for var in agent.sub_agents:
                 child = by_var.get(var)
@@ -2868,15 +3326,21 @@ def _duplicate_name_findings(facts: ModuleFacts) -> list[Finding]:
             else:
                 relation = "cousins"
             root = nodes[0][0]
-            found.append(Finding(
-                id="AGT015", severity="warn", area="agent",
-                message=f"agent name {name!r} is used by {len(distinct)} agents in the tree "
-                        f"under {root.name or root.var!r} ({relation}: "
-                        + ", ".join(sorted({a.var or '?' for a, _ in entries})) + ")",
-                path=second.file, locator=f"line {second.lineno}",
-                fix=DUPLICATE_NAME_FIX,
-                source=f"{_SRC_BASE_AGENT} (validate_sub_agents_unique_names)",
-            ))
+            found.append(
+                Finding(
+                    id="AGT015",
+                    severity="warn",
+                    area="agent",
+                    message=f"agent name {name!r} is used by {len(distinct)} agents in the tree "
+                    f"under {root.name or root.var!r} ({relation}: "
+                    + ", ".join(sorted({a.var or "?" for a, _ in entries}))
+                    + ")",
+                    path=second.file,
+                    locator=f"line {second.lineno}",
+                    fix=DUPLICATE_NAME_FIX,
+                    source=f"{_SRC_BASE_AGENT} (validate_sub_agents_unique_names)",
+                )
+            )
     return found
 
 
@@ -2896,7 +3360,7 @@ def agent_model_ids(facts: ModuleFacts, env_model: str | None = None) -> list[st
         if model is None:
             if "model" in agent.kwargs or agent.kwargs_unresolved:
                 return None
-            continue                       # inherits its parent's model
+            continue  # inherits its parent's model
         if model not in ids:
             ids.append(model)
     return ids
@@ -2908,12 +3372,19 @@ def agent_model_ids(facts: ModuleFacts, env_model: str | None = None) -> list[st
 #: cannot iterate (CFG076). `exit_loop`, `load_memory` and the other ready-made
 #: objects in OPAQUE_TOOL_NAMES are ordinary function tools and not listed.
 MODEL_BUILTIN_TOOL_NAMES = {
-    "google_search", "built_in_code_execution", "url_context", "enterprise_web_search",
+    "google_search",
+    "built_in_code_execution",
+    "url_context",
+    "enterprise_web_search",
     "google_maps_grounding",
 }
 MODEL_BUILTIN_TOOL_CALLS = {
-    "GoogleSearchTool", "VertexAiSearchTool", "UrlContextTool", "BuiltInCodeExecutionTool",
-    "EnterpriseWebSearchTool", "GoogleMapsGroundingTool",
+    "GoogleSearchTool",
+    "VertexAiSearchTool",
+    "UrlContextTool",
+    "BuiltInCodeExecutionTool",
+    "EnterpriseWebSearchTool",
+    "GoogleMapsGroundingTool",
 }
 
 
@@ -2946,7 +3417,7 @@ def bare_state_key(key: str) -> str:
     """`user:claimant` -> `claimant`; other keys unchanged."""
     for prefix in STATE_PREFIXES:
         if key.startswith(prefix):
-            return key[len(prefix):]
+            return key[len(prefix) :]
     return key
 
 
@@ -2980,7 +3451,7 @@ def instruction_placeholders(text: str | None) -> list[tuple[str, bool]]:
 class StateKeys:
     """Literal state keys the agent's source writes and reads."""
 
-    written: dict[str, str] = field(default_factory=dict)   # key -> "file:line how"
+    written: dict[str, str] = field(default_factory=dict)  # key -> "file:line how"
     read: set[str] = field(default_factory=set)
     #: A write whose key is not a literal (`state[key] = ...`, `state.update(d)`):
     #: any key may be written, so "never written" cannot be claimed.
@@ -2990,7 +3461,8 @@ class StateKeys:
 
     def writes(self, key: str) -> bool:
         return key in self.written or bare_state_key(key) in {
-            bare_state_key(k) for k in self.written}
+            bare_state_key(k) for k in self.written
+        }
 
     def reads(self, key: str) -> bool:
         bare = bare_state_key(key)
@@ -3011,8 +3483,9 @@ def _key_literal(node: ast.AST | None, constants: dict[str, str]) -> str | None:
     return None
 
 
-def collect_state_keys(files: Iterable[Path | str],
-                       constants: dict[str, str] | None = None) -> StateKeys:
+def collect_state_keys(
+    files: Iterable[Path | str], constants: dict[str, str] | None = None
+) -> StateKeys:
     """Every literal state key written or read in these Python files.
 
     Writes: `x.state["k"] = ...` (also `+=`, annotated), `x.state.update({"k":
@@ -3031,7 +3504,7 @@ def collect_state_keys(files: Iterable[Path | str],
             continue
         name = Path(path).name
 
-        def wrote(key: str | None, node: ast.AST, how: str) -> None:
+        def wrote(key: str | None, node: ast.AST, how: str, name: str = name) -> None:
             if key is None:
                 keys.dynamic_writes.append(f"{name}:{getattr(node, 'lineno', 0)}")
             else:
@@ -3043,15 +3516,21 @@ def collect_state_keys(files: Iterable[Path | str],
                 for target in targets:
                     if isinstance(target, ast.Subscript) and _owner_is_state(target.value):
                         wrote(_key_literal(target.slice, constants), node, "assignment")
-            elif isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Load) \
-                    and _owner_is_state(node.value):
+            elif (
+                isinstance(node, ast.Subscript)
+                and isinstance(node.ctx, ast.Load)
+                and _owner_is_state(node.value)
+            ):
                 key = _key_literal(node.slice, constants)
                 if key is None:
                     keys.dynamic_reads.append(f"{name}:{node.lineno}")
                 else:
                     keys.read.add(key)
-            elif isinstance(node, ast.Compare) and _owner_is_state(node.comparators[0]) \
-                    and any(isinstance(op, (ast.In, ast.NotIn)) for op in node.ops):
+            elif (
+                isinstance(node, ast.Compare)
+                and _owner_is_state(node.comparators[0])
+                and any(isinstance(op, (ast.In, ast.NotIn)) for op in node.ops)
+            ):
                 key = _key_literal(node.left, constants)
                 if key is not None:
                     keys.read.add(key)
@@ -3081,12 +3560,12 @@ def collect_state_keys(files: Iterable[Path | str],
                     if kw.arg == "output_key":
                         key = _key_literal(kw.value, constants)
                         if key:
-                            keys.written.setdefault(
-                                key, f"{name}:{node.lineno} output_key")
+                            keys.written.setdefault(key, f"{name}:{node.lineno} output_key")
                     elif kw.arg in ("state_delta", "state") and isinstance(kw.value, ast.Dict):
                         for k in kw.value.keys:
-                            wrote(_key_literal(k, constants) if k is not None else None,
-                                  node, kw.arg)
+                            wrote(
+                                _key_literal(k, constants) if k is not None else None, node, kw.arg
+                            )
             elif isinstance(node, ast.Constant) and isinstance(node.value, str):
                 for key, _ in instruction_placeholders(node.value):
                     keys.read.add(key)
@@ -3118,8 +3597,9 @@ def seeded_state_keys(docs: Iterable[Any], agent_dir: Path | str | None = None) 
     return seeded
 
 
-def state_placeholder_findings(facts: ModuleFacts, docs: Iterable[Any],
-                               agent_dir: Path | str | None = None) -> list[Finding]:
+def state_placeholder_findings(
+    facts: ModuleFacts, docs: Iterable[Any], agent_dir: Path | str | None = None
+) -> list[Finding]:
     """AGT080: an instruction placeholder `{key}` nothing ever puts in state.
 
     Measured on 2.9.2 and 2.13.0: building the instruction raises
@@ -3144,20 +3624,29 @@ def state_placeholder_findings(facts: ModuleFacts, docs: Iterable[Any],
             if key in seeded or bare_state_key(key) in seeded_bare:
                 continue
             reported.add(key)
-            found.append(Finding(
-                id="AGT080", severity="warn", area="agent",
-                message=f"placeholder `{{{key}}}` is never written to state: ADK raises "
-                        f"KeyError (\"Context variable not found: `{key}`\") when it builds "
+            found.append(
+                Finding(
+                    id="AGT080",
+                    severity="warn",
+                    area="agent",
+                    message=(
+                        f"placeholder `{{{key}}}` is never written to state: ADK raises "
+                        f'KeyError ("Context variable not found: `{key}`") when it builds '
                         f"the instruction of {agent.name or agent.var!r} unless the key is in "
                         f"session state; write it from a tool/callback, seed it, or use "
-                        f"`{{{key}?}}`",
-                path=agent.file, locator=f"line {agent.lineno}",
-                fix=f"set it in a before_agent_callback (`callback_context.state[{key!r}] = "
-                    "...`), from a tool (`tool_context.state[...]`), with another agent's "
-                    "`output_key`, or seed it in every evalset's `session_input.state`; "
-                    f"`{{{key}?}}` renders an empty string when it is missing",
-                source="adk-python: utils/instructions_utils.py (inject_session_state)",
-            ))
+                        f"`{{{key}?}}`"
+                    ),
+                    path=agent.file,
+                    locator=f"line {agent.lineno}",
+                    fix=(
+                        f"set it in a before_agent_callback (`callback_context.state[{key!r}] = "
+                        "...`), from a tool (`tool_context.state[...]`), with another agent's "
+                        "`output_key`, or seed it in every evalset's `session_input.state`; "
+                        f"`{{{key}?}}` renders an empty string when it is missing"
+                    ),
+                    source="adk-python: utils/instructions_utils.py (inject_session_state)",
+                )
+            )
     return found
 
 
@@ -3167,7 +3656,10 @@ def _invocation_count(case: dict[str, Any]) -> int:
 
 
 def compaction_suite_findings(
-    facts: ModuleFacts, evalset_docs: Iterable[Any], *, path: str | None = None,
+    facts: ModuleFacts,
+    evalset_docs: Iterable[Any],
+    *,
+    path: str | None = None,
 ) -> list[Finding]:
     """AGT077: long conversations in the suite and no events compaction.
 
@@ -3182,27 +3674,37 @@ def compaction_suite_findings(
         for case in doc.get("eval_cases") or []:
             if not isinstance(case, dict):
                 continue
-            if case.get("conversation_scenario") or \
-                    _invocation_count(case) >= LONG_CONVERSATION_INVOCATIONS:
+            if (
+                case.get("conversation_scenario")
+                or _invocation_count(case) >= LONG_CONVERSATION_INVOCATIONS
+            ):
                 long_cases.append(str(case.get("eval_id") or "?"))
     if not long_cases:
         return []
     app = facts.app
     shown = ", ".join(long_cases[:4]) + (" ..." if len(long_cases) > 4 else "")
-    return [Finding(
-        id="AGT077", severity="info", area="agent",
-        message=f"{len(long_cases)} eval case(s) run long conversations ({shown}: "
+    return [
+        Finding(
+            id="AGT077",
+            severity="info",
+            area="agent",
+            message=(
+                f"{len(long_cases)} eval case(s) run long conversations ({shown}: "
                 f"{LONG_CONVERSATION_INVOCATIONS}+ invocations or a user-simulation scenario) "
                 "and no App sets events_compaction_config, so every request re-sends the "
-                "full history",
-        path=path or (app.file if app else None),
-        locator=f"line {app.lineno}" if app else None,
-        fix="set `App(events_compaction_config=EventsCompactionConfig(compaction_interval=N, "
-            "overlap_size=M))` (a sliding-window summary every N invocations), or the token "
-            "trigger pair; then compare prompt tokens per invocation before and after with "
-            "compare_runs.py",
-        source=f"{_SRC_COMPACTION}; adk-docs: docs/context/compaction.md",
-    )]
+                "full history"
+            ),
+            path=path or (app.file if app else None),
+            locator=f"line {app.lineno}" if app else None,
+            fix=(
+                "set `App(events_compaction_config=EventsCompactionConfig(compaction_interval=N, "
+                "overlap_size=M))` (a sliding-window summary every N invocations), or the token "
+                "trigger pair; then compare prompt tokens per invocation before and after with "
+                "compare_runs.py"
+            ),
+            source=f"{_SRC_COMPACTION}; adk-docs: docs/context/compaction.md",
+        )
+    ]
 
 
 def _case_requests_more_than_once(case: dict[str, Any]) -> bool:
@@ -3229,14 +3731,17 @@ def _case_requests_more_than_once(case: dict[str, Any]) -> bool:
 
 #: Memory tools as they appear in an agent's `opaque_tools`.
 MEMORY_TOOL_LABELS = ("load_memory", "preload_memory", "LoadMemoryTool", "PreloadMemoryTool")
-_SRC_AGENT_TOOL_MEMORY = ("adk-python v2.13.0: tools/agent_tool.py "
-                          "(`memory_service=InMemoryMemoryService()`, line 275; 2.9.2 line 269); "
-                          "v2.14.0 4e0ac64e3: tools/agent_tool.py lines 334-344 share the "
-                          "parent's memory service")
+_SRC_AGENT_TOOL_MEMORY = (
+    "adk-python v2.13.0: tools/agent_tool.py "
+    "(`memory_service=InMemoryMemoryService()`, line 275; 2.9.2 line 269); "
+    "v2.14.0 4e0ac64e3: tools/agent_tool.py lines 334-344 share the "
+    "parent's memory service"
+)
 
 
-def agent_tool_memory_findings(facts: ModuleFacts, *,
-                               adk_version: str | None = None) -> list[Finding]:
+def agent_tool_memory_findings(
+    facts: ModuleFacts, *, adk_version: str | None = None
+) -> list[Finding]:
     """AGT082: memory tools inside an agent that runs as an `AgentTool`.
 
     Through 2.13.0 `AgentTool.run_async` builds its runner with a fresh
@@ -3263,8 +3768,11 @@ def agent_tool_memory_findings(facts: ModuleFacts, *,
         return found
 
     newer = runner_at_least(adk_version, "2.14", unprobed=True)
-    runner = (f"runner {adk_version}" if adk_version is not None
-              else "runner not probed, so written for the 2.15 target")
+    runner = (
+        f"runner {adk_version}"
+        if adk_version is not None
+        else "runner not probed, so written for the 2.15 target"
+    )
 
     findings: list[Finding] = []
     reported: set[tuple[int, int]] = set()
@@ -3283,40 +3791,60 @@ def agent_tool_memory_findings(facts: ModuleFacts, *,
                 continue
             reported.add((id(parent), id(child)))
             names = ", ".join(f"`{t}`" for t in tools)
-            subject = (f"{parent.name or parent.var!r} wraps {child.name or child.var!r} in an "
-                       f"AgentTool, and that agent binds {names}")
+            subject = (
+                f"{parent.name or parent.var!r} wraps {child.name or child.var!r} in an "
+                f"AgentTool, and that agent binds {names}"
+            )
             if newer:
-                findings.append(Finding(
-                    id="AGT082", severity="info", area="agent",
-                    message=f"{subject}: through ADK 2.13.0 an AgentTool runs its agent with a "
+                findings.append(
+                    Finding(
+                        id="AGT082",
+                        severity="info",
+                        area="agent",
+                        message=(
+                            f"{subject}: through ADK 2.13.0 an AgentTool runs its agent with a "
                             "fresh, empty InMemoryMemoryService, so the memory tools find "
                             "nothing; 2.14.0 (`4e0ac64e3`) shares the parent's memory "
-                            f"service; {runner}",
-                    path=child.file, locator=f"line {child.lineno}",
-                    fix="nothing to change on 2.14.0 or later; pin `google-adk>=2.14`, since "
-                        "on 2.13.0 and earlier the lookup comes back empty",
-                    source=_SRC_AGENT_TOOL_MEMORY,
-                ))
+                            f"service; {runner}"
+                        ),
+                        path=child.file,
+                        locator=f"line {child.lineno}",
+                        fix=(
+                            "nothing to change on 2.14.0 or later; pin `google-adk>=2.14`, since "
+                            "on 2.13.0 and earlier the lookup comes back empty"
+                        ),
+                        source=_SRC_AGENT_TOOL_MEMORY,
+                    )
+                )
                 continue
-            findings.append(Finding(
-                id="AGT082", severity="warn", area="agent",
-                message=f"{subject}: through ADK 2.13.0 an AgentTool runs its agent with a "
+            findings.append(
+                Finding(
+                    id="AGT082",
+                    severity="warn",
+                    area="agent",
+                    message=(
+                        f"{subject}: through ADK 2.13.0 an AgentTool runs its agent with a "
                         "fresh, empty InMemoryMemoryService (`tools/agent_tool.py`), whatever "
                         "memory service the parent's runner has, so these tools search an "
                         f"empty store and find nothing ({runner}); 2.14.0 (`4e0ac64e3`) "
-                        "shares the parent's memory service",
-                path=child.file, locator=f"line {child.lineno}",
-                fix="upgrade to 2.14.0, where the memory service given to the Runner reaches "
-                    "the AgentTool; on this runner call the memory tool from the parent and "
-                    "pass what it found in the request, or reach the agent by transfer "
-                    "(`sub_agents=`) instead of wrapping it",
-                source=_SRC_AGENT_TOOL_MEMORY,
-            ))
+                        "shares the parent's memory service"
+                    ),
+                    path=child.file,
+                    locator=f"line {child.lineno}",
+                    fix=(
+                        "upgrade to 2.14.0, where the memory service given to the Runner reaches "
+                        "the AgentTool; on this runner call the memory tool from the parent and "
+                        "pass what it found in the request, or reach the agent by transfer "
+                        "(`sub_agents=`) instead of wrapping it"
+                    ),
+                    source=_SRC_AGENT_TOOL_MEMORY,
+                )
+            )
     return findings
 
 
 _SRC_PARALLEL_WORKERS = (
-    "adk-python v2.14.1 (`ae1265b13`): agents/llm_agent.py (LlmAgent, extra=\"forbid\": no "
+    'adk-python v2.14.1 (`ae1265b13`): agents/llm_agent.py (LlmAgent, extra="forbid": no '
     "max_parallel_workers field); v2.15.0 `5e4f0e18c`: agents/llm_agent.py "
     "(max_parallel_workers = Field(default=None, ge=1), _validate_parallel_worker_config), "
     "docs/guides/workflow/parallel_worker"
@@ -3325,8 +3853,9 @@ _SRC_PARALLEL_WORKERS = (
 PARALLEL_WORKERS_COMMIT = "5e4f0e18c"
 
 
-def parallel_worker_findings(facts: ModuleFacts, *,
-                             adk_version: str | None = None) -> list[Finding]:
+def parallel_worker_findings(
+    facts: ModuleFacts, *, adk_version: str | None = None
+) -> list[Finding]:
     """AGT085: `max_parallel_workers=` on an `LlmAgent` / `Agent`.
 
     Every release through 2.14.1 has no such field and `LlmAgent` forbids
@@ -3344,64 +3873,92 @@ def parallel_worker_findings(facts: ModuleFacts, *,
     for agent in facts.agents:
         if agent.call not in LLM_AGENT_CALLS or not agent.max_parallel_workers_set:
             continue
-        who = f"{agent.call} {agent.name!r}" if agent.name else f"{agent.call}({agent.var or 'inline'})"
+        who = (
+            f"{agent.call} {agent.name!r}"
+            if agent.name
+            else f"{agent.call}({agent.var or 'inline'})"
+        )
         locator = f"line {agent.lineno}"
         if not newer:
-            findings.append(Finding(
-                id="AGT085", severity="error", area="agent",
-                message=f"{who}: `max_parallel_workers` is not an LlmAgent field through "
+            findings.append(
+                Finding(
+                    id="AGT085",
+                    severity="error",
+                    area="agent",
+                    message=(
+                        f"{who}: `max_parallel_workers` is not an LlmAgent field through "
                         "ADK 2.14.1: 2.14.1 (like 2.14.0, 2.13.0 and 2.9.2) raises `ValidationError: "
                         "Extra inputs are not permitted` at construction; 2.15.0 and later "
                         f"(`{PARALLEL_WORKERS_COMMIT}`) add it (>= 1, only with "
-                        f"`parallel_worker=True`; runner {adk_version})",
-                path=agent.file, locator=locator,
-                fix=f"upgrade to 2.15.0 (`{PARALLEL_WORKERS_COMMIT}`) or remove the kwarg: "
-                    "through 2.14.1 an `LlmAgent` parallel worker cannot be throttled "
-                    "(`parallel_worker=True` alone is fine); `@node(parallel_worker=True, "
-                    "max_parallel_workers=N)` on a function node has accepted the cap since "
-                    "2.4.0",
-                source=_SRC_PARALLEL_WORKERS,
-            ))
+                        f"`parallel_worker=True`; runner {adk_version})"
+                    ),
+                    path=agent.file,
+                    locator=locator,
+                    fix=(
+                        f"upgrade to 2.15.0 (`{PARALLEL_WORKERS_COMMIT}`) or remove the kwarg: "
+                        "through 2.14.1 an `LlmAgent` parallel worker cannot be throttled "
+                        "(`parallel_worker=True` alone is fine); `@node(parallel_worker=True, "
+                        "max_parallel_workers=N)` on a function node has accepted the cap since "
+                        "2.4.0"
+                    ),
+                    source=_SRC_PARALLEL_WORKERS,
+                )
+            )
             continue
         problems: list[str] = []
         value = agent.max_parallel_workers
         if value is not None and value < 1:
-            problems.append(f"max_parallel_workers={value}: Input should be greater than or "
-                            "equal to 1")
+            problems.append(
+                f"max_parallel_workers={value}: Input should be greater than or equal to 1"
+            )
         # A value below 1 fails `ge=1` before the validator runs; None (unbounded)
         # and an unreadable expression are left alone.
-        elif value is not None and (not agent.parallel_worker_set
-                                    or agent.parallel_worker is False):
-            problems.append("max_parallel_workers can only be set when parallel_worker "
-                            "is True")
+        elif value is not None and (
+            not agent.parallel_worker_set or agent.parallel_worker is False
+        ):
+            problems.append("max_parallel_workers can only be set when parallel_worker is True")
         if not problems:
             continue
-        findings.append(Finding(
-            id="AGT085", severity="error", area="agent",
-            message=f"{who}: {'; '.join(problems)} (ValidationError at construction on ADK "
-                    f"2.15.0 and later, `{PARALLEL_WORKERS_COMMIT}`; runner {adk_version or 'not probed, so written for the 2.15 target'})",
-            path=agent.file, locator=locator,
-            fix="set `parallel_worker=True` and a whole number of at least 1, or pass "
-                "`max_parallel_workers=None` (unbounded) / drop it",
-            source=_SRC_PARALLEL_WORKERS,
-        ))
+        findings.append(
+            Finding(
+                id="AGT085",
+                severity="error",
+                area="agent",
+                message=(
+                    f"{who}: {'; '.join(problems)} (ValidationError at construction on ADK "
+                    f"2.15.0 and later, `{PARALLEL_WORKERS_COMMIT}`; runner {adk_version or 'not probed, so written for the 2.15 target'})"
+                ),
+                path=agent.file,
+                locator=locator,
+                fix=(
+                    "set `parallel_worker=True` and a whole number of at least 1, or pass "
+                    "`max_parallel_workers=None` (unbounded) / drop it"
+                ),
+                source=_SRC_PARALLEL_WORKERS,
+            )
+        )
     return findings
 
 
-_SRC_STREAMING = ("adk-python: flows/llm_flows/tools/_agent_tools.py "
-                  "(mark_live_async_tools_non_blocking, run_live only); tools/function_tool.py "
-                  "(_run_generator_as_node, 2.12+); adk-docs: docs/live/tools.md")
+_SRC_STREAMING = (
+    "adk-python: flows/llm_flows/tools/_agent_tools.py "
+    "(mark_live_async_tools_non_blocking, run_live only); tools/function_tool.py "
+    "(_run_generator_as_node, 2.12+); adk-docs: docs/live/tools.md"
+)
 
 
-def _agent_is_live(agent: AgentSpec, facts: ModuleFacts, env_model: str | None,
-                   _seen: frozenset[int] = frozenset()) -> bool | None:
+def _agent_is_live(
+    agent: AgentSpec, facts: ModuleFacts, env_model: str | None, _seen: frozenset[int] = frozenset()
+) -> bool | None:
     """True for a live agent, False for a text one, None when unknowable.
 
     An agent with no `model=` inherits its parent's, so the parent decides.
     """
     if agent.model_is_cascade:
         return True
-    model = env_model if (agent.model_from_env and env_model) else (agent.model or agent.model_constant)
+    model = (
+        env_model if (agent.model_from_env and env_model) else (agent.model or agent.model_constant)
+    )
     if model:
         return is_live_model_id(model)
     if "model" in agent.kwargs or agent.kwargs_unresolved or id(agent) in _seen:
@@ -3412,8 +3969,9 @@ def _agent_is_live(agent: AgentSpec, facts: ModuleFacts, env_model: str | None,
     return None
 
 
-def streaming_tool_findings(facts: ModuleFacts, configs: Iterable[Any] = (), *,
-                            env_model: str | None = None) -> list[Finding]:
+def streaming_tool_findings(
+    facts: ModuleFacts, configs: Iterable[Any] = (), *, env_model: str | None = None
+) -> list[Finding]:
     """AGT081: a streaming tool (async generator) reached outside `run_live`.
 
     ADK marks an async-generator tool NON_BLOCKING, and streams each `yield` as
@@ -3426,8 +3984,9 @@ def streaming_tool_findings(facts: ModuleFacts, configs: Iterable[Any] = (), *,
     already sets `live_model_config`.
     """
     findings: list[Finding] = []
-    live_eval = any(isinstance(doc, dict) and doc.get("live_model_config") is not None
-                    for doc in configs)
+    live_eval = any(
+        isinstance(doc, dict) and doc.get("live_model_config") is not None for doc in configs
+    )
     bound = facts.bound_tool_names
     for agent in facts.agents:
         if agent.call not in LLM_AGENT_CALLS:
@@ -3435,56 +3994,91 @@ def streaming_tool_findings(facts: ModuleFacts, configs: Iterable[Any] = (), *,
         streaming = []
         for name in agent.tools:
             binding = resolve_tool(facts, name)
-            if binding.status == "defined" and binding.spec is not None and binding.spec.is_streaming:
+            if (
+                binding.status == "defined"
+                and binding.spec is not None
+                and binding.spec.is_streaming
+            ):
                 streaming.append(binding.spec)
         if not streaming:
             continue
         live = _agent_is_live(agent, facts, env_model)
         if live is None:
             continue
-        who = f"{agent.call} {agent.name!r}" if agent.name else f"{agent.call}({agent.var or 'inline'})"
-        model = ("CascadeLive(...)" if agent.model_is_cascade
-                 else agent.model or agent.model_constant or "inherited")
+        who = (
+            f"{agent.call} {agent.name!r}"
+            if agent.name
+            else f"{agent.call}({agent.var or 'inline'})"
+        )
+        model = (
+            "CascadeLive(...)"
+            if agent.model_is_cascade
+            else agent.model or agent.model_constant or "inherited"
+        )
         for tool in streaming:
             yields = f"{tool.yield_count} `yield`" + ("s" if tool.yield_count != 1 else "")
             if not live:
-                findings.append(Finding(
-                    id="AGT081", severity="warn", area="agent",
-                    message=(
-                        f"{who}: tool {tool.name!r} is a streaming tool (an async generator, "
-                        f"{yields}) on a text model ({model}), so it is only ever reached "
-                        "through `run_async` (`adk run`, `adk eval` without "
-                        "`live_model_config`, text `adk web`); ADK streams an async-generator "
-                        "tool only under `run_live`. On ADK 2.12+ a second `yield` aborts the "
-                        "run (`ValueError: Output already set`); on 2.9.2 the body never runs "
-                        "and the model receives the generator object"),
-                    path=tool.file or agent.file, locator=f"line {tool.lineno}",
-                    fix="for a text agent make the tool a plain `async def` that returns one "
-                        "result; to stream progress, give the agent a Live API model "
-                        "(`gemini-3.8-live`, or `CascadeLive(...)`) and run it with `run_live`",
-                    source=_SRC_STREAMING))
+                findings.append(
+                    Finding(
+                        id="AGT081",
+                        severity="warn",
+                        area="agent",
+                        message=(
+                            f"{who}: tool {tool.name!r} is a streaming tool (an async generator, "
+                            f"{yields}) on a text model ({model}), so it is only ever reached "
+                            "through `run_async` (`adk run`, `adk eval` without "
+                            "`live_model_config`, text `adk web`); ADK streams an async-generator "
+                            "tool only under `run_live`. On ADK 2.12+ a second `yield` aborts the "
+                            "run (`ValueError: Output already set`); on 2.9.2 the body never runs "
+                            "and the model receives the generator object"
+                        ),
+                        path=tool.file or agent.file,
+                        locator=f"line {tool.lineno}",
+                        fix=(
+                            "for a text agent make the tool a plain `async def` that returns one "
+                            "result; to stream progress, give the agent a Live API model "
+                            "(`gemini-3.8-live`, or `CascadeLive(...)`) and run it with `run_live`"
+                        ),
+                        source=_SRC_STREAMING,
+                    )
+                )
             elif not live_eval:
-                stop = "" if "stop_streaming" in bound else (
-                    "; also bind a `stop_streaming(function_name: str)` tool so the model "
-                    "can cancel the stream")
-                findings.append(Finding(
-                    id="AGT081", severity="info", area="agent",
-                    message=(
-                        f"{who}: tool {tool.name!r} is a streaming tool on a live model "
-                        f"({model}); it streams only under `run_live`, so evals of this agent "
-                        "need `live_model_config` in the eval config, otherwise `adk eval` "
-                        "runs it through `run_async`, where a second `yield` aborts the run "
-                        "on ADK 2.12+ (`ValueError: Output already set`) and on 2.9.2 the "
-                        "body never runs"),
-                    path=tool.file or agent.file, locator=f"line {tool.lineno}",
-                    fix="set `\"live_model_config\": {}` in the eval config that grades this "
+                stop = (
+                    ""
+                    if "stop_streaming" in bound
+                    else (
+                        "; also bind a `stop_streaming(function_name: str)` tool so the model "
+                        "can cancel the stream"
+                    )
+                )
+                findings.append(
+                    Finding(
+                        id="AGT081",
+                        severity="info",
+                        area="agent",
+                        message=(
+                            f"{who}: tool {tool.name!r} is a streaming tool on a live model "
+                            f"({model}); it streams only under `run_live`, so evals of this agent "
+                            "need `live_model_config` in the eval config, otherwise `adk eval` "
+                            "runs it through `run_async`, where a second `yield` aborts the run "
+                            "on ADK 2.12+ (`ValueError: Output already set`) and on 2.9.2 the "
+                            "body never runs"
+                        ),
+                        path=tool.file or agent.file,
+                        locator=f"line {tool.lineno}",
+                        fix='set `"live_model_config": {}` in the eval config that grades this '
                         "agent" + stop,
-                    source=_SRC_STREAMING))
+                        source=_SRC_STREAMING,
+                    )
+                )
     return findings
 
 
 def cache_suite_findings(
-    facts: ModuleFacts, evalset_docs: Iterable[Any], *, path: str | None = None,
+    facts: ModuleFacts,
+    evalset_docs: Iterable[Any],
+    *,
+    path: str | None = None,
 ) -> list[Finding]:
     """AGT063: context caching is on, and no eval case can show it working.
 
@@ -3501,24 +4095,36 @@ def cache_suite_findings(
     if app is None:
         return []
     cases = [
-        case for doc in evalset_docs if isinstance(doc, dict)
-        for case in (doc.get("eval_cases") or []) if isinstance(case, dict)
+        case
+        for doc in evalset_docs
+        if isinstance(doc, dict)
+        for case in (doc.get("eval_cases") or [])
+        if isinstance(case, dict)
     ]
     if not cases or any(_case_requests_more_than_once(case) for case in cases):
         return []
-    return [Finding(
-        id="AGT063", severity="info", area="agent",
-        message=f"context caching is enabled on App {app.name or app.var!r}, but all "
+    return [
+        Finding(
+            id="AGT063",
+            severity="info",
+            area="agent",
+            message=(
+                f"context caching is enabled on App {app.name or app.var!r}, but all "
                 f"{len(cases)} eval case(s) are a single turn with no expected tool call, "
                 "so each session makes one model request and the suite cannot show a "
-                "cache hit",
-        path=path or app.file, locator=f"line {app.lineno}",
-        fix="add a multi-turn case (two or more invocations in `conversation`, or a "
-            "`conversation_scenario`): ADK only records a fingerprint on a session's first "
-            "request and builds the cache on a later one, and `token_usage_v1` reports "
-            "`cached_tokens` once it is reused",
-        source=f"{_SRC_CACHE_CONFIG}; adk-python: flows/llm_flows/context/_cache.py",
-    )]
+                "cache hit"
+            ),
+            path=path or app.file,
+            locator=f"line {app.lineno}",
+            fix=(
+                "add a multi-turn case (two or more invocations in `conversation`, or a "
+                "`conversation_scenario`): ADK only records a fingerprint on a session's first "
+                "request and builds the cache on a later one, and `token_usage_v1` reports "
+                "`cached_tokens` once it is reused"
+            ),
+            source=f"{_SRC_CACHE_CONFIG}; adk-python: flows/llm_flows/context/_cache.py",
+        )
+    ]
 
 
 def _tool_findings(tool: ToolSpec, models: dict[str, ModelSpec] | None = None) -> list[Finding]:
@@ -3526,70 +4132,118 @@ def _tool_findings(tool: ToolSpec, models: dict[str, ModelSpec] | None = None) -
     locator = f"line {tool.lineno}"
 
     def add(fid: str, severity: str, message: str, fix: str, source: str) -> None:
-        findings.append(Finding(id=fid, severity=severity, area="tool",
-                                message=f"tool {tool.name!r}: {message}",
-                                path=tool.file, locator=locator, fix=fix, source=source))
+        findings.append(
+            Finding(
+                id=fid,
+                severity=severity,
+                area="tool",
+                message=f"tool {tool.name!r}: {message}",
+                path=tool.file,
+                locator=locator,
+                fix=fix,
+                source=source,
+            )
+        )
 
     if not tool.docstring:
-        add("AGT040", "error", "no docstring",
+        add(
+            "AGT040",
+            "error",
+            "no docstring",
             "the docstring is the entire description the model gets; say what the tool does, "
             "when to call it, what each argument means and what comes back",
-            _SRC_FUNCTION_TOOL)
+            _SRC_FUNCTION_TOOL,
+        )
     else:
         if len(tool.docstring.strip()) < 40:
-            add("AGT041", "warn", "docstring is too short to disambiguate",
+            add(
+                "AGT041",
+                "warn",
+                "docstring is too short to disambiguate",
                 "an ambiguous description is the usual cause of the wrong tool being called",
-                _SRC_FUNCTION_DOC)
+                _SRC_FUNCTION_DOC,
+            )
         if tool.schema_params and not any(
             marker in tool.docstring for marker in ("Args:", "Arguments:", "Parameters:", ":param")
         ):
-            add("AGT042", "warn", "docstring does not document its arguments",
+            add(
+                "AGT042",
+                "warn",
+                "docstring does not document its arguments",
                 "add an Args: section; the model fills arguments from this text",
-                _SRC_FUNCTION_DOC)
+                _SRC_FUNCTION_DOC,
+            )
 
     for param in tool.schema_params:
         if not param.annotation:
-            add("AGT043", "error", f"parameter {param.name!r} has no type annotation",
+            add(
+                "AGT043",
+                "error",
+                f"parameter {param.name!r} has no type annotation",
                 "ADK builds the function declaration from the type hints; an unannotated "
                 "parameter gives the model nothing to validate against",
-                _SRC_FUNCTION_TOOL)
+                _SRC_FUNCTION_TOOL,
+            )
 
     if tool.raises:
-        add("AGT044", "warn", f"raises {', '.join(sorted(set(tool.raises)))} instead of returning an error",
-            "return a dict such as {\"status\": \"error\", \"error\": \"...\"}; a returned error "
+        add(
+            "AGT044",
+            "warn",
+            f"raises {', '.join(sorted(set(tool.raises)))} instead of returning an error",
+            'return a dict such as {"status": "error", "error": "..."}; a returned error '
             "becomes an observation the model can react to and correct, while an exception "
             "ends the invocation",
-            _SRC_FUNCTION_DOC)
+            _SRC_FUNCTION_DOC,
+        )
 
     returns_model = _annotation_is_model(tool.returns, models or {})
     # A streaming tool's annotation is the generator type; its yields are the
     # partial responses, so "not a dict" says nothing useful about it.
-    if not tool.returns_dict and not returns_model and tool.returns \
-            and not tool.is_streaming and not tool.returns.startswith(("str", "Str")):
-        add("AGT045", "info", f"returns {tool.returns}, not a dict",
+    if (
+        not tool.returns_dict
+        and not returns_model
+        and tool.returns
+        and not tool.is_streaming
+        and not tool.returns.startswith(("str", "Str"))
+    ):
+        add(
+            "AGT045",
+            "info",
+            f"returns {tool.returns}, not a dict",
             "a dict with a `status` key gives judges and groundedness checks something to read",
-            _SRC_FUNCTION_DOC)
+            _SRC_FUNCTION_DOC,
+        )
     elif tool.returns_dict and tool.dict_keys and "status" not in tool.dict_keys:
-        add("AGT046", "info", "returned dict has no `status` key",
+        add(
+            "AGT046",
+            "info",
+            "returned dict has no `status` key",
             "a status field makes success and failure explicit for the model and for rubric "
             "and groundedness metrics",
-            _SRC_FUNCTION_DOC)
+            _SRC_FUNCTION_DOC,
+        )
 
     if tool.large_return_chars > LARGE_TOOL_RETURN_CHARS:
-        add("AGT079", "warn",
+        add(
+            "AGT079",
+            "warn",
             f"returns a {tool.large_return_chars:,}-character string literal, which lands in "
             "the chat history and is re-sent with every later request",
             "return a short summary plus a reference instead: save the bulk as an artifact "
             "(`tool_context.save_artifact(...)`) and let the agent fetch it with "
             "`load_artifacts` when it needs it, or keep reference text in a skill resource",
-            "adk-docs: docs/artifacts/index.md; adk-python: tools/load_artifacts_tool.py")
+            "adk-docs: docs/artifacts/index.md; adk-python: tools/load_artifacts_tool.py",
+        )
 
     if tool.blocking_calls and not tool.is_async:
-        add("AGT047", "warn",
+        add(
+            "AGT047",
+            "warn",
             f"synchronous blocking call(s): {', '.join(sorted(set(tool.blocking_calls)))}",
             "a sync tool is awaited inline, so a blocking call freezes the whole run; make the "
             "tool async, or move the work off the event loop",
-            _SRC_FUNCTION_DOC)
+            _SRC_FUNCTION_DOC,
+        )
 
     return findings
 
@@ -3639,9 +4293,11 @@ STR_ENUM_BASES = frozenset({"StrEnum"})
 #: `str` methods an Enum member does not have (`name` and `value` it does).
 _STR_METHODS = frozenset(n for n in dir(str) if not n.startswith("_")) - {"name", "value"}
 ENUM_ARGS_COMMIT = "82fe029"
-_SRC_ENUM_ARGS = ("adk-python v2.14.0: tools/function_tool.py (_preprocess_args converts "
-                  "Enum-annotated arguments to members whatever FUNCTION_TOOL_ARG_VALIDATION "
-                  "says; 82fe029, 58332a2)")
+_SRC_ENUM_ARGS = (
+    "adk-python v2.14.0: tools/function_tool.py (_preprocess_args converts "
+    "Enum-annotated arguments to members whatever FUNCTION_TOOL_ARG_VALIDATION "
+    "says; 82fe029, 58332a2)"
+)
 
 
 def _enum_classes(trees: dict[str, ast.Module]) -> dict[str, str]:
@@ -3655,7 +4311,7 @@ def _enum_classes(trees: dict[str, ast.Module]) -> dict[str, str]:
             if isinstance(node, ast.ClassDef):
                 bases[node.name] = [b for b in (_name_of(base) for base in node.bases) if b]
     kinds: dict[str, str] = {}
-    for _ in range(4):                      # a short chain of project enums
+    for _ in range(4):  # a short chain of project enums
         for name, names in bases.items():
             if name in kinds:
                 continue
@@ -3689,8 +4345,11 @@ def _annotation_class(node: ast.expr | None) -> str | None:
     if isinstance(node, ast.Subscript) and _name_of(node.value) == "Optional":
         return _annotation_class(node.slice)
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
-        sides = [s for s in (node.left, node.right)
-                 if not (isinstance(s, ast.Constant) and s.value is None)]
+        sides = [
+            s
+            for s in (node.left, node.right)
+            if not (isinstance(s, ast.Constant) and s.value is None)
+        ]
         return _annotation_class(sides[0]) if len(sides) == 1 else None
     return None
 
@@ -3715,8 +4374,9 @@ def _string_collection(node: ast.AST | None, facts: ModuleFacts) -> bool:
     return False
 
 
-def _enum_param_uses(func: ast.AST, param: str, facts: ModuleFacts) -> tuple[list[tuple[int, str]],
-                                                                             list[tuple[int, str]]]:
+def _enum_param_uses(
+    func: ast.AST, param: str, facts: ModuleFacts
+) -> tuple[list[tuple[int, str]], list[tuple[int, str]]]:
     """(string uses that break on a member, renderings) of `param` in `func`."""
     breaking: list[tuple[int, str]] = []
     rendering: list[tuple[int, str]] = []
@@ -3724,50 +4384,106 @@ def _enum_param_uses(func: ast.AST, param: str, facts: ModuleFacts) -> tuple[lis
         if isinstance(node, ast.Compare):
             sides = [node.left, *node.comparators]
             for op, left, right in zip(node.ops, sides, sides[1:]):
-                pair = (left, right) if _is_param(left, param) else (
-                    (right, left) if _is_param(right, param) else None)
+                pair = (
+                    (left, right)
+                    if _is_param(left, param)
+                    else ((right, left) if _is_param(right, param) else None)
+                )
                 if pair is None:
                     continue
                 other = pair[1]
                 if isinstance(op, (ast.Eq, ast.NotEq, ast.Is, ast.IsNot)) and _str_const(other):
-                    breaking.append((node.lineno, f"`{param} {'==' if isinstance(op, (ast.Eq, ast.Is)) else '!='} "
-                                                  f"{other.value!r}` is always "
-                                                  f"{'False' if isinstance(op, (ast.Eq, ast.Is)) else 'True'}"))
-                elif (isinstance(op, (ast.In, ast.NotIn)) and pair[0] is left
-                      and _string_collection(right, facts)):
-                    breaking.append((node.lineno, f"`{param} in` a collection of strings is "
-                                                  "never true"))
+                    breaking.append(
+                        (
+                            node.lineno,
+                            (
+                                f"`{param} {'==' if isinstance(op, (ast.Eq, ast.Is)) else '!='} "
+                                f"{other.value!r}` is always "
+                                f"{'False' if isinstance(op, (ast.Eq, ast.Is)) else 'True'}"
+                            ),
+                        )
+                    )
+                elif (
+                    isinstance(op, (ast.In, ast.NotIn))
+                    and pair[0] is left
+                    and _string_collection(right, facts)
+                ):
+                    breaking.append(
+                        (node.lineno, (f"`{param} in` a collection of strings is never true"))
+                    )
         elif isinstance(node, ast.Call):
             func_name = _dotted(node.func)
-            if func_name in ("json.dumps", "dumps") and node.args and _is_param(node.args[0], param):
-                breaking.append((node.lineno, f"`json.dumps({param})` raises `TypeError: Object "
-                                              "of type ... is not JSON serializable`"))
-            elif (isinstance(node.func, ast.Attribute) and _is_param(node.func.value, param)
-                  and node.func.attr in _STR_METHODS):
-                breaking.append((node.lineno, f"`{param}.{node.func.attr}()` raises "
-                                              f"`AttributeError: ... has no attribute "
-                                              f"'{node.func.attr}'`"))
-            elif (isinstance(node.func, ast.Attribute) and node.func.attr == "get" and node.args
-                  and _is_param(node.args[0], param)
-                  and _string_collection(node.func.value, facts)):
-                breaking.append((node.lineno, f"`.get({param})` on a dict keyed by strings "
-                                              "returns the default"))
-            elif (_name_of(node.func) == "str" and isinstance(node.func, ast.Name)
-                  and node.args and _is_param(node.args[0], param)):
+            if (
+                func_name in ("json.dumps", "dumps")
+                and node.args
+                and _is_param(node.args[0], param)
+            ):
+                breaking.append(
+                    (
+                        node.lineno,
+                        (
+                            f"`json.dumps({param})` raises `TypeError: Object "
+                            "of type ... is not JSON serializable`"
+                        ),
+                    )
+                )
+            elif (
+                isinstance(node.func, ast.Attribute)
+                and _is_param(node.func.value, param)
+                and node.func.attr in _STR_METHODS
+            ):
+                breaking.append(
+                    (
+                        node.lineno,
+                        (
+                            f"`{param}.{node.func.attr}()` raises "
+                            f"`AttributeError: ... has no attribute "
+                            f"'{node.func.attr}'`"
+                        ),
+                    )
+                )
+            elif (
+                isinstance(node.func, ast.Attribute)
+                and node.func.attr == "get"
+                and node.args
+                and _is_param(node.args[0], param)
+                and _string_collection(node.func.value, facts)
+            ):
+                breaking.append(
+                    (
+                        node.lineno,
+                        (f"`.get({param})` on a dict keyed by strings returns the default"),
+                    )
+                )
+            elif (
+                _name_of(node.func) == "str"
+                and isinstance(node.func, ast.Name)
+                and node.args
+                and _is_param(node.args[0], param)
+            ):
                 rendering.append((node.lineno, f"`str({param})`"))
-        elif isinstance(node, ast.Subscript) and _is_param(node.slice, param) and isinstance(
-                node.ctx, ast.Load) and _string_collection(node.value, facts):
-            breaking.append((node.lineno, f"`[{param}]` on a dict keyed by strings raises "
-                                          "`KeyError`"))
+        elif (
+            isinstance(node, ast.Subscript)
+            and _is_param(node.slice, param)
+            and isinstance(node.ctx, ast.Load)
+            and _string_collection(node.value, facts)
+        ):
+            breaking.append(
+                (node.lineno, (f"`[{param}]` on a dict keyed by strings raises `KeyError`"))
+            )
         elif isinstance(node, ast.Match) and _is_param(node.subject, param):
             for case in node.cases:
                 values = [p for p in ast.walk(case.pattern) if isinstance(p, ast.MatchValue)]
                 if any(_str_const(v.value) for v in values):
-                    breaking.append((case.pattern.lineno, f"`case {_unparse(case.pattern)}:` "
-                                                          "never matches"))
+                    breaking.append(
+                        (case.pattern.lineno, (f"`case {_unparse(case.pattern)}:` never matches"))
+                    )
                     break
-        elif isinstance(node, ast.FormattedValue) and _is_param(node.value, param) and (
-                node.conversion in (-1, ord("s"))):
+        elif (
+            isinstance(node, ast.FormattedValue)
+            and _is_param(node.value, param)
+            and (node.conversion in (-1, ord("s")))
+        ):
             rendering.append((node.lineno, f"f-string `{{{param}}}`"))
     return breaking, rendering
 
@@ -3794,8 +4510,9 @@ def _parse_files(files: Iterable[str]) -> dict[str, ast.Module]:
     return trees
 
 
-def enum_tool_arg_findings(facts: ModuleFacts, *, adk_version: str | None = None,
-                           arg_validation: bool | None = None) -> list[Finding]:
+def enum_tool_arg_findings(
+    facts: ModuleFacts, *, adk_version: str | None = None, arg_validation: bool | None = None
+) -> list[Finding]:
     """AGT086: an Enum-annotated tool parameter used as if it were a string.
 
     2.14.0 (`82fe029`, `58332a2`) hands a `FunctionTool` the enum member for an
@@ -3809,8 +4526,11 @@ def enum_tool_arg_findings(facts: ModuleFacts, *, adk_version: str | None = None
     `Cls.MEMBER` instead of the value on any Enum but `StrEnum`: info.
     """
     bound = facts.bound_tool_names
-    tools = [t for name, t in sorted(facts.tools.items())
-             if t.file and (name in bound or facts.tools_unresolved)]
+    tools = [
+        t
+        for name, t in sorted(facts.tools.items())
+        if t.file and (name in bound or facts.tools_unresolved)
+    ]
     if not tools:
         return []
     trees = _parse_files(facts.files)
@@ -3818,14 +4538,24 @@ def enum_tool_arg_findings(facts: ModuleFacts, *, adk_version: str | None = None
     if not kinds:
         return []
     members_now = runner_at_least(adk_version, "2.14", unprobed=True) or bool(arg_validation)
-    runner = (f"runner {adk_version}" if adk_version is not None
-              else "runner not probed, so written for the 2.15 target")
+    runner = (
+        f"runner {adk_version}"
+        if adk_version is not None
+        else "runner not probed, so written for the 2.15 target"
+    )
     findings: list[Finding] = []
     for tool in tools:
         tree = trees.get(tool.file or "")
-        func = next((n for n in (tree.body if tree else [])
-                     if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
-                     and n.name == tool.name and n.lineno == tool.lineno), None)
+        func = next(
+            (
+                n
+                for n in (tree.body if tree else [])
+                if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+                and n.name == tool.name
+                and n.lineno == tool.lineno
+            ),
+            None,
+        )
         if func is None:
             continue
         for arg in [*func.args.args, *func.args.kwonlyargs]:
@@ -3840,61 +4570,90 @@ def enum_tool_arg_findings(facts: ModuleFacts, *, adk_version: str | None = None
                 # `(str, Enum)` members are strings: comparisons, lookups, str
                 # methods and json.dumps hold; only the rendering changes.
                 breaking = []
-            subject = (f"tool `{tool.name}` parameter `{arg.arg}: {cls}` "
-                       f"({'a (str, Enum)' if kind == 'str' else 'a plain Enum'})")
+            subject = (
+                f"tool `{tool.name}` parameter `{arg.arg}: {cls}` "
+                f"({'a (str, Enum)' if kind == 'str' else 'a plain Enum'})"
+            )
             if breaking:
                 uses = "; ".join(f"line {line}: {text}" for line, text in breaking)
                 if members_now:
                     why = runner
                     if arg_validation and not runner_at_least(adk_version, "2.14", unprobed=True):
                         why = f"{runner}, with ADK_ENABLE_FUNCTION_TOOL_ARG_VALIDATION set in .env"
-                    message = (f"{subject}: ADK 2.14.0 passes enum members, not strings "
-                               f"(`{ENUM_ARGS_COMMIT}`), so {uses} ({why})")
+                    message = (
+                        f"{subject}: ADK 2.14.0 passes enum members, not strings "
+                        f"(`{ENUM_ARGS_COMMIT}`), so {uses} ({why})"
+                    )
                     severity = "error"
                 else:
-                    message = (f"{subject}: {uses} once the argument is an enum member: "
-                               "members already arrive when FUNCTION_TOOL_ARG_VALIDATION is set; "
-                               f"2.14.0 makes it unconditional (`{ENUM_ARGS_COMMIT}`); {runner} "
-                               "still passes the string")
+                    message = (
+                        f"{subject}: {uses} once the argument is an enum member: "
+                        "members already arrive when FUNCTION_TOOL_ARG_VALIDATION is set; "
+                        f"2.14.0 makes it unconditional (`{ENUM_ARGS_COMMIT}`); {runner} "
+                        "still passes the string"
+                    )
                     severity = "info"
-                findings.append(Finding(
-                    id="AGT086", severity=severity, area="tools", message=message,
-                    path=tool.file, locator=f"line {breaking[0][0]}",
-                    fix=f"compare with the member (`{arg.arg} == {cls}.MEMBER`) or use "
-                        f"`{arg.arg}.value`, or make {cls} an `enum.StrEnum`; a value the "
-                        "model gets wrong still arrives as the raw string on 2.14.0 (logged "
-                        "\"is not a value of enum ...; passing it through unchanged.\"), so "
-                        "handle that case too",
-                    source=_SRC_ENUM_ARGS,
-                ))
+                findings.append(
+                    Finding(
+                        id="AGT086",
+                        severity=severity,
+                        area="tools",
+                        message=message,
+                        path=tool.file,
+                        locator=f"line {breaking[0][0]}",
+                        fix=(
+                            f"compare with the member (`{arg.arg} == {cls}.MEMBER`) or use "
+                            f"`{arg.arg}.value`, or make {cls} an `enum.StrEnum`; a value the "
+                            "model gets wrong still arrives as the raw string on 2.14.0 (logged "
+                            '"is not a value of enum ...; passing it through unchanged."), so '
+                            "handle that case too"
+                        ),
+                        source=_SRC_ENUM_ARGS,
+                    )
+                )
             elif rendering:
                 uses = ", ".join(f"{text} (line {line})" for line, text in rendering)
-                findings.append(Finding(
-                    id="AGT086", severity="info", area="tools",
-                    message=f"{subject}: {uses} renders `{cls}.MEMBER`, not the value, once the "
+                findings.append(
+                    Finding(
+                        id="AGT086",
+                        severity="info",
+                        area="tools",
+                        message=(
+                            f"{subject}: {uses} renders `{cls}.MEMBER`, not the value, once the "
                             "argument is an enum member (from 2.14.0, `"
                             f"{ENUM_ARGS_COMMIT}`; on 2.13.0 only with "
-                            f"FUNCTION_TOOL_ARG_VALIDATION); {runner}",
-                    path=tool.file, locator=f"line {rendering[0][0]}",
-                    fix=f"render `{arg.arg}.value`, or make {cls} an `enum.StrEnum`, which "
-                        "renders its value",
-                    source=_SRC_ENUM_ARGS,
-                ))
+                            f"FUNCTION_TOOL_ARG_VALIDATION); {runner}"
+                        ),
+                        path=tool.file,
+                        locator=f"line {rendering[0][0]}",
+                        fix=(
+                            f"render `{arg.arg}.value`, or make {cls} an `enum.StrEnum`, which "
+                            "renders its value"
+                        ),
+                        source=_SRC_ENUM_ARGS,
+                    )
+                )
     return findings
 
 
 #: Judge metrics that read the response through `get_text_from_content`,
 #: thought parts included, through 2.14.1 (`dd7161f7a`, in 2.15.0, skips them).
 THOUGHT_GRADED_METRICS = (
-    "final_response_match_v2", "rubric_based_final_response_quality_v1",
-    "rubric_based_tool_use_quality_v1", "rubric_based_multi_turn_trajectory_quality_v1",
-    "hallucinations_v1", "per_turn_user_simulator_quality_v1", "response_evaluation_score",
+    "final_response_match_v2",
+    "rubric_based_final_response_quality_v1",
+    "rubric_based_tool_use_quality_v1",
+    "rubric_based_multi_turn_trajectory_quality_v1",
+    "hallucinations_v1",
+    "per_turn_user_simulator_quality_v1",
+    "response_evaluation_score",
     "safety_v1",
 )
 THOUGHTS_COMMIT = "dd7161f7a"
-_SRC_THOUGHTS = ("adk-python v2.14.1 (`ae1265b13`): evaluation/llm_as_judge_utils.py (get_text_from_content "
-                 "joins every text part, thought=True included); v2.15.0 dd7161f7a skips "
-                 "thought parts; response_match_score skips them since 571670d9f (2.14.0)")
+_SRC_THOUGHTS = (
+    "adk-python v2.14.1 (`ae1265b13`): evaluation/llm_as_judge_utils.py (get_text_from_content "
+    "joins every text part, thought=True included); v2.15.0 dd7161f7a skips "
+    "thought parts; response_match_score skips them since 571670d9f (2.14.0)"
+)
 
 
 def _thought_sources(trees: dict[str, ast.Module]) -> list[tuple[str, str, int]]:
@@ -3907,20 +4666,30 @@ def _thought_sources(trees: dict[str, ast.Module]) -> list[tuple[str, str, int]]
                 continue
             name = _name_of(node.func)
             if name == "PlanReActPlanner":
-                found.append(("`PlanReActPlanner` (its reasoning is marked as thoughts)",
-                              file, node.lineno))
+                found.append(
+                    ("`PlanReActPlanner` (its reasoning is marked as thoughts)", file, node.lineno)
+                )
             elif name == "RemoteA2aAgent":
-                found.append(("a `RemoteA2aAgent` (in-progress remote messages are marked as "
-                              "thoughts)", file, node.lineno))
+                found.append(
+                    (
+                        ("a `RemoteA2aAgent` (in-progress remote messages are marked as thoughts)"),
+                        file,
+                        node.lineno,
+                    )
+                )
             for kw in node.keywords:
-                if kw.arg == "include_thoughts" and isinstance(kw.value, ast.Constant) and \
-                        kw.value.value is True:
+                if (
+                    kw.arg == "include_thoughts"
+                    and isinstance(kw.value, ast.Constant)
+                    and kw.value.value is True
+                ):
                     found.append(("`include_thoughts=True`", file, node.lineno))
     return sorted(set(found), key=lambda f: (f[1], f[2]))
 
 
-def thought_grading_findings(facts: ModuleFacts, configs: Iterable[Any] | None, *,
-                             adk_version: str | None = None) -> list[Finding]:
+def thought_grading_findings(
+    facts: ModuleFacts, configs: Iterable[Any] | None, *, adk_version: str | None = None
+) -> list[Finding]:
     """AGT087: thoughts in the response, graded by an LLM judge.
 
     `include_thoughts=True`, a `PlanReActPlanner` or a `RemoteA2aAgent` child
@@ -3955,53 +4724,80 @@ def thought_grading_findings(facts: ModuleFacts, configs: Iterable[Any] | None, 
         if metrics:
             graded.append((str(getattr(config, "path", "") or "eval config"), metrics))
     fixed = runner_at_least(adk_version, "2.15.0", unprobed=True)
-    runner = (f"runner {adk_version}" if adk_version is not None
-              else "runner not probed, so written for the 2.15 target")
-    unaffected = ("`response_match_score` (skips thoughts from 2.14.0) and the Vertex "
-                  "`multi_turn_task_success_v1` / `multi_turn_trajectory_quality_v1` / "
-                  "`multi_turn_tool_use_quality_v1` are unaffected")
-    fix = ("set `include_thoughts=False` for eval runs (a PlanReActPlanner or a remote A2A "
-           "agent cannot opt out: grade those with response_match_score or the Vertex "
-           f"multi_turn_* metrics), or upgrade to 2.15.0 (`{THOUGHTS_COMMIT}`)")
+    runner = (
+        f"runner {adk_version}"
+        if adk_version is not None
+        else "runner not probed, so written for the 2.15 target"
+    )
+    unaffected = (
+        "`response_match_score` (skips thoughts from 2.14.0) and the Vertex "
+        "`multi_turn_task_success_v1` / `multi_turn_trajectory_quality_v1` / "
+        "`multi_turn_tool_use_quality_v1` are unaffected"
+    )
+    fix = (
+        "set `include_thoughts=False` for eval runs (a PlanReActPlanner or a remote A2A "
+        "agent cannot opt out: grade those with response_match_score or the Vertex "
+        f"multi_turn_* metrics), or upgrade to 2.15.0 (`{THOUGHTS_COMMIT}`)"
+    )
     if not graded:
         if any_config:
             return []
-        return [Finding(
-            id="AGT087", severity="info", area="agent",
-            message=f"{what} ({where}) and no eval config yet: through ADK 2.14.1 the judge "
+        return [
+            Finding(
+                id="AGT087",
+                severity="info",
+                area="agent",
+                message=(
+                    f"{what} ({where}) and no eval config yet: through ADK 2.14.1 the judge "
                     f"metrics ({', '.join(THOUGHT_GRADED_METRICS)}) read the model's thoughts "
                     "as part of the answer, so its reasoning is graded with the reply (fixed "
-                    f"in 2.15.0, `{THOUGHTS_COMMIT}`); {unaffected}",
-            path=first[1], locator=f"line {first[2]}",
-            fix="when you add a config with one of those metrics, " + fix,
-            source=_SRC_THOUGHTS,
-        )]
+                    f"in 2.15.0, `{THOUGHTS_COMMIT}`); {unaffected}"
+                ),
+                path=first[1],
+                locator=f"line {first[2]}",
+                fix="when you add a config with one of those metrics, " + fix,
+                source=_SRC_THOUGHTS,
+            )
+        ]
     findings: list[Finding] = []
     for path, metrics in graded:
         names = ", ".join(metrics)
         if fixed:
-            findings.append(Finding(
-                id="AGT087", severity="info", area="agent",
-                message=f"{what} ({where}) and {Path(path).name} grades with {names}: through "
+            findings.append(
+                Finding(
+                    id="AGT087",
+                    severity="info",
+                    area="agent",
+                    message=(
+                        f"{what} ({where}) and {Path(path).name} grades with {names}: through "
                         "ADK 2.14.1 these judges read the model's thoughts as part of the "
                         f"answer; 2.15.0 and later (`{THOUGHTS_COMMIT}`) skip thought parts, "
-                        f"so nothing is graded twice ({runner})",
-                path=first[1], locator=f"line {first[2]}",
-                fix="nothing to change on a runner with the fix; on 2.14.1 or earlier, "
-                    + fix,
-                source=_SRC_THOUGHTS,
-            ))
+                        f"so nothing is graded twice ({runner})"
+                    ),
+                    path=first[1],
+                    locator=f"line {first[2]}",
+                    fix="nothing to change on a runner with the fix; on 2.14.1 or earlier, " + fix,
+                    source=_SRC_THOUGHTS,
+                )
+            )
             continue
-        findings.append(Finding(
-            id="AGT087", severity="warn", area="agent",
-            message=f"{what} ({where}) and {Path(path).name} grades with {names}: through ADK "
+        findings.append(
+            Finding(
+                id="AGT087",
+                severity="warn",
+                area="agent",
+                message=(
+                    f"{what} ({where}) and {Path(path).name} grades with {names}: through ADK "
                     "2.14.1 the judge reads the model's thoughts as part of the answer, so its "
                     "reasoning is graded with the reply and can pass or fail the case (fixed "
-                    f"in 2.15.0, `{THOUGHTS_COMMIT}`; {runner}); {unaffected}",
-            path=first[1], locator=f"line {first[2]}",
-            fix=fix,
-            source=_SRC_THOUGHTS,
-        ))
+                    f"in 2.15.0, `{THOUGHTS_COMMIT}`; {runner}); {unaffected}"
+                ),
+                path=first[1],
+                locator=f"line {first[2]}",
+                fix=fix,
+                source=_SRC_THOUGHTS,
+            )
+        )
     return findings
 
 
@@ -4012,11 +4808,14 @@ _BUG_REFERENCE = re.compile(
     r"|https?://\S*(?:/issues?/|/bugs?/|issuetracker\.|crbug\.com|/browse/|show_bug)\S*",
 )
 #: A bare `TODO:` / `FIXME:` line (bullets and comment marks allowed in front).
-_BARE_MARKER = re.compile(r"^[\s>*#/\-]*(?:TODO|FIXME)\s*:", re.M)
-_SRC_DISTRACTION = ("Google Developers Blog, \"Agent Distraction\" (2026-11-06, "
-                    "https://developers.googleblog.com/agent-distraction/)")
-STALE_MARKER_FIX = ("resolve or delete; stale task markers in text the agent reads send it on "
-                    "detours")
+_BARE_MARKER = re.compile(r"^[\s>*#/\-]*(?:TODO|FIXME)\s*:", re.MULTILINE)
+_SRC_DISTRACTION = (
+    'Google Developers Blog, "Agent Distraction" (2026-11-06, '
+    "https://developers.googleblog.com/agent-distraction/)"
+)
+STALE_MARKER_FIX = (
+    "resolve or delete; stale task markers in text the agent reads send it on detours"
+)
 
 
 def stale_marker_lines(text: str | None, *, bare: bool) -> list[tuple[int, str]]:
@@ -4026,9 +4825,12 @@ def stale_marker_lines(text: str | None, *, bare: bool) -> list[tuple[int, str]]
     hits: list[tuple[int, str]] = []
     for number, line in enumerate((text or "").splitlines(), 1):
         marker = _TASK_MARKER.search(line)
-        if marker and _BUG_REFERENCE.search(line, marker.start()):
-            hits.append((number, line.strip()))
-        elif bare and _BARE_MARKER.match(line):
+        if (
+            marker
+            and _BUG_REFERENCE.search(line, marker.start())
+            or bare
+            and _BARE_MARKER.match(line)
+        ):
             hits.append((number, line.strip()))
     return hits
 
@@ -4063,22 +4865,34 @@ def stale_marker_findings(facts: ModuleFacts) -> list[Finding]:
         if key in seen:
             return
         seen.add(key)
-        findings.append(Finding(
-            id="AGT088", severity="info", area="context",
-            message=f"{what} holds a stale task marker: `{snippet[:120]}`; an agent that reads "
+        findings.append(
+            Finding(
+                id="AGT088",
+                severity="info",
+                area="context",
+                message=(
+                    f"{what} holds a stale task marker: `{snippet[:120]}`; an agent that reads "
                     "it can go looking for the ticket or the code it names instead of doing "
-                    "the task (Agent Distraction)",
-            path=path, locator=f"line {line}",
-            fix=STALE_MARKER_FIX,
-            source=_SRC_DISTRACTION,
-        ))
+                    "the task (Agent Distraction)"
+                ),
+                path=path,
+                locator=f"line {line}",
+                fix=STALE_MARKER_FIX,
+                source=_SRC_DISTRACTION,
+            )
+        )
 
     for agent in facts.agents:
         for text in (agent.static_instruction_text, agent.instruction_text):
             for _, snippet in stale_marker_lines(text, bare=True):
                 spot = _locate_line(snippet, [f for f in [agent.file, *facts.files] if f])
                 path, line = spot if spot else (agent.file, agent.lineno)
-                add(path, line, snippet, f"the instruction of {agent.name or agent.var or 'an agent'!r}")
+                add(
+                    path,
+                    line,
+                    snippet,
+                    f"the instruction of {agent.name or agent.var or 'an agent'!r}",
+                )
     for skill in facts.skills:
         label = f"skill {skill.name or '?'!r}"
         if skill.source == "dir" and skill.path:
@@ -4093,8 +4907,7 @@ def stale_marker_findings(facts: ModuleFacts) -> list[Finding]:
                 except (OSError, UnicodeDecodeError):
                     continue
                 for line, snippet in stale_marker_lines(text, bare=False):
-                    add(str(file), line, snippet,
-                        f"{label} ({file.relative_to(directory)})")
+                    add(str(file), line, snippet, f"{label} ({file.relative_to(directory)})")
         elif skill.instructions:
             for _, snippet in stale_marker_lines(skill.instructions, bare=False):
                 spot = _locate_line(snippet, [f for f in [skill.file, *facts.files] if f])
@@ -4115,12 +4928,15 @@ def confirmation_gated_tools(facts: ModuleFacts | None) -> set[str]:
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call) or _name_of(node.func) != "FunctionTool":
                 continue
-            gate = next((kw.value for kw in node.keywords if kw.arg == "require_confirmation"),
-                        None)
+            gate = next(
+                (kw.value for kw in node.keywords if kw.arg == "require_confirmation"), None
+            )
             if not (isinstance(gate, ast.Constant) and gate.value is True):
                 continue
-            func = next((kw.value for kw in node.keywords if kw.arg == "func"),
-                        node.args[0] if node.args else None)
+            func = next(
+                (kw.value for kw in node.keywords if kw.arg == "func"),
+                node.args[0] if node.args else None,
+            )
             name = _name_of(func) if isinstance(func, (ast.Name, ast.Attribute)) else None
             if name:
                 names.add(name)
@@ -4137,21 +4953,25 @@ def confirmation_gated_tools(facts: ModuleFacts | None) -> set[str]:
 #: server, and nothing is sent by default.
 MCP_PROMPT_ARGUMENTS_COMMIT = "889ddd313"
 MCP_PROMPT_ARGUMENTS_SINCE = "2.15.0"
-_SRC_MCP_PROMPT_ARGUMENTS = (f"adk-python `{MCP_PROMPT_ARGUMENTS_COMMIT}` "
-                             "(`agents/mcp_instruction_provider.py`)")
+_SRC_MCP_PROMPT_ARGUMENTS = (
+    f"adk-python `{MCP_PROMPT_ARGUMENTS_COMMIT}` (`agents/mcp_instruction_provider.py`)"
+)
 MCP_PROMPT_ARGUMENTS_MESSAGE = (
     "`McpInstructionProvider` without `arguments=`: from ADK 2.15.0 the provider no longer "
     "fills prompt arguments from `session.state` (`889ddd313`); a prompt that declares "
     "arguments gets none, and ADK raises nothing — the MCP server decides. Pass "
     "`arguments=` (a mapping, or a callable over `ReadonlyContext`) when the prompt "
-    "declares any.")
+    "declares any."
+)
 MCP_PROMPT_ARGUMENTS_FIX = (
     "Add `arguments={...}` or `arguments=lambda ctx: {...}` naming the prompt's declared "
-    "arguments; prompts without arguments need nothing.")
+    "arguments; prompts without arguments need nothing."
+)
 
 
-def mcp_prompt_argument_findings(facts: ModuleFacts, *,
-                                 adk_version: str | None = None) -> list[Finding]:
+def mcp_prompt_argument_findings(
+    facts: ModuleFacts, *, adk_version: str | None = None
+) -> list[Finding]:
     """AGT089 (info): `McpInstructionProvider(...)` built without `arguments=`.
 
     2.9.2 through 2.14.1 list the prompt and fill every declared argument from
@@ -4171,19 +4991,29 @@ def mcp_prompt_argument_findings(facts: ModuleFacts, *,
             if not isinstance(node, ast.Call):
                 continue
             func = node.func
-            name = func.id if isinstance(func, ast.Name) else \
-                func.attr if isinstance(func, ast.Attribute) else None
+            name = (
+                func.id
+                if isinstance(func, ast.Name)
+                else func.attr
+                if isinstance(func, ast.Attribute)
+                else None
+            )
             if name != "McpInstructionProvider":
                 continue
             if any(kw.arg in ("arguments", None) for kw in node.keywords):
                 continue
-            findings.append(Finding(
-                id="AGT089", severity="info", area="tools",
-                message=MCP_PROMPT_ARGUMENTS_MESSAGE,
-                path=file, locator=f"line {node.lineno}",
-                fix=MCP_PROMPT_ARGUMENTS_FIX,
-                source=_SRC_MCP_PROMPT_ARGUMENTS,
-            ))
+            findings.append(
+                Finding(
+                    id="AGT089",
+                    severity="info",
+                    area="tools",
+                    message=MCP_PROMPT_ARGUMENTS_MESSAGE,
+                    path=file,
+                    locator=f"line {node.lineno}",
+                    fix=MCP_PROMPT_ARGUMENTS_FIX,
+                    source=_SRC_MCP_PROMPT_ARGUMENTS,
+                )
+            )
     return sorted(findings, key=lambda f: (f.path or "", int((f.locator or "line 0").split()[-1])))
 
 
@@ -4202,25 +5032,32 @@ CLAUDE_SAMPLING_COMMIT = "debf43da4"
 CLAUDE_SAMPLING_MAIN_COMMIT = "1c384506e"
 CLAUDE_SAMPLING_SINCE = "2.15.1"
 CLAUDE_MODEL_CLASSES = ("Claude", "AnthropicLlm")
-_SRC_CLAUDE_SAMPLING = (f"adk-python `{CLAUDE_SAMPLING_COMMIT}` (2.15.1; main "
-                        f"`{CLAUDE_SAMPLING_MAIN_COMMIT}`): `models/anthropic_llm.py` "
-                        "(`_build_anthropic_kwargs`, `_client_rejects_sampling`)")
+_SRC_CLAUDE_SAMPLING = (
+    f"adk-python `{CLAUDE_SAMPLING_COMMIT}` (2.15.1; main "
+    f"`{CLAUDE_SAMPLING_MAIN_COMMIT}`): `models/anthropic_llm.py` "
+    "(`_build_anthropic_kwargs`, `_client_rejects_sampling`)"
+)
 CLAUDE_SAMPLING_REMOVED_WARNING = (
     "Sampling parameters (temperature, top_p, top_k) are ignored because Claude API "
-    "version 2026-10-21 removed them.")
+    "version 2026-10-21 removed them."
+)
 CLAUDE_SAMPLING_THINKING_WARNING = (
     "Sampling parameters (temperature, top_p, top_k) are ignored because thinking/effort "
-    "is enabled.")
+    "is enabled."
+)
 CLAUDE_SAMPLING_ERROR_FIX = (
     "upgrade to 2.15.1 or remove the sampling fields (or pin `anthropic<1`); steer Claude "
-    "with the instruction, or with `AnthropicGenerateContentConfig(effort=...)`, instead")
+    "with the instruction, or with `AnthropicGenerateContentConfig(effort=...)`, instead"
+)
 CLAUDE_SAMPLING_WARN_FIX = (
     "remove the fields (they are ignored) or pin an API version before 2026-10-21 on your "
     "own `AsyncAnthropic` client if the model must sample: `AnthropicLlm(model=..., "
-    "client=AsyncAnthropic(default_headers={\"anthropic-version\": \"2023-06-01\"}))`; "
-    "`Claude` on Vertex AI follows the SDK major only, so it samples only with `anthropic<2`")
+    'client=AsyncAnthropic(default_headers={"anthropic-version": "2023-06-01"}))`; '
+    "`Claude` on Vertex AI follows the SDK major only, so it samples only with `anthropic<2`"
+)
 CLAUDE_SAMPLING_INFO_FIX = (
-    "remove the sampling fields: with thinking or effort on, ADK never sends them to Claude")
+    "remove the sampling fields: with thinking or effort on, ADK never sends them to Claude"
+)
 
 
 def _claude_model(agent: AgentSpec) -> str | None:
@@ -4242,8 +5079,9 @@ def _claude_model(agent: AgentSpec) -> str | None:
     return None
 
 
-def claude_sampling_findings(facts: ModuleFacts, *,
-                             adk_version: str | None = None) -> list[Finding]:
+def claude_sampling_findings(
+    facts: ModuleFacts, *, adk_version: str | None = None
+) -> list[Finding]:
     """AGT090: `temperature` / `top_p` / `top_k` on a Claude model.
 
     2.15.0 and every older 2.x pass them as `messages.create` keywords, which
@@ -4265,32 +5103,49 @@ def claude_sampling_findings(facts: ModuleFacts, *,
         model = _claude_model(agent)
         if model is None:
             continue
-        who = f"{agent.call} {agent.name!r}" if agent.name else f"{agent.call}({agent.var or 'inline'})"
+        who = (
+            f"{agent.call} {agent.name!r}"
+            if agent.name
+            else f"{agent.call}({agent.var or 'inline'})"
+        )
         fields = ", ".join(f"`{name}`" for name in agent.gcc_sampling)
         first = agent.gcc_sampling[0]
         head = f"{who}: `generate_content_config` sets {fields} on the Claude model {model}"
         if agent.gcc_reasoning:
             severity, fix = "info", CLAUDE_SAMPLING_INFO_FIX
-            message = (f"{head} with {agent.gcc_reasoning} also set: every ADK version "
-                       f"drops them with `UserWarning: {CLAUDE_SAMPLING_THINKING_WARNING}`, "
-                       "so they do nothing")
+            message = (
+                f"{head} with {agent.gcc_reasoning} also set: every ADK version "
+                f"drops them with `UserWarning: {CLAUDE_SAMPLING_THINKING_WARNING}`, "
+                "so they do nothing"
+            )
         elif not fixed:
             severity, fix = "error", CLAUDE_SAMPLING_ERROR_FIX
-            message = (f"{head}: on ADK {adk_version}, with anthropic 1.0 or later installed, "
-                       "which a fresh install gets, every request raises `TypeError: "
-                       f"AsyncMessages.create() got an unexpected keyword argument '{first}'` "
-                       f"(2.15.1 fixes it, `{CLAUDE_SAMPLING_COMMIT}`); only anthropic 0.x "
-                       "still accepts them")
+            message = (
+                f"{head}: on ADK {adk_version}, with anthropic 1.0 or later installed, "
+                "which a fresh install gets, every request raises `TypeError: "
+                f"AsyncMessages.create() got an unexpected keyword argument '{first}'` "
+                f"(2.15.1 fixes it, `{CLAUDE_SAMPLING_COMMIT}`); only anthropic 0.x "
+                "still accepts them"
+            )
         else:
             severity, fix = "warn", CLAUDE_SAMPLING_WARN_FIX
-            message = (f"{head}: from ADK 2.15.1 (`{CLAUDE_SAMPLING_COMMIT}`) they are dropped "
-                       f"with `UserWarning: {CLAUDE_SAMPLING_REMOVED_WARNING}` on anthropic 2.x "
-                       "or an `anthropic-version` of 2026-10-21 or later, so a `temperature=0` "
-                       "set for reproducible evals does nothing; on older SDK/API versions "
-                       f"they are sent through `extra_body` ({runner})")
-        findings.append(Finding(
-            id="AGT090", severity=severity, area="models", message=message,
-            path=agent.file, locator=f"line {agent.lineno}", fix=fix,
-            source=_SRC_CLAUDE_SAMPLING,
-        ))
+            message = (
+                f"{head}: from ADK 2.15.1 (`{CLAUDE_SAMPLING_COMMIT}`) they are dropped "
+                f"with `UserWarning: {CLAUDE_SAMPLING_REMOVED_WARNING}` on anthropic 2.x "
+                "or an `anthropic-version` of 2026-10-21 or later, so a `temperature=0` "
+                "set for reproducible evals does nothing; on older SDK/API versions "
+                f"they are sent through `extra_body` ({runner})"
+            )
+        findings.append(
+            Finding(
+                id="AGT090",
+                severity=severity,
+                area="models",
+                message=message,
+                path=agent.file,
+                locator=f"line {agent.lineno}",
+                fix=fix,
+                source=_SRC_CLAUDE_SAMPLING,
+            )
+        )
     return sorted(findings, key=lambda f: (f.path or "", int((f.locator or "line 0").split()[-1])))

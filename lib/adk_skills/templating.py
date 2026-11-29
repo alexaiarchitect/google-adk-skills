@@ -10,9 +10,10 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass, field, asdict
+from collections.abc import Iterable
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 PLACEHOLDER = re.compile(r"\{\{\s*([A-Z0-9_]+)\s*\}\}")
 
@@ -50,7 +51,7 @@ def placeholders(text: str) -> set[str]:
 class WriteItem:
     path: str
     content: str
-    action: str = "create"        # create | overwrite | merge | skip
+    action: str = "create"  # create | overwrite | merge | skip
     reason: str | None = None
 
     @property
@@ -71,12 +72,18 @@ class WritePlan:
     items: list[WriteItem] = field(default_factory=list)
     blocked: list[dict[str, str]] = field(default_factory=list)
 
-    def add(self, path: Path | str, content: str, *, force: bool = False, reason: str | None = None) -> WriteItem:
+    def add(
+        self, path: Path | str, content: str, *, force: bool = False, reason: str | None = None
+    ) -> WriteItem:
         target = Path(path)
         if target.exists():
             if not force:
-                item = WriteItem(str(target), content, action="skip",
-                                 reason=reason or "file exists; pass --force to replace")
+                item = WriteItem(
+                    str(target),
+                    content,
+                    action="skip",
+                    reason=reason or "file exists; pass --force to replace",
+                )
                 self.items.append(item)
                 return item
             item = WriteItem(str(target), content, action="overwrite", reason=reason)
@@ -113,7 +120,9 @@ class WritePlan:
         if not self.items:
             lines.append("- (nothing to write)")
         for item in self.items:
-            verb = {"create": "create", "overwrite": "replace", "merge": "update", "skip": "skip"}[item.action]
+            verb = {"create": "create", "overwrite": "replace", "merge": "update", "skip": "skip"}[
+                item.action
+            ]
             lines.append(f"- **{verb}** `{item.path}` ({item.bytes_len} bytes)")
             if item.reason:
                 lines.append(f"  - {item.reason}")

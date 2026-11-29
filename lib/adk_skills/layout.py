@@ -29,15 +29,30 @@ from __future__ import annotations
 import ast
 import keyword
 import re
-from dataclasses import dataclass, field, asdict
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
 # Directories never worth walking into when hunting for eval files.
 SKIP_DIRS = {
-    ".git", ".hg", ".svn", ".venv", "venv", "env", "__pycache__", ".adk",
-    "node_modules", ".mypy_cache", ".pytest_cache", ".ruff_cache", "dist",
-    "build", ".tox", "site-packages", ".idea", ".claude",
+    ".git",
+    ".hg",
+    ".svn",
+    ".venv",
+    "venv",
+    "env",
+    "__pycache__",
+    ".adk",
+    "node_modules",
+    ".mypy_cache",
+    ".pytest_cache",
+    ".ruff_cache",
+    "dist",
+    "build",
+    ".tox",
+    "site-packages",
+    ".idea",
+    ".claude",
 }
 
 EVALSET_SUFFIXES = (".evalset.json", ".test.json")
@@ -58,8 +73,10 @@ APP_NAME_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_-]*$")
 #: 2.13.0, 2.14.0 and main). Hyphens, dots, spaces and non-ASCII letters fail it;
 #: keywords and names starting with a digit pass.
 LOADER_NAME_RE = re.compile(r"^[a-zA-Z0-9_]+$")
-_SRC_LOADER_NAME = ("adk-python v2.14.0: cli/utils/agent_loader.py (_validate_agent_name); "
-                    "v2.14.0 3655990f6: cli/cli_create.py")
+_SRC_LOADER_NAME = (
+    "adk-python v2.14.0: cli/utils/agent_loader.py (_validate_agent_name); "
+    "v2.14.0 3655990f6: cli/cli_create.py"
+)
 
 
 @dataclass
@@ -171,39 +188,55 @@ class LayoutInfo:
         if not LOADER_NAME_RE.match(name):
             suggestion = re.sub(r"[^a-zA-Z0-9_]", "_", name)
             return {
-                "id": "ENV015", "severity": "error", "area": "layout",
+                "id": "ENV015",
+                "severity": "error",
+                "area": "layout",
                 "message": (
                     f"`adk` cannot load the app {kind} {name!r}: AgentLoader accepts only "
-                    f"letters, digits and underscores and stops with \"ValueError: Invalid "
+                    f'letters, digits and underscores and stops with "ValueError: Invalid '
                     f"agent name: {name!r}. Agent names must be valid Python identifiers "
-                    f"(letters, digits, and underscores only).\" on 2.9.2 through 2.14.1 "
+                    f'(letters, digits, and underscores only)." on 2.9.2 through 2.14.1 '
                     f"(`adk create` on 2.13.0 still writes such a directory; 2.14.0 refuses "
-                    f"the name: \"Invalid agent name {name!r}: must be a valid Python "
-                    f"identifier\")"),
+                    f'the name: "Invalid agent name {name!r}: must be a valid Python '
+                    f'identifier")'
+                ),
                 "path": self.agent_dir or self.agent_module_file,
-                "fix": (f"rename the {kind} to a Python identifier such as {suggestion!r} "
-                        "and every reference to the old name: `session_input.app_name` in "
-                        "the evalsets (unless an `App(name=...)` decides it), pytest "
-                        "`agent_module` paths, and `adk run` / `adk eval` commands in "
-                        "scripts and CI"),
+                "fix": (
+                    f"rename the {kind} to a Python identifier such as {suggestion!r} "
+                    "and every reference to the old name: `session_input.app_name` in "
+                    "the evalsets (unless an `App(name=...)` decides it), pytest "
+                    "`agent_module` paths, and `adk run` / `adk eval` commands in "
+                    "scripts and CI"
+                ),
                 "source": _SRC_LOADER_NAME,
             }
         if name.isidentifier() and not keyword.iskeyword(name):
             return None
-        why = "a Python keyword" if keyword.iskeyword(name) else (
-            "not a Python identifier (it starts with a digit)" if name[0].isdigit()
-            else "not a Python identifier")
+        why = (
+            "a Python keyword"
+            if keyword.iskeyword(name)
+            else (
+                "not a Python identifier (it starts with a digit)"
+                if name[0].isdigit()
+                else "not a Python identifier"
+            )
+        )
         return {
-            "id": "ENV015", "severity": "info", "area": "layout",
+            "id": "ENV015",
+            "severity": "info",
+            "area": "layout",
             "message": (
                 f"app {kind} {name!r} is {why}: it loads today (AgentLoader checks only "
                 "letters, digits and underscores), but `adk create` from 2.14.0 "
-                "(`3655990f6`) refuses such a name (\"must be a valid Python identifier ... "
-                "and cannot be a Python keyword\"), and `adk create` on 2.13.0 checks nothing, "
-                "which is how directories `adk run` cannot load get written"),
+                '(`3655990f6`) refuses such a name ("must be a valid Python identifier ... '
+                'and cannot be a Python keyword"), and `adk create` on 2.13.0 checks nothing, '
+                "which is how directories `adk run` cannot load get written"
+            ),
             "path": self.agent_dir or self.agent_module_file,
-            "fix": (f"rename the {kind} to a plain identifier (for example {name + '_agent'!r}) "
-                    "when convenient, with every `app_name` and evalset reference to it"),
+            "fix": (
+                f"rename the {kind} to a plain identifier (for example {name + '_agent'!r}) "
+                "when convenient, with every `app_name` and evalset reference to it"
+            ),
             "source": _SRC_LOADER_NAME,
         }
 
@@ -232,6 +265,7 @@ class LayoutInfo:
 # ---------------------------------------------------------------------------
 # static export scanning
 # ---------------------------------------------------------------------------
+
 
 def _literal(node: ast.AST) -> Any:
     try:
@@ -332,8 +366,10 @@ def _app_name_kwarg(call: ast.AST) -> str | None:
 def _module_exports_app(tree: ast.Module) -> bool:
     """Is there a module-level `app = ...` of any kind?"""
     for node in tree.body:
-        targets = node.targets if isinstance(node, ast.Assign) else (
-            [node.target] if isinstance(node, ast.AnnAssign) else []
+        targets = (
+            node.targets
+            if isinstance(node, ast.Assign)
+            else ([node.target] if isinstance(node, ast.AnnAssign) else [])
         )
         if any(isinstance(t, ast.Name) and t.id == "app" for t in targets):
             return True
@@ -343,6 +379,7 @@ def _module_exports_app(tree: ast.Module) -> bool:
 # ---------------------------------------------------------------------------
 # file discovery
 # ---------------------------------------------------------------------------
+
 
 def _walk(root: Path, *, max_depth: int = 6, enter: frozenset[str] = frozenset()):
     """Yield files under `root`, skipping vendor/cache directories.
@@ -397,8 +434,11 @@ def _classify_eval_files(root: Path, info: LayoutInfo) -> None:
             info.env_files.append(rel)
         elif name == "spec.yaml" and file.parent.name != "evalsets":
             info.conformance_dirs.append(str(file.parent))
-        elif name.startswith("test_") and name.endswith(".py") \
-                and _has_eval_component(file, resolved_root):
+        elif (
+            name.startswith("test_")
+            and name.endswith(".py")
+            and _has_eval_component(file, resolved_root)
+        ):
             info.pytest_eval_files.append(rel)
     info.eval_dirs = sorted(eval_dirs)
     info.evalsets.sort()
@@ -427,6 +467,7 @@ def _has_eval_component(file: Path, root: Path) -> bool:
 # ---------------------------------------------------------------------------
 # layout detection
 # ---------------------------------------------------------------------------
+
 
 def _agent_entry_file(directory: Path) -> tuple[Path, str] | None:
     """Return (file, module_suffix) for a directory the loader would accept."""
@@ -545,7 +586,8 @@ def detect_layout(path: Path | str) -> LayoutInfo:
         if style == "src":
             info.notes.append(
                 f"src layout: the agent package is src/{agent_dir.name}; `adk` commands take "
-                f"src/ as the agents dir and {agent_dir.name!r} as the app name")
+                f"src/ as the agents dir and {agent_dir.name!r} as the app name"
+            )
         _classify_eval_files(resolved, info)
         _note_agents_cli_datasets(resolved, info)
         _collect_workflow_files(info, agent_dir)
@@ -558,9 +600,7 @@ def detect_layout(path: Path | str) -> LayoutInfo:
         # package is `app/`), so walk rather than listing one level.
         info.sibling_agents = [p for p in find_agent_dirs(resolved) if p != str(resolved)]
         _classify_eval_files(resolved, info)
-        info.notes.append(
-            f"{len(candidates)} agents found; pick one before running eval commands"
-        )
+        info.notes.append(f"{len(candidates)} agents found; pick one before running eval commands")
         return info
 
     # Nothing loadable: still report eval files so skills can explain.
@@ -570,7 +610,7 @@ def detect_layout(path: Path | str) -> LayoutInfo:
     return info
 
 
-_MANIFEST_AGENT_DIR = re.compile(r"^agent_directory:\s*['\"]?([^'\"\s#]+)", re.M)
+_MANIFEST_AGENT_DIR = re.compile(r"^agent_directory:\s*['\"]?([^'\"\s#]+)", re.MULTILINE)
 
 
 def _src_layout_package(root: Path, src: Path) -> Path | None:
@@ -591,9 +631,11 @@ def _src_layout_package(root: Path, src: Path) -> Path | None:
             named = (root / match.group(1)).resolve()
             if named.parent == src.resolve() and is_agent_dir(named):
                 return named
-    packages = [child for child in sorted(src.iterdir())
-                if child.is_dir() and child.name not in SKIP_DIRS
-                and (child / "agent.py").is_file()]
+    packages = [
+        child
+        for child in sorted(src.iterdir())
+        if child.is_dir() and child.name not in SKIP_DIRS and (child / "agent.py").is_file()
+    ]
     return packages[0] if len(packages) == 1 else None
 
 
@@ -604,13 +646,17 @@ def _note_agents_cli_datasets(root: Path, info: LayoutInfo) -> None:
         return
     info.agents_cli_datasets = sorted(str(p) for p in datasets.glob("*.json"))
     info.agents_cli_configs = sorted(
-        str(p) for pattern in ("eval_config*.yaml", "eval_config*.yml")
-        for p in (root / "tests" / "eval").glob(pattern))
+        str(p)
+        for pattern in ("eval_config*.yaml", "eval_config*.yml")
+        for p in (root / "tests" / "eval").glob(pattern)
+    )
     if info.agents_cli_datasets:
         names = [Path(p).name for p in info.agents_cli_configs]
         if len(names) > 1:
-            graded = (f"graded by `agents-cli eval` with one of {len(names)} configs: "
-                      f"{', '.join('tests/eval/' + n for n in names)}")
+            graded = (
+                f"graded by `agents-cli eval` with one of {len(names)} configs: "
+                f"{', '.join('tests/eval/' + n for n in names)}"
+            )
         elif names:
             graded = f"graded by `agents-cli eval` with tests/eval/{names[0]}"
         else:
@@ -618,7 +664,8 @@ def _note_agents_cli_datasets(root: Path, info: LayoutInfo) -> None:
         info.notes.append(
             f"{len(info.agents_cli_datasets)} agents-cli eval dataset(s) under "
             f"tests/eval/datasets ({graded}): not ADK evalsets, so `adk eval` and this "
-            "plugin's evalset tools do not read them")
+            "plugin's evalset tools do not read them"
+        )
 
 
 def _fill_agent_dir(info: LayoutInfo, agent_dir: Path, entry: tuple[Path, str]) -> None:

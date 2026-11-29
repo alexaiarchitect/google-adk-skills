@@ -9,7 +9,6 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
 from adk_skills.yaml_subset import loads
 
 LINT = "skills/agent-review/scripts/lint_agent.py"
@@ -23,18 +22,36 @@ SKILLS = sorted(p.name for p in (PLUGIN_ROOT / "skills").iterdir() if p.is_dir()
 #: The keys Claude Code 2.1.318 accepts in prompt.md frontmatter (any other key
 #: fails the case at load: `unknown frontmatter key`).
 PROMPT_KEYS = {
-    "schema_version", "name", "description", "tags", "plugins", "runs", "expected_outcome",
-    "model", "max_turns", "timeout_seconds", "allowed_tools", "disallowed_tools",
-    "artifact_publish", "growthbook_overrides", "append_system_prompt", "env",
+    "schema_version",
+    "name",
+    "description",
+    "tags",
+    "plugins",
+    "runs",
+    "expected_outcome",
+    "model",
+    "max_turns",
+    "timeout_seconds",
+    "allowed_tools",
+    "disallowed_tools",
+    "artifact_publish",
+    "growthbook_overrides",
+    "append_system_prompt",
+    "env",
 }
 
 #: The one skill each case must fire.
 EXPECTED_SKILL = {
-    "agent-review-drift": "agent-review", "analyze-results": "eval-analyze",
-    "ci-setup": "eval-ci", "create-edge-cases": "eval-create",
-    "criteria-choice": "eval-criteria", "debug-loop": "agent-debug",
-    "evalset-validate": "eval-review", "pass-at-k": "eval-analyze",
-    "routing-ambiguous": "adk", "simulation": "eval-simulation",
+    "agent-review-drift": "agent-review",
+    "analyze-results": "eval-analyze",
+    "ci-setup": "eval-ci",
+    "create-edge-cases": "eval-create",
+    "criteria-choice": "eval-criteria",
+    "debug-loop": "agent-debug",
+    "evalset-validate": "eval-review",
+    "pass-at-k": "eval-analyze",
+    "routing-ambiguous": "adk",
+    "simulation": "eval-simulation",
 }
 
 
@@ -50,8 +67,10 @@ def _frontmatter(path: Path) -> dict:
 
 # -- AGT083 / AGT084 through the scripts ---------------------------------------
 
-@pytest.mark.parametrize("fixture, fid", [("skills_overlap", "AGT083"),
-                                          ("low_token_cap", "AGT084")])
+
+@pytest.mark.parametrize(
+    "fixture, fid", [("skills_overlap", "AGT083"), ("low_token_cap", "AGT084")]
+)
 def test_lint_reports_the_new_rule(run_script, agent_dir, fixture, fid):
     result = run_script(LINT, agent_dir(fixture), "--json", "--no-backend")
     [finding] = _by_id(result, fid)
@@ -63,8 +82,9 @@ def test_lint_reports_the_new_rule(run_script, agent_dir, fixture, fid):
     assert not _by_id(result, "AGT016")
 
 
-@pytest.mark.parametrize("fixture, fid", [("skills_overlap", "AGT083"),
-                                          ("low_token_cap", "AGT084")])
+@pytest.mark.parametrize(
+    "fixture, fid", [("skills_overlap", "AGT083"), ("low_token_cap", "AGT084")]
+)
 def test_discover_reports_the_new_rule(run_script, agent_dir, fixture, fid):
     result = run_script(DISCOVER, agent_dir(fixture), "--json", "--no-probe")
     assert len(_by_id(result, fid)) == 1
@@ -88,6 +108,7 @@ def test_lint_docstring_names_both_rules(run_script):
 
 # -- run_evals.py: a silent turn ------------------------------------------------
 
+
 def test_dry_run_notes_the_silent_turn(run_script, agent_dir):
     result = run_script(RUN_EVALS, agent_dir("recipes_good"), "--dry-run")
     assert result.returncode == 0
@@ -101,8 +122,13 @@ def test_a_silent_turn_failure_gets_a_hint(run_script, tmp_agent, fixtures):
     previous = {k: os.environ.get(k) for k in env}
     os.environ.update(env)
     try:
-        result = run_script(RUN_EVALS, agent, "--evalset",
-                            agent / "tests/eval/evalsets/happy.evalset.json", "--json")
+        result = run_script(
+            RUN_EVALS,
+            agent,
+            "--evalset",
+            agent / "tests/eval/evalsets/happy.evalset.json",
+            "--json",
+        )
     finally:
         for key, value in previous.items():
             if value is None:
@@ -121,13 +147,16 @@ def test_failure_hint_table():
     spec = importlib.util.spec_from_file_location("run_evals", PLUGIN_ROOT / RUN_EVALS)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    assert module.failure_hint("ValueError: Inferences should match conversations in eval "
-                               "case. Found 1 inferences and 2 conversations in eval case.")
+    assert module.failure_hint(
+        "ValueError: Inferences should match conversations in eval "
+        "case. Found 1 inferences and 2 conversations in eval case."
+    )
     assert module.failure_hint("ModuleNotFoundError: No module named 'app'") is None
     assert module.failure_hint("") is None
 
 
 # -- the plugin eval suite ------------------------------------------------------
+
 
 def test_every_case_is_listed():
     assert {c.name for c in CASES} == set(EXPECTED_SKILL)
@@ -186,8 +215,15 @@ def test_scaffold_wrapper_runs(case, tmp_path):
     doc = loads((case / "case.yaml").read_text(encoding="utf-8"))
     script = (case / doc["context"]["scaffold_script"]).resolve()
     env = {"PATH": os.environ.get("PATH", ""), "HOME": str(tmp_path)}
-    proc = subprocess.run(["bash", str(script)], cwd=tmp_path, env=env,
-                          capture_output=True, text=True, timeout=120)
+    proc = subprocess.run(
+        ["bash", str(script)],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
     assert proc.returncode == 0, proc.stderr
     manifest = (tmp_path / ".scaffold" / "manifest.txt").read_text()
     assert manifest.startswith("fixture=")
@@ -196,11 +232,14 @@ def test_scaffold_wrapper_runs(case, tmp_path):
 def test_readme_and_last_run():
     readme = (EVALS / "README.md").read_text(encoding="utf-8")
     assert "early-access" not in readme
-    assert ("claude plugin eval . --scaffold --allow-tools Bash Write Edit --trust-plugin"
-            in readme.replace("\\\n  ", ""))
-    for phrase in ("case.yaml", "context tax", "evals/results/", "indicator",
-                   "--max-cost-usd 0"):
+    assert (
+        "claude plugin eval . --scaffold --allow-tools Bash Write Edit --trust-plugin"
+        in readme.replace("\\\n  ", "")
+    )
+    for phrase in ("case.yaml", "context tax", "evals/results/", "indicator", "--max-cost-usd 0"):
         assert phrase in readme, phrase
     last_run = (EVALS / "LAST-RUN.md").read_text(encoding="utf-8")
     # Either the placeholder or a recorded run with its per-case table.
-    assert "Not yet run" in last_run or ("| Case |" in last_run and "claude plugin eval" in last_run)
+    assert "Not yet run" in last_run or (
+        "| Case |" in last_run and "claude plugin eval" in last_run
+    )

@@ -1,8 +1,16 @@
 """Evalset loading, key normalization, validation and legacy migration."""
 
 from adk_skills.evalset import (
-    EVAL_SET_ID_RE, case_category, key_style, load_evalset, migrate_legacy,
-    normalize_keys, sanitize_eval_set_id, stats, tool_sequence, validate_evalset,
+    EVAL_SET_ID_RE,
+    case_category,
+    key_style,
+    load_evalset,
+    migrate_legacy,
+    normalize_keys,
+    sanitize_eval_set_id,
+    stats,
+    tool_sequence,
+    validate_evalset,
 )
 from adk_skills.report import GapReport
 
@@ -12,11 +20,13 @@ def ids(report: GapReport) -> set[str]:
 
 
 def test_camel_keys_normalize_but_tool_arguments_are_left_alone():
-    doc = normalize_keys({
-        "evalSetId": "x",
-        "evalCases": [{"evalId": "c", "sessionInput": {"appName": "app"}}],
-        "toolUses": [{"name": "t", "args": {"costCentre": "engineering", "amountUsd": 1}}],
-    })
+    doc = normalize_keys(
+        {
+            "evalSetId": "x",
+            "evalCases": [{"evalId": "c", "sessionInput": {"appName": "app"}}],
+            "toolUses": [{"name": "t", "args": {"costCentre": "engineering", "amountUsd": 1}}],
+        }
+    )
     assert doc["eval_set_id"] == "x"
     assert doc["eval_cases"][0]["session_input"]["app_name"] == "app"
     assert doc["tool_uses"][0]["args"] == {"costCentre": "engineering", "amountUsd": 1}, (
@@ -38,7 +48,8 @@ def test_key_style_detects_both_conventions():
 def test_valid_evalset_produces_no_errors(fixtures):
     loaded = load_evalset(fixtures / "agents/recipes_good/tests/eval/evalsets/happy.evalset.json")
     report = validate_evalset(
-        loaded, expected_app_name="app",
+        loaded,
+        expected_app_name="app",
         known_tools={"lookup_policy", "check_cost_centre_funds", "submit_claim", "reject_claim"},
         reference_metrics=False,
     )
@@ -63,7 +74,7 @@ def test_camel_case_at_the_top_level_is_an_error(fixtures):
     loaded = load_evalset(fixtures / "evalsets/camel_toplevel.evalset.json")
     assert loaded.camel_top_level == ["evalCases", "evalSetId"]
     report = validate_evalset(loaded, expected_app_name="app")
-    finding = [f for f in report.findings if f.id == "EVS007"][0]
+    finding = next(f for f in report.findings if f.id == "EVS007")
     assert finding.severity == "error"
     assert "evalSetId" in finding.message
 
@@ -81,7 +92,8 @@ def test_legacy_cases_are_counted_rather_than_scored_as_an_empty_suite(fixtures)
     loaded = load_evalset(fixtures / "evalsets/legacy.test.json")
     assert stats(loaded.doc)["cases"] == 1
     assert tool_sequence(loaded.doc["eval_cases"][0]) == [
-        "lookup_policy", "check_cost_centre_funds"
+        "lookup_policy",
+        "check_cost_centre_funds",
     ]
 
 
@@ -99,14 +111,17 @@ def test_flat_turn_legacy_is_an_error_because_adk_eval_cannot_read_it(fixtures):
     assert summary["cases"] == 1, "AgentEvaluator makes one case of the whole list"
     assert summary["turns"] == 2, "and keeps every turn"
     assert tool_sequence(loaded.doc["eval_cases"][0]) == [
-        "lookup_policy", "check_cost_centre_funds", "submit_claim"
+        "lookup_policy",
+        "check_cost_centre_funds",
+        "submit_claim",
     ]
 
 
 def test_broken_evalset_reports_each_planted_problem(fixtures):
     loaded = load_evalset(fixtures / "evalsets/broken.evalset.json")
     report = validate_evalset(
-        loaded, expected_app_name="app",
+        loaded,
+        expected_app_name="app",
         known_tools={"lookup_policy", "submit_claim", "check_cost_centre_funds", "reject_claim"},
         reference_metrics=True,
     )
@@ -198,25 +213,33 @@ def test_unknown_keys_are_errors_exactly_where_adk_forbids_them(tmp_path):
     import json
 
     path = tmp_path / "x.evalset.json"
-    path.write_text(json.dumps({
-        "eval_set_id": "strict",
-        "typo_on_the_set": 1,
-        "eval_cases": [{
-            "eval_id": "happy_one",
-            "typo_on_the_case": 1,
-            "conversation": [{
-                "invocation_id": "inv_1",
-                "typo_on_the_invocation": 1,
-                "user_content": {"parts": [{"text": "hi"}], "role": "user"},
-                "final_response": {"parts": [{"text": "ok"}], "role": "model"},
-                "intermediate_data": {
-                    "tool_uses": [{"name": "lookup_policy", "args": {}}],
-                    "invocation_events": [],
-                },
-            }],
-            "session_input": {"app_name": "app", "user_id": "evaluator"},
-        }],
-    }))
+    path.write_text(
+        json.dumps(
+            {
+                "eval_set_id": "strict",
+                "typo_on_the_set": 1,
+                "eval_cases": [
+                    {
+                        "eval_id": "happy_one",
+                        "typo_on_the_case": 1,
+                        "conversation": [
+                            {
+                                "invocation_id": "inv_1",
+                                "typo_on_the_invocation": 1,
+                                "user_content": {"parts": [{"text": "hi"}], "role": "user"},
+                                "final_response": {"parts": [{"text": "ok"}], "role": "model"},
+                                "intermediate_data": {
+                                    "tool_uses": [{"name": "lookup_policy", "args": {}}],
+                                    "invocation_events": [],
+                                },
+                            }
+                        ],
+                        "session_input": {"app_name": "app", "user_id": "evaluator"},
+                    }
+                ],
+            }
+        )
+    )
     report = validate_evalset(load_evalset(path))
     severities = {f.id: f.severity for f in report.findings}
     assert severities["EVS021"] == "error", "Invocation forbids extras"
@@ -228,11 +251,13 @@ def test_unknown_keys_are_errors_exactly_where_adk_forbids_them(tmp_path):
 def _case_with(invocation: dict) -> dict:
     return {
         "eval_set_id": "captured",
-        "eval_cases": [{
-            "eval_id": "happy_travel_within_policy",
-            "conversation": [invocation],
-            "session_input": {"app_name": "app", "user_id": "evaluator"},
-        }],
+        "eval_cases": [
+            {
+                "eval_id": "happy_travel_within_policy",
+                "conversation": [invocation],
+                "session_input": {"app_name": "app", "user_id": "evaluator"},
+            }
+        ],
     }
 
 
@@ -242,15 +267,26 @@ def test_a_case_captured_from_a_2_10_run_validates(tmp_path):
     import json
 
     path = tmp_path / "x.evalset.json"
-    path.write_text(json.dumps(_case_with({
-        "invocation_id": "inv_1",
-        "user_content": {"parts": [{"text": "Submit CLM-000412 for 900 dollars of travel."}],
-                         "role": "user"},
-        "final_response": {"parts": [{"text": "Submitted CLM-000412."}], "role": "model"},
-        "intermediate_data": {"tool_uses": [{"name": "lookup_policy", "args": {}}]},
-        "creation_timestamp": 1790000000.5,
-        "duration": 2.5,
-    })))
+    path.write_text(
+        json.dumps(
+            _case_with(
+                {
+                    "invocation_id": "inv_1",
+                    "user_content": {
+                        "parts": [{"text": "Submit CLM-000412 for 900 dollars of travel."}],
+                        "role": "user",
+                    },
+                    "final_response": {
+                        "parts": [{"text": "Submitted CLM-000412."}],
+                        "role": "model",
+                    },
+                    "intermediate_data": {"tool_uses": [{"name": "lookup_policy", "args": {}}]},
+                    "creation_timestamp": 1790000000.5,
+                    "duration": 2.5,
+                }
+            )
+        )
+    )
     report = validate_evalset(load_evalset(path))
     assert report.count("error") == 0, [f.id for f in report.findings if f.severity == "error"]
     assert "EVS021" not in ids(report)
@@ -267,16 +303,28 @@ def test_the_captured_invocation_events_shape_is_accepted(tmp_path):
     import json
 
     path = tmp_path / "x.evalset.json"
-    path.write_text(json.dumps(_case_with({
-        "invocation_id": "inv_1",
-        "user_content": {"parts": [{"text": "hi"}], "role": "user"},
-        "final_response": {"parts": [{"text": "ok"}], "role": "model"},
-        "intermediate_data": {"invocation_events": [
-            {"author": "app", "content": {"parts": [{"text": "ok"}], "role": "model"},
-             "usage_metadata": {"total_token_count": 312}, "model_version": "gemini-flash-latest"},
-        ]},
-        "duration": 1.25,
-    })))
+    path.write_text(
+        json.dumps(
+            _case_with(
+                {
+                    "invocation_id": "inv_1",
+                    "user_content": {"parts": [{"text": "hi"}], "role": "user"},
+                    "final_response": {"parts": [{"text": "ok"}], "role": "model"},
+                    "intermediate_data": {
+                        "invocation_events": [
+                            {
+                                "author": "app",
+                                "content": {"parts": [{"text": "ok"}], "role": "model"},
+                                "usage_metadata": {"total_token_count": 312},
+                                "model_version": "gemini-flash-latest",
+                            },
+                        ]
+                    },
+                    "duration": 1.25,
+                }
+            )
+        )
+    )
     report = validate_evalset(load_evalset(path))
     assert report.count("error") == 0, [f.id for f in report.findings if f.severity == "error"]
 
@@ -285,13 +333,19 @@ def test_mixing_the_two_intermediate_data_shapes_is_an_error(tmp_path):
     import json
 
     path = tmp_path / "x.evalset.json"
-    path.write_text(json.dumps(_case_with({
-        "invocation_id": "inv_1",
-        "user_content": {"parts": [{"text": "hi"}], "role": "user"},
-        "intermediate_data": {"tool_uses": [], "invocation_events": []},
-    })))
+    path.write_text(
+        json.dumps(
+            _case_with(
+                {
+                    "invocation_id": "inv_1",
+                    "user_content": {"parts": [{"text": "hi"}], "role": "user"},
+                    "intermediate_data": {"tool_uses": [], "invocation_events": []},
+                }
+            )
+        )
+    )
     report = validate_evalset(load_evalset(path))
-    message = [f.message for f in report.findings if f.id == "EVS047"][0]
+    message = next(f.message for f in report.findings if f.id == "EVS047")
     assert "mixes the two shapes" in message
 
 
@@ -299,18 +353,24 @@ def test_a_scenario_typo_is_an_error(tmp_path):
     import json
 
     path = tmp_path / "x.evalset.json"
-    path.write_text(json.dumps({
-        "eval_set_id": "scenarios",
-        "eval_cases": [{
-            "eval_id": "memory_simulated",
-            "conversation_scenario": {
-                "starting_prompt": "hi",
-                "conversation_plan": "Ask once, then stop.",
-                "user_persona_typo": {},
-            },
-            "session_input": {"app_name": "app", "user_id": "evaluator"},
-        }],
-    }))
+    path.write_text(
+        json.dumps(
+            {
+                "eval_set_id": "scenarios",
+                "eval_cases": [
+                    {
+                        "eval_id": "memory_simulated",
+                        "conversation_scenario": {
+                            "starting_prompt": "hi",
+                            "conversation_plan": "Ask once, then stop.",
+                            "user_persona_typo": {},
+                        },
+                        "session_input": {"app_name": "app", "user_id": "evaluator"},
+                    }
+                ],
+            }
+        )
+    )
     assert "EVS093" in ids(validate_evalset(load_evalset(path)))
 
 
@@ -318,26 +378,34 @@ def test_tool_responses_that_do_not_pair_with_calls_are_noted(tmp_path):
     import json
 
     path = tmp_path / "x.evalset.json"
-    path.write_text(json.dumps({
-        "eval_set_id": "pairs",
-        "eval_cases": [{
-            "eval_id": "happy_one",
-            "conversation": [{
-                "invocation_id": "inv_1",
-                "user_content": {"parts": [{"text": "hi"}], "role": "user"},
-                "final_response": {"parts": [{"text": "ok"}], "role": "model"},
-                "intermediate_data": {
-                    "tool_uses": [
-                        {"name": "lookup_policy", "args": {}},
-                        {"name": "submit_claim", "args": {}},
-                    ],
-                    "tool_responses": [{"name": "lookup_policy", "response": {}}],
-                },
-            }],
-            "session_input": {"app_name": "app", "user_id": "evaluator"},
-        }],
-    }))
-    finding = [f for f in validate_evalset(load_evalset(path)).findings if f.id == "EVS110"][0]
+    path.write_text(
+        json.dumps(
+            {
+                "eval_set_id": "pairs",
+                "eval_cases": [
+                    {
+                        "eval_id": "happy_one",
+                        "conversation": [
+                            {
+                                "invocation_id": "inv_1",
+                                "user_content": {"parts": [{"text": "hi"}], "role": "user"},
+                                "final_response": {"parts": [{"text": "ok"}], "role": "model"},
+                                "intermediate_data": {
+                                    "tool_uses": [
+                                        {"name": "lookup_policy", "args": {}},
+                                        {"name": "submit_claim", "args": {}},
+                                    ],
+                                    "tool_responses": [{"name": "lookup_policy", "response": {}}],
+                                },
+                            }
+                        ],
+                        "session_input": {"app_name": "app", "user_id": "evaluator"},
+                    }
+                ],
+            }
+        )
+    )
+    finding = next(f for f in validate_evalset(load_evalset(path)).findings if f.id == "EVS110")
     assert finding.severity == "info"
     assert "1 tool_responses for 2 tool_uses" in finding.message
 
@@ -346,23 +414,31 @@ def test_intermediate_responses_must_be_author_parts_pairs(tmp_path):
     import json
 
     path = tmp_path / "x.evalset.json"
-    path.write_text(json.dumps({
-        "eval_set_id": "pairs",
-        "eval_cases": [{
-            "eval_id": "happy_one",
-            "conversation": [{
-                "invocation_id": "inv_1",
-                "user_content": {"parts": [{"text": "hi"}], "role": "user"},
-                "final_response": {"parts": [{"text": "ok"}], "role": "model"},
-                "intermediate_data": {
-                    "intermediate_responses": [
-                        {"author": "checker", "text": "looks fine"},
-                    ],
-                },
-            }],
-            "session_input": {"app_name": "app", "user_id": "evaluator"},
-        }],
-    }))
+    path.write_text(
+        json.dumps(
+            {
+                "eval_set_id": "pairs",
+                "eval_cases": [
+                    {
+                        "eval_id": "happy_one",
+                        "conversation": [
+                            {
+                                "invocation_id": "inv_1",
+                                "user_content": {"parts": [{"text": "hi"}], "role": "user"},
+                                "final_response": {"parts": [{"text": "ok"}], "role": "model"},
+                                "intermediate_data": {
+                                    "intermediate_responses": [
+                                        {"author": "checker", "text": "looks fine"},
+                                    ],
+                                },
+                            }
+                        ],
+                        "session_input": {"app_name": "app", "user_id": "evaluator"},
+                    }
+                ],
+            }
+        )
+    )
     assert "EVS111" in ids(validate_evalset(load_evalset(path)))
 
 
@@ -376,17 +452,30 @@ def test_no_unknown_tool_error_when_the_agent_cannot_be_read(fixtures, tmp_path)
 
     facts = extract_module(fixtures / "agents/kwargs_agent")
     path = tmp_path / "x.evalset.json"
-    path.write_text(json.dumps(_case_with({
-        "invocation_id": "inv_1",
-        "user_content": {"parts": [{"text": "Submit CLM-000412 for 900 dollars of travel."}],
-                         "role": "user"},
-        "final_response": {"parts": [{"text": "Submitted CLM-000412."}], "role": "model"},
-        "intermediate_data": {"tool_uses": [
-            {"name": "lookup_policy", "args": {}},
-            {"name": "submit_claim", "args": {}},
-            {"name": "export_to_ledger", "args": {}},
-        ]},
-    })))
+    path.write_text(
+        json.dumps(
+            _case_with(
+                {
+                    "invocation_id": "inv_1",
+                    "user_content": {
+                        "parts": [{"text": "Submit CLM-000412 for 900 dollars of travel."}],
+                        "role": "user",
+                    },
+                    "final_response": {
+                        "parts": [{"text": "Submitted CLM-000412."}],
+                        "role": "model",
+                    },
+                    "intermediate_data": {
+                        "tool_uses": [
+                            {"name": "lookup_policy", "args": {}},
+                            {"name": "submit_claim", "args": {}},
+                            {"name": "export_to_ledger", "args": {}},
+                        ]
+                    },
+                }
+            )
+        )
+    )
     report = validate_evalset(
         load_evalset(path),
         known_tools=facts.bound_tool_names,

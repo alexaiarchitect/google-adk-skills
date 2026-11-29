@@ -20,8 +20,9 @@ Everything after that point is downstream noise.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, asdict
-from typing import Any, Iterable, Sequence
+from collections.abc import Iterable, Sequence
+from dataclasses import asdict, dataclass, field
+from typing import Any
 
 MATCH_EXACT = "EXACT"
 MATCH_IN_ORDER = "IN_ORDER"
@@ -111,7 +112,9 @@ class ArgMismatch:
     @property
     def differing_keys(self) -> list[str]:
         keys = set(self.expected) | set(self.actual)
-        return sorted(k for k in keys if _freeze(self.expected.get(k)) != _freeze(self.actual.get(k)))
+        return sorted(
+            k for k in keys if _freeze(self.expected.get(k)) != _freeze(self.actual.get(k))
+        )
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -130,7 +133,7 @@ class Diff:
     expected: list[Call]
     actual: list[Call]
     divergence_index: int | None = None
-    divergence_kind: str | None = None      # missing | extra | wrong_tool | arg_mismatch | order
+    divergence_kind: str | None = None  # missing | extra | wrong_tool | arg_mismatch | order
     missing: list[Call] = field(default_factory=list)
     extra: list[Call] = field(default_factory=list)
     arg_mismatches: list[ArgMismatch] = field(default_factory=list)
@@ -222,7 +225,9 @@ def diff(
                     if call.name == first.name and _freeze(call.args) != _freeze(first.args):
                         result.divergence_kind = "arg_mismatch"
                         result.arg_mismatches.append(
-                            ArgMismatch(index=index, tool=call.name, expected=first.args, actual=call.args)
+                            ArgMismatch(
+                                index=index, tool=call.name, expected=first.args, actual=call.args
+                            )
                         )
                         break
         return result
@@ -247,8 +252,12 @@ def diff(
             result.missing.append(expected_call)
             result.extra.append(actual_call)
         elif not ignore_args and _freeze(expected_call.args) != _freeze(actual_call.args):
-            mismatch = ArgMismatch(index=index, tool=expected_call.name,
-                                   expected=expected_call.args, actual=actual_call.args)
+            mismatch = ArgMismatch(
+                index=index,
+                tool=expected_call.name,
+                expected=expected_call.args,
+                actual=actual_call.args,
+            )
             result.arg_mismatches.append(mismatch)
             if result.divergence_index is None:
                 result.divergence_index, result.divergence_kind = index, "arg_mismatch"
@@ -266,12 +275,13 @@ def diff(
 # failure signatures
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class Signature:
     kind: str
     detail: str
     evidence: list[str] = field(default_factory=list)
-    layer: str = "prompt"          # tool | prompt | model | eval
+    layer: str = "prompt"  # tool | prompt | model | eval
     fix: str = ""
 
     def to_dict(self) -> dict[str, Any]:
@@ -310,72 +320,92 @@ def detect_signatures(
     # loop: three or more consecutive identical calls
     run_length, run_start = 1, 0
     for index in range(1, len(sequence) + 1):
-        same = (
-            index < len(sequence)
-            and sequence[index].key() == sequence[index - 1].key()
-        )
+        same = index < len(sequence) and sequence[index].key() == sequence[index - 1].key()
         if same:
             run_length += 1
             continue
         if run_length >= 3:
-            signatures.append(Signature(
-                kind="loop",
-                detail=f"{sequence[run_start].name} called {run_length} times in a row with identical arguments",
-                evidence=[sequence[run_start].short()],
-                layer="tool",
-                fix="the repeat means nothing new came back: make the tool's error response say "
-                    "what to change, and give the instruction an explicit retry limit",
-            ))
+            signatures.append(
+                Signature(
+                    kind="loop",
+                    detail=f"{sequence[run_start].name} called {run_length} times in a row with identical arguments",
+                    evidence=[sequence[run_start].short()],
+                    layer="tool",
+                    fix=(
+                        "the repeat means nothing new came back: make the tool's error response say "
+                        "what to change, and give the instruction an explicit retry limit"
+                    ),
+                )
+            )
         run_length, run_start = 1, index
 
     # oscillation: A,B,A,B with no progress
     names = [call.name for call in sequence]
     for index in range(len(names) - 3):
-        a, b, c, d = names[index:index + 4]
+        a, b, c, d = names[index : index + 4]
         if a == c and b == d and a != b:
-            signatures.append(Signature(
-                kind="oscillation",
-                detail=f"alternates between {a} and {b} without moving on",
-                evidence=names[index:index + 4],
-                layer="prompt",
-                fix="the ordering rules are circular; state the progression explicitly "
-                    f"(once {b} has answered, move on rather than revisiting {a})",
-            ))
+            signatures.append(
+                Signature(
+                    kind="oscillation",
+                    detail=f"alternates between {a} and {b} without moving on",
+                    evidence=names[index : index + 4],
+                    layer="prompt",
+                    fix=(
+                        "the ordering rules are circular; state the progression explicitly "
+                        f"(once {b} has answered, move on rather than revisiting {a})"
+                    ),
+                )
+            )
             break
 
     if known_tools is not None:
         allowed = set(known_tools)
         invented = sorted({call.name for call in sequence if call.name not in allowed})
         if invented:
-            signatures.append(Signature(
-                kind="unknown_tool",
-                detail=f"called tool(s) that are not registered: {', '.join(invented)}",
-                evidence=invented,
-                layer="model",
-                fix="the model invented a capability; name the available tools in the "
-                    "instruction and add a groundedness check",
-            ))
+            signatures.append(
+                Signature(
+                    kind="unknown_tool",
+                    detail=f"called tool(s) that are not registered: {', '.join(invented)}",
+                    evidence=invented,
+                    layer="model",
+                    fix=(
+                        "the model invented a capability; name the available tools in the "
+                        "instruction and add a groundedness check"
+                    ),
+                )
+            )
 
     if model_texts and not sequence:
-        signatures.append(Signature(
-            kind="stall",
-            detail=f"{len(model_texts)} model message(s) and no tool call",
-            evidence=[text[:80] for text in model_texts[:2]],
-            layer="prompt",
-            fix="the instruction leaves this input with no safe path; define the default "
-                "action for an ambiguous or unmatched request",
-        ))
+        signatures.append(
+            Signature(
+                kind="stall",
+                detail=f"{len(model_texts)} model message(s) and no tool call",
+                evidence=[text[:80] for text in model_texts[:2]],
+                layer="prompt",
+                fix=(
+                    "the instruction leaves this input with no safe path; define the default "
+                    "action for an ambiguous or unmatched request"
+                ),
+            )
+        )
 
-    if max_expected_calls is not None and len(sequence) > max_expected_calls * 2:
-        if not any(s.kind == "loop" for s in signatures):
-            signatures.append(Signature(
+    if (
+        max_expected_calls is not None
+        and len(sequence) > max_expected_calls * 2
+        and not any(s.kind == "loop" for s in signatures)
+    ):
+        signatures.append(
+            Signature(
                 kind="runaway",
                 detail=f"{len(sequence)} calls where the case expects {max_expected_calls}",
                 evidence=names[:8],
                 layer="prompt",
-                fix="add an explicit stopping condition; long trajectories that pass on the "
-                    "final answer still cost money and latency",
-            ))
+                fix=(
+                    "add an explicit stopping condition; long trajectories that pass on the "
+                    "final answer still cost money and latency"
+                ),
+            )
+        )
     return signatures
 
 
@@ -400,8 +430,10 @@ def cascade_suspect(diff_result: Diff) -> Signature | None:
         ),
         evidence=[f"{first.tool}: expected {first.expected}, got {first.actual}"],
         layer="tool",
-        fix="fix the first divergence, not the last symptom: tighten the schema or the "
-            "docstring for that argument, and assert on it in the eval case",
+        fix=(
+            "fix the first divergence, not the last symptom: tighten the schema or the "
+            "docstring for that argument, and assert on it in the eval case"
+        ),
     )
 
 
@@ -418,15 +450,21 @@ QUADRANTS = {
     "Q2": {
         "label": "good trajectory, weak response",
         "reading": "the work was right, the wording was not. A presentation problem, not a logic one",
-        "action": "fix the instruction's output format, or relax a brittle text metric "
-                  "(response_match_score compares wording, not meaning)",
+        "action": (
+            "fix the instruction's output format, or relax a brittle text metric "
+            "(response_match_score compares wording, not meaning)"
+        ),
     },
     "Q3": {
         "label": "weak trajectory, good response",
-        "reading": "the answer reads well but the agent skipped or reordered work to get there. "
-                   "Every text-only metric passes this, which is what makes it the dangerous one",
-        "action": "treat as a real failure: strengthen the instruction's ordering and refusal "
-                  "rules, and check whether the answer was grounded in tool output at all",
+        "reading": (
+            "the answer reads well but the agent skipped or reordered work to get there. "
+            "Every text-only metric passes this, which is what makes it the dangerous one"
+        ),
+        "action": (
+            "treat as a real failure: strengthen the instruction's ordering and refusal "
+            "rules, and check whether the answer was grounded in tool output at all"
+        ),
     },
     "Q4": {
         "label": "both weak",
@@ -453,5 +491,13 @@ def quadrant(
         }
     good_trajectory = trajectory_score >= trajectory_threshold
     good_response = response_score >= response_threshold
-    key = "Q1" if good_trajectory and good_response else "Q2" if good_trajectory else "Q3" if good_response else "Q4"
+    key = (
+        "Q1"
+        if good_trajectory and good_response
+        else "Q2"
+        if good_trajectory
+        else "Q3"
+        if good_response
+        else "Q4"
+    )
     return {"quadrant": key, **QUADRANTS[key]}

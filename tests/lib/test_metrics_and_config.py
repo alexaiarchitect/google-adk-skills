@@ -15,7 +15,8 @@ def test_catalog_covers_every_prebuilt_metric():
     # plus tool_parameter_match, which 2.15.0 is the first release to register.
     assert len(m.METRIC_CATALOG) == 18
     assert [n for n, s in m.METRIC_CATALOG.items() if s.since == "2.15.0"] == [
-        "tool_parameter_match"]
+        "tool_parameter_match"
+    ]
     for name, spec in m.METRIC_CATALOG.items():
         assert spec.name == name
         assert spec.value_range[0] < spec.value_range[1]
@@ -24,8 +25,10 @@ def test_catalog_covers_every_prebuilt_metric():
 
 def test_the_efficiency_metrics_are_catalogued_as_informational_and_2_10_only():
     assert set(m.informational_metrics()) == {
-        "tool_call_count_v1", "inference_call_count_v1",
-        "token_usage_v1", "invocation_duration_v1",
+        "tool_call_count_v1",
+        "inference_call_count_v1",
+        "token_usage_v1",
+        "invocation_duration_v1",
     }
     for name in m.informational_metrics():
         spec = m.METRIC_CATALOG[name]
@@ -51,21 +54,25 @@ def test_only_deterministic_metrics_are_pr_tier():
 
 
 def test_reference_based_metrics_are_exactly_the_ones_user_simulation_excludes():
-    assert set(m.REFERENCE_BASED) == {n for n in m.METRIC_NAMES
-                                      if not m.METRIC_CATALOG[n].user_sim_compatible}
+    assert set(m.REFERENCE_BASED) == {
+        n for n in m.METRIC_NAMES if not m.METRIC_CATALOG[n].user_sim_compatible
+    }
 
 
 def test_vertex_only_metrics_are_named_correctly():
     assert set(m.VERTEX_METRICS) == {
-        "response_evaluation_score", "safety_v1",
-        "multi_turn_task_success_v1", "multi_turn_trajectory_quality_v1",
+        "response_evaluation_score",
+        "safety_v1",
+        "multi_turn_task_success_v1",
+        "multi_turn_trajectory_quality_v1",
         "multi_turn_tool_use_quality_v1",
     }
 
 
 def test_response_evaluation_score_is_the_only_one_to_five_metric():
     ranges = {
-        n: s.value_range for n, s in m.METRIC_CATALOG.items()
+        n: s.value_range
+        for n, s in m.METRIC_CATALOG.items()
         if s.value_range != (0.0, 1.0) and not s.informational
     }
     assert ranges == {"response_evaluation_score": (1.0, 5.0)}
@@ -95,7 +102,9 @@ def test_clean_config_passes(fixtures):
 def test_rubric_config_passes_and_costs_judge_calls(fixtures):
     loaded = load_config(fixtures / "eval_configs/judge_rubrics.json")
     assert loaded.cost() == "judge"
-    report = validate_config(loaded, known_tools={"submit_claim", "check_cost_centre_funds", "lookup_policy"})
+    report = validate_config(
+        loaded, known_tools={"submit_claim", "check_cost_centre_funds", "lookup_policy"}
+    )
     assert report.count("error") == 0
 
 
@@ -114,13 +123,15 @@ def test_bad_config_reports_each_planted_problem(fixtures):
 
 def test_unknown_metric_suggests_the_intended_one(fixtures):
     report = validate_config(load_config(fixtures / "eval_configs/bad_config.json"))
-    message = [f.message for f in report.findings if f.id == "CFG010"][0]
+    message = next(f.message for f in report.findings if f.id == "CFG010")
     assert "tool_trajectory_avg_score" in message
 
 
 def test_vertex_metric_without_a_project_is_an_error(fixtures, tmp_path):
     backend = detect_backend(tmp_path, include_os_environ=False)
-    report = validate_config(load_config(fixtures / "eval_configs/vertex_safety.json"), backend=backend)
+    report = validate_config(
+        load_config(fixtures / "eval_configs/vertex_safety.json"), backend=backend
+    )
     assert "CFG021" in ids(report)
 
 
@@ -129,7 +140,9 @@ def test_vertex_metric_with_a_project_is_accepted(fixtures, tmp_path):
         "GOOGLE_GENAI_USE_VERTEXAI=TRUE\nGOOGLE_CLOUD_PROJECT=p\nGOOGLE_CLOUD_LOCATION=us-central1\n"
     )
     backend = detect_backend(tmp_path, include_os_environ=False)
-    report = validate_config(load_config(fixtures / "eval_configs/vertex_safety.json"), backend=backend)
+    report = validate_config(
+        load_config(fixtures / "eval_configs/vertex_safety.json"), backend=backend
+    )
     assert "CFG021" not in ids(report)
 
 
@@ -144,7 +157,7 @@ def test_missing_judge_options_warn_about_the_library_defaults(tmp_path):
     config = tmp_path / "eval_config.json"
     config.write_text('{"criteria": {"final_response_match_v2": 0.8}}')
     report = validate_config(load_config(config))
-    message = [f.message for f in report.findings if f.id == "CFG024"][0]
+    message = next(f.message for f in report.findings if f.id == "CFG024")
     assert m.JUDGE_DEFAULTS["judge_model"] in message
 
 
@@ -176,10 +189,14 @@ def test_ignore_args_is_flagged_because_wrong_arguments_stop_failing(tmp_path):
 
 def test_bad_match_type_is_rejected_and_case_variants_are_not(tmp_path):
     bad = tmp_path / "bad.json"
-    bad.write_text('{"criteria": {"tool_trajectory_avg_score": {"threshold": 1.0, "match_type": "SLOPPY"}}}')
+    bad.write_text(
+        '{"criteria": {"tool_trajectory_avg_score": {"threshold": 1.0, "match_type": "SLOPPY"}}}'
+    )
     assert "CFG017" in ids(validate_config(load_config(bad)))
     good = tmp_path / "good.json"
-    good.write_text('{"criteria": {"tool_trajectory_avg_score": {"threshold": 1.0, "match_type": "in-order"}}}')
+    good.write_text(
+        '{"criteria": {"tool_trajectory_avg_score": {"threshold": 1.0, "match_type": "in-order"}}}'
+    )
     assert "CFG017" not in ids(validate_config(load_config(good)))
 
 
@@ -194,7 +211,7 @@ def test_an_efficiency_metric_in_criteria_is_an_error_on_both_releases(tmp_path)
     for version in (None, "2.9.2", "2.10.0"):
         report = validate_config(load_config(config), adk_version=version)
         assert "CFG070" in ids(report), version
-        finding = [f for f in report.findings if f.id == "CFG070"][0]
+        finding = next(f for f in report.findings if f.id == "CFG070")
         assert finding.severity == "error"
         assert "remove it from `criteria`" in (finding.fix or "")
         # Not also reported as an out-of-range threshold: there is no range.

@@ -10,9 +10,17 @@ def ids(facts) -> set[str]:
 def test_clean_agent_yields_tools_models_and_no_serious_findings(agent_dir):
     facts = extract_module(agent_dir("flat_good"))
     assert facts.bound_tool_names == {
-        "lookup_policy", "check_cost_centre_funds", "submit_claim", "reject_claim"
+        "lookup_policy",
+        "check_cost_centre_funds",
+        "submit_claim",
+        "reject_claim",
     }
-    assert set(facts.models) == {"PolicyRequest", "FundsRequest", "ClaimRequest", "RejectionRequest"}
+    assert set(facts.models) == {
+        "PolicyRequest",
+        "FundsRequest",
+        "ClaimRequest",
+        "RejectionRequest",
+    }
     assert not [f for f in facts.findings if f.severity == "error"]
 
 
@@ -29,7 +37,10 @@ def test_pydantic_constraints_flatten_to_the_shape_eval_cases_write(agent_dir):
     assert set(constraints) == {"req.claim_id", "req.cost_centre", "req.amount_usd"}
     assert constraints["req.claim_id"].pattern == r"^CLM-[0-9]{6}$"
     assert constraints["req.cost_centre"].literal_values == [
-        "engineering", "sales", "marketing", "operations"
+        "engineering",
+        "sales",
+        "marketing",
+        "operations",
     ]
     assert constraints["req.amount_usd"].ge == 0.0
 
@@ -42,7 +53,7 @@ def test_app_export_is_detected_in_the_recipes_layout(agent_dir):
 
 def test_missing_app_is_only_an_informational_note(agent_dir):
     facts = extract_module(agent_dir("flat_good"))
-    note = [f for f in facts.findings if f.id == "AGT014"][0]
+    note = next(f for f in facts.findings if f.id == "AGT014")
     assert note.severity == "info"
 
 
@@ -102,10 +113,9 @@ def test_a_file_that_cannot_be_parsed_is_reported_not_raised(tmp_path):
 
 def test_extraction_never_executes_the_agent(tmp_path):
     (tmp_path / "agent.py").write_text(
-        "raise SystemExit('module-level side effect')\n"
-        "root_agent = None\n"
+        "raise SystemExit('module-level side effect')\nroot_agent = None\n"
     )
-    extract_module(tmp_path)          # must not raise
+    extract_module(tmp_path)  # must not raise
 
 
 def test_an_agent_built_from_kwargs_is_reported_as_unreadable(agent_dir):
@@ -128,7 +138,7 @@ def test_the_unreadable_agent_gets_one_note_and_no_invented_faults(agent_dir):
     facts = extract_module(agent_dir("kwargs_agent"))
     ids = [f.id for f in facts.findings]
     assert ids.count("AGT055") == 1
-    message = [f.message for f in facts.findings if f.id == "AGT055"][0]
+    message = next(f.message for f in facts.findings if f.id == "AGT055")
     assert "not statically readable" in message and "load_agent.py" in message
     # The checks that need those fields must stay quiet rather than guess.
     for absent in ("AGT012", "AGT020", "AGT007", "AGT004"):

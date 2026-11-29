@@ -6,11 +6,14 @@ the wrapper reads the result files it wrote, not just its stdout.
 """
 
 import pytest
-
-from adk_skills.adk_subprocess import (
-    build_adk_cmd, describe_runner, parse_summary, run_adk_eval, run_command,
-)
 from adk_skills import ADK_TARGET
+from adk_skills.adk_subprocess import (
+    build_adk_cmd,
+    describe_runner,
+    parse_summary,
+    run_adk_eval,
+    run_command,
+)
 from adk_skills.env import RunnerSpec
 
 
@@ -93,8 +96,12 @@ def test_config_and_flags_are_passed_through(tmp_agent, fake_runner, monkeypatch
     agent = tmp_agent("flat_good")
     monkeypatch.setenv("FAKE_ADK_PASSED", "1")
     outcome = run_adk_eval(
-        agent, ["cases.evalset.json"], runner=fake_runner,
-        config="tests/eval/eval_config.json", detailed=True, storage_uri="gs://bucket/evals",
+        agent,
+        ["cases.evalset.json"],
+        runner=fake_runner,
+        config="tests/eval/eval_config.json",
+        detailed=True,
+        storage_uri="gs://bucket/evals",
     )
     joined = " ".join(outcome.command.argv)
     assert "--config_file_path=tests/eval/eval_config.json" in joined
@@ -114,8 +121,12 @@ def test_a_run_that_writes_nothing_is_not_clean(tmp_agent, fake_runner, monkeypa
 
 def test_a_crashing_command_is_reported(tmp_agent, monkeypatch, fixtures):
     agent = tmp_agent("flat_good")
-    runner = RunnerSpec(kind="explicit", argv=["python3", str(fixtures / "bin" / "fake_adk.py")],
-                        source="fake", verified=True)
+    runner = RunnerSpec(
+        kind="explicit",
+        argv=["python3", str(fixtures / "bin" / "fake_adk.py")],
+        source="fake",
+        verified=True,
+    )
     monkeypatch.setenv("FAKE_ADK_RETURNCODE", "1")
     monkeypatch.setenv("FAKE_ADK_PASSED", "0")
     outcome = run_adk_eval(agent, ["cases.evalset.json"], runner=runner)

@@ -1,24 +1,36 @@
 """eval-simulation and eval-ci scripts."""
 
 import json
+from pathlib import Path
 
 
 def test_scenario_cases_are_written_with_their_plan(run_script, tmp_agent):
     agent = tmp_agent("recipes_good")
-    spec = json.dumps([{
-        "eval_id": "memory_simulated_repeat_claims",
-        "starting_prompt": "I need to claim expenses from last week.",
-        "conversation_plan": "Say you work in engineering. Ask about two claims without "
-                             "repeating the cost centre. Confirm both, then stop.",
-        "persona": "NOVICE",
-    }])
+    spec = json.dumps(
+        [
+            {
+                "eval_id": "memory_simulated_repeat_claims",
+                "starting_prompt": "I need to claim expenses from last week.",
+                "conversation_plan": (
+                    "Say you work in engineering. Ask about two claims without "
+                    "repeating the cost centre. Confirm both, then stop."
+                ),
+                "persona": "NOVICE",
+            }
+        ]
+    )
     result = run_script(
-        "skills/eval-simulation/scripts/gen_scenarios.py", agent,
-        "--spec", spec, "--new", "simulated", "--json",
+        "skills/eval-simulation/scripts/gen_scenarios.py",
+        agent,
+        "--spec",
+        spec,
+        "--new",
+        "simulated",
+        "--json",
     )
     payload = json.loads(result.stdout)
     assert payload["summary"]["scenario_cases"] == 1
-    written = json.loads(open(payload["written"][0]).read())
+    written = json.loads(Path(payload["written"][0]).read_text())
     scenario = written["eval_cases"][0]["conversation_scenario"]
     assert scenario["user_persona"] == "NOVICE"
     assert "conversation" not in written["eval_cases"][0], "a case is scenario or turns, never both"
@@ -29,10 +41,21 @@ def test_a_scenario_with_a_reference_config_is_an_error(run_script, tmp_agent):
     config cannot score it."""
     agent = tmp_agent("recipes_good")
     result = run_script(
-        "skills/eval-simulation/scripts/gen_scenarios.py", agent,
-        "--spec", json.dumps([{"eval_id": "memory_sim", "starting_prompt": "hi",
-                               "conversation_plan": "Ask about a claim, then stop."}]),
-        "--new", "simulated", "--json",
+        "skills/eval-simulation/scripts/gen_scenarios.py",
+        agent,
+        "--spec",
+        json.dumps(
+            [
+                {
+                    "eval_id": "memory_sim",
+                    "starting_prompt": "hi",
+                    "conversation_plan": "Ask about a claim, then stop.",
+                }
+            ]
+        ),
+        "--new",
+        "simulated",
+        "--json",
     )
     found = {f["id"] for f in json.loads(result.stdout)["validation"]["findings"]}
     assert "CFG030" in found
@@ -41,16 +64,24 @@ def test_a_scenario_with_a_reference_config_is_an_error(run_script, tmp_agent):
 
 def test_a_scenario_needs_a_plan(run_script, agent_dir):
     result = run_script(
-        "skills/eval-simulation/scripts/gen_scenarios.py", agent_dir("recipes_good"),
-        "--spec", json.dumps([{"eval_id": "x", "starting_prompt": "hi"}]), "--new", "s",
+        "skills/eval-simulation/scripts/gen_scenarios.py",
+        agent_dir("recipes_good"),
+        "--spec",
+        json.dumps([{"eval_id": "x", "starting_prompt": "hi"}]),
+        "--new",
+        "s",
     )
     assert result.returncode == 2 and "conversation_plan" in result.stderr
 
 
 def test_a_user_simulator_config_is_generated_with_a_cap_and_a_model(run_script):
     result = run_script(
-        "skills/eval-simulation/scripts/gen_sim_config.py", "--kind", "user",
-        "--model", "gemini-flash-latest", "--json",
+        "skills/eval-simulation/scripts/gen_sim_config.py",
+        "--kind",
+        "user",
+        "--model",
+        "gemini-flash-latest",
+        "--json",
     )
     config = json.loads(result.stdout)["config"]["user_simulator_config"]
     assert config["type"] == "llm_backed"
@@ -60,8 +91,12 @@ def test_a_user_simulator_config_is_generated_with_a_cap_and_a_model(run_script)
 
 def _env_config(run_script) -> dict:
     result = run_script(
-        "skills/eval-simulation/scripts/gen_sim_config.py", "--kind", "env",
-        "--tools", "lookup_policy,submit_claim", "--json",
+        "skills/eval-simulation/scripts/gen_sim_config.py",
+        "--kind",
+        "env",
+        "--tools",
+        "lookup_policy,submit_claim",
+        "--json",
     )
     return json.loads(result.stdout)["config"]
 
@@ -129,10 +164,20 @@ def test_environment_simulation_needs_tools(run_script):
 def test_validation_catches_scenarios_with_no_simulator(run_script, tmp_agent):
     agent = tmp_agent("recipes_good")
     run_script(
-        "skills/eval-simulation/scripts/gen_scenarios.py", agent,
-        "--spec", json.dumps([{"eval_id": "memory_sim", "starting_prompt": "hi",
-                               "conversation_plan": "Ask, then stop."}]),
-        "--new", "simulated",
+        "skills/eval-simulation/scripts/gen_scenarios.py",
+        agent,
+        "--spec",
+        json.dumps(
+            [
+                {
+                    "eval_id": "memory_sim",
+                    "starting_prompt": "hi",
+                    "conversation_plan": "Ask, then stop.",
+                }
+            ]
+        ),
+        "--new",
+        "simulated",
     )
     result = run_script("skills/eval-simulation/scripts/validate_sim_config.py", agent, "--json")
     found = {f["id"] for f in json.loads(result.stdout)["findings"]}
@@ -150,10 +195,20 @@ def test_a_simulation_config_validates_clean(run_script, tmp_agent, plugin_root)
         plugin_root / "skills/eval-simulation/assets/templates/user_simulator_config.json", config
     )
     run_script(
-        "skills/eval-simulation/scripts/gen_scenarios.py", agent,
-        "--spec", json.dumps([{"eval_id": "memory_sim", "starting_prompt": "hi",
-                               "conversation_plan": "Ask, then stop."}]),
-        "--new", "simulated",
+        "skills/eval-simulation/scripts/gen_scenarios.py",
+        agent,
+        "--spec",
+        json.dumps(
+            [
+                {
+                    "eval_id": "memory_sim",
+                    "starting_prompt": "hi",
+                    "conversation_plan": "Ask, then stop.",
+                }
+            ]
+        ),
+        "--new",
+        "simulated",
     )
     result = run_script(
         "skills/eval-simulation/scripts/validate_sim_config.py", agent, "--config", config, "--json"
@@ -166,9 +221,12 @@ def test_a_simulation_config_validates_clean(run_script, tmp_agent, plugin_root)
 
 # -- eval-ci ---------------------------------------------------------------
 
+
 def test_both_tiers_are_generated(run_script, tmp_agent):
     agent = tmp_agent("recipes_good")
-    result = run_script("skills/eval-ci/scripts/gen_workflows.py", agent, "--tier", "both", "--json")
+    result = run_script(
+        "skills/eval-ci/scripts/gen_workflows.py", agent, "--tier", "both", "--json"
+    )
     payload = json.loads(result.stdout)
     names = {p.split("/")[-1] for p in payload["written"]}
     assert names == {"adk-evals-pr.yml", "adk-evals-nightly.yml"}
@@ -193,7 +251,9 @@ def test_the_generated_workflows_pass_the_linter(run_script, tmp_agent):
 
 def test_api_key_auth_omits_the_workload_identity_step(run_script, tmp_agent):
     agent = tmp_agent("recipes_good")
-    run_script("skills/eval-ci/scripts/gen_workflows.py", agent, "--tier", "pr", "--auth", "api_key")
+    run_script(
+        "skills/eval-ci/scripts/gen_workflows.py", agent, "--tier", "pr", "--auth", "api_key"
+    )
     workflow = (agent / ".github/workflows/adk-evals-pr.yml").read_text()
     assert "google-github-actions/auth" not in workflow
     assert "GOOGLE_API_KEY" in workflow

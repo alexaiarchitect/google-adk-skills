@@ -34,14 +34,18 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from adk_skills.eval_config import load_config  # noqa: E402
-from adk_skills.evalset import (  # noqa: E402
-    LoadedEvalSet, load_evalset, sanitize_eval_set_id, stats, validate_evalset,
+from adk_skills.eval_config import load_config
+from adk_skills.evalset import (
+    LoadedEvalSet,
+    load_evalset,
+    sanitize_eval_set_id,
+    stats,
+    validate_evalset,
 )
-from adk_skills.layout import detect_layout  # noqa: E402
-from adk_skills.metrics import incompatible_with_user_sim  # noqa: E402
-from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport  # noqa: E402
-from adk_skills.templating import WritePlan, dumps_json  # noqa: E402
+from adk_skills.layout import detect_layout
+from adk_skills.metrics import incompatible_with_user_sim
+from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport
+from adk_skills.templating import WritePlan, dumps_json
 
 PREBUILT_PERSONAS = ("EXPERT", "NOVICE", "EVALUATOR")
 
@@ -57,7 +61,9 @@ def build_case(entry: dict[str, Any], *, app_name: str, user_id: str) -> dict[st
         "eval_id": entry["eval_id"],
         "conversation_scenario": scenario,
         "session_input": {
-            "app_name": app_name, "user_id": user_id, "state": entry.get("state") or {},
+            "app_name": app_name,
+            "user_id": user_id,
+            "state": entry.get("state") or {},
         },
     }
     if entry.get("rubrics"):
@@ -66,7 +72,9 @@ def build_case(entry: dict[str, Any], *, app_name: str, user_id: str) -> dict[st
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("path", nargs="?", default=".", help="agent directory or project root")
     parser.add_argument("--spec", required=True, help="JSON file, or inline JSON")
     parser.add_argument("--evalset", help="evalset to add to")
@@ -104,8 +112,11 @@ def main(argv: list[str] | None = None) -> int:
                 return EXIT_USAGE
         persona = entry.get("persona")
         if isinstance(persona, str) and persona not in PREBUILT_PERSONAS:
-            print(f"note: persona {persona!r} is not one of {', '.join(PREBUILT_PERSONAS)}; "
-                  "it must be registered, or given as an object", file=sys.stderr)
+            print(
+                f"note: persona {persona!r} is not one of {', '.join(PREBUILT_PERSONAS)}; "
+                "it must be registered, or given as an object",
+                file=sys.stderr,
+            )
 
     layout = detect_layout(target)
     app_name = args.app_name or layout.expected_app_name() or "app"
@@ -113,10 +124,17 @@ def main(argv: list[str] | None = None) -> int:
     if args.evalset:
         evalset_path = Path(args.evalset)
     elif layout.evalsets:
-        evalset_path = Path(layout.evalsets[0]).parent / f"{sanitize_eval_set_id(args.new)}.evalset.json"
+        evalset_path = (
+            Path(layout.evalsets[0]).parent / f"{sanitize_eval_set_id(args.new)}.evalset.json"
+        )
     else:
-        evalset_path = (Path(layout.project_root or target) / "tests" / "eval" / "evalsets"
-                        / f"{sanitize_eval_set_id(args.new)}.evalset.json")
+        evalset_path = (
+            Path(layout.project_root or target)
+            / "tests"
+            / "eval"
+            / "evalsets"
+            / f"{sanitize_eval_set_id(args.new)}.evalset.json"
+        )
 
     if evalset_path.exists():
         loaded = load_evalset(evalset_path)
@@ -145,7 +163,9 @@ def main(argv: list[str] | None = None) -> int:
     report = GapReport(subject=str(evalset_path), skill="eval-simulation")
     validate_evalset(
         LoadedEvalSet(str(evalset_path), document, document, "evalset"),
-        report=report, expected_app_name=app_name, reference_metrics=False,
+        report=report,
+        expected_app_name=app_name,
+        reference_metrics=False,
     )
 
     # The config has to be able to score what we just wrote.
@@ -155,17 +175,23 @@ def main(argv: list[str] | None = None) -> int:
             clashing_metrics = incompatible_with_user_sim(loaded_config.metric_names())
             if clashing_metrics:
                 report.add(
-                    "CFG030", "error", "config",
+                    "CFG030",
+                    "error",
+                    "config",
                     f"{Path(candidate).name} uses reference-based metric(s) "
                     f"({', '.join(clashing_metrics)}) that cannot score a simulated conversation",
                     path=candidate,
-                    fix="add a simulation config with rubric-based, hallucinations_v1, "
-                        "safety_v1 or multi_turn_* metrics, and point the run at it",
+                    fix=(
+                        "add a simulation config with rubric-based, hallucinations_v1, "
+                        "safety_v1 or multi_turn_* metrics, and point the run at it"
+                    ),
                     source="adk-docs: docs/evaluate/criteria.md",
                 )
             if not loaded_config.uses_user_simulation():
                 report.add(
-                    "CFG067", "warn", "config",
+                    "CFG067",
+                    "warn",
+                    "config",
                     f"{Path(candidate).name} has no `user_simulator_config`, so these cases "
                     "have nothing to play the user",
                     path=candidate,
@@ -174,8 +200,12 @@ def main(argv: list[str] | None = None) -> int:
             break
 
     plan = WritePlan()
-    plan.add(evalset_path, dumps_json(document), force=True,
-             reason=f"adds {len(added)} scenario case(s); existing cases untouched")
+    plan.add(
+        evalset_path,
+        dumps_json(document),
+        force=True,
+        reason=f"adds {len(added)} scenario case(s); existing cases untouched",
+    )
     written = [] if args.dry_run else plan.apply()
 
     summary = {
@@ -186,13 +216,24 @@ def main(argv: list[str] | None = None) -> int:
     }
 
     if args.json:
-        print(json.dumps({"summary": summary, "write_plan": plan.to_dict(),
-                          "written": written, "validation": report.to_dict()}, indent=2))
+        print(
+            json.dumps(
+                {
+                    "summary": summary,
+                    "write_plan": plan.to_dict(),
+                    "written": written,
+                    "validation": report.to_dict(),
+                },
+                indent=2,
+            )
+        )
     else:
         for eval_id in summary["added"]:
             print(f"+ {eval_id}  (simulated)")
-        print(f"{evalset_path.name}: {summary['total_cases']} case(s), "
-              f"{summary['scenario_cases']} simulated")
+        print(
+            f"{evalset_path.name}: {summary['total_cases']} case(s), "
+            f"{summary['scenario_cases']} simulated"
+        )
         print()
         print(plan.to_md())
         if report.findings:

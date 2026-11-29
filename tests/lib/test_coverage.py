@@ -1,8 +1,13 @@
 """SOP rule extraction and coverage analysis."""
 
 from adk_skills.coverage import (
-    branch_count, extract_sop_rules, matrix, n_plus_one_gaps, shape,
-    summarize_cases, tool_coverage,
+    branch_count,
+    extract_sop_rules,
+    matrix,
+    n_plus_one_gaps,
+    shape,
+    summarize_cases,
+    tool_coverage,
 )
 from adk_skills.evalset import load_evalset
 from adk_skills.tools_ast import extract_module
@@ -52,8 +57,9 @@ def test_cases_are_matched_to_the_rules_they_exercise(agent_dir):
     cases = summarize_cases(docs)
     assert len(cases) == 3
     result = matrix(rules, cases)
-    covered = {rule.index for rule, ids in
-               ((r, result.coverage.get(r.index)) for r in rules) if ids}
+    covered = {
+        rule.index for rule, ids in ((r, result.coverage.get(r.index)) for r in rules) if ids
+    }
     assert covered, "the policy rule is exercised by every case"
     assert result.uncovered_branches(), "three cases cannot cover nine branches"
 

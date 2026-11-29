@@ -39,12 +39,15 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from adk_skills.adk_subprocess import describe_runner, run_adk  # noqa: E402
-from adk_skills.env import detect_backend, resolve_runner  # noqa: E402
-from adk_skills.evalset import EVAL_SET_ID_RE, load_evalset, stats, validate_evalset  # noqa: E402
-from adk_skills.layout import detect_layout  # noqa: E402
-from adk_skills.report import (  # noqa: E402
-    EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport,
+from adk_skills.adk_subprocess import describe_runner, run_adk
+from adk_skills.env import detect_backend, resolve_runner
+from adk_skills.evalset import EVAL_SET_ID_RE, load_evalset, stats, validate_evalset
+from adk_skills.layout import detect_layout
+from adk_skills.report import (
+    EXIT_FINDINGS,
+    EXIT_OK,
+    EXIT_USAGE,
+    GapReport,
 )
 
 #: `ConversationGenerationConfig` - snake_case names, camelCase aliases accepted.
@@ -67,84 +70,150 @@ def validate_generation_config(path: Path, report: GapReport) -> dict[str, Any] 
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
-        report.add("SIM020", "error", "simulation", f"unreadable generation config: {exc}",
-                   path=str(path), source=_SRC)
+        report.add(
+            "SIM020",
+            "error",
+            "simulation",
+            f"unreadable generation config: {exc}",
+            path=str(path),
+            source=_SRC,
+        )
         return None
     if not isinstance(raw, dict):
-        report.add("SIM021", "error", "simulation",
-                   "the generation config must be a JSON object",
-                   path=str(path), source=_SRC)
+        report.add(
+            "SIM021",
+            "error",
+            "simulation",
+            "the generation config must be a JSON object",
+            path=str(path),
+            source=_SRC,
+        )
         return None
 
     config = normalize(raw)
     unknown = sorted(set(config) - REQUIRED - OPTIONAL)
     if unknown:
-        report.add("SIM022", "error", "simulation",
-                   f"unrecognized key(s): {', '.join(unknown)}",
-                   path=str(path),
-                   fix="ConversationGenerationConfig sets extra=\"forbid\", so ADK rejects "
-                       "the file. It has exactly count, model_name, generation_instruction "
-                       "and environment_context.",
-                   source=_SRC)
+        report.add(
+            "SIM022",
+            "error",
+            "simulation",
+            f"unrecognized key(s): {', '.join(unknown)}",
+            path=str(path),
+            fix=(
+                'ConversationGenerationConfig sets extra="forbid", so ADK rejects '
+                "the file. It has exactly count, model_name, generation_instruction "
+                "and environment_context."
+            ),
+            source=_SRC,
+        )
 
     count = config.get("count")
     if count is None:
-        report.add("SIM023", "error", "simulation", "`count` is required",
-                   path=str(path), fix="how many scenarios to generate", source=_SRC)
+        report.add(
+            "SIM023",
+            "error",
+            "simulation",
+            "`count` is required",
+            path=str(path),
+            fix="how many scenarios to generate",
+            source=_SRC,
+        )
     elif not isinstance(count, int) or isinstance(count, bool) or count < 1:
-        report.add("SIM024", "error", "simulation",
-                   f"`count` must be a positive integer, not {count!r}",
-                   path=str(path), source=_SRC)
+        report.add(
+            "SIM024",
+            "error",
+            "simulation",
+            f"`count` must be a positive integer, not {count!r}",
+            path=str(path),
+            source=_SRC,
+        )
     elif count > 25:
-        report.add("SIM025", "warn", "simulation",
-                   f"`count` is {count}: every generated scenario is a multi-turn "
-                   "conversation you have to read before trusting it",
-                   path=str(path),
-                   fix="generate a handful, review them, then generate more")
+        report.add(
+            "SIM025",
+            "warn",
+            "simulation",
+            f"`count` is {count}: every generated scenario is a multi-turn "
+            "conversation you have to read before trusting it",
+            path=str(path),
+            fix="generate a handful, review them, then generate more",
+        )
 
     model = config.get("model_name")
     if not model:
-        report.add("SIM026", "error", "simulation", "`model_name` is required",
-                   path=str(path),
-                   fix="name the generating model explicitly, e.g. gemini-flash-latest, "
-                       "so a model retirement does not silently change the output",
-                   source=_SRC)
+        report.add(
+            "SIM026",
+            "error",
+            "simulation",
+            "`model_name` is required",
+            path=str(path),
+            fix=(
+                "name the generating model explicitly, e.g. gemini-flash-latest, "
+                "so a model retirement does not silently change the output"
+            ),
+            source=_SRC,
+        )
     elif not isinstance(model, str):
-        report.add("SIM027", "error", "simulation", "`model_name` must be a string",
-                   path=str(path), source=_SRC)
+        report.add(
+            "SIM027",
+            "error",
+            "simulation",
+            "`model_name` must be a string",
+            path=str(path),
+            source=_SRC,
+        )
 
     instruction = config.get("generation_instruction")
     if not instruction:
-        report.add("SIM028", "warn", "simulation",
-                   "no `generation_instruction`: the generator has nothing to aim at "
-                   "and will produce generic conversations",
-                   path=str(path),
-                   fix="say what to explore - the branches, the refusals, the pressure "
-                       "the agent should hold under",
-                   source=_SRC)
+        report.add(
+            "SIM028",
+            "warn",
+            "simulation",
+            "no `generation_instruction`: the generator has nothing to aim at "
+            "and will produce generic conversations",
+            path=str(path),
+            fix=(
+                "say what to explore - the branches, the refusals, the pressure "
+                "the agent should hold under"
+            ),
+            source=_SRC,
+        )
     if not config.get("environment_context"):
-        report.add("SIM029", "info", "simulation",
-                   "no `environment_context`: the generator does not know what the "
-                   "agent's world contains (valid ids, cost centres, limits), so "
-                   "scenarios may reference things that do not exist",
-                   path=str(path), source=_SRC)
+        report.add(
+            "SIM029",
+            "info",
+            "simulation",
+            "no `environment_context`: the generator does not know what the "
+            "agent's world contains (valid ids, cost centres, limits), so "
+            "scenarios may reference things that do not exist",
+            path=str(path),
+            source=_SRC,
+        )
     return config
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("path", help="agent directory or project root")
     parser.add_argument("eval_set_id", help="the eval set to add the generated cases to")
-    parser.add_argument("--config", required=True,
-                        help="ConversationGenerationConfig JSON "
-                             "(gen_sim_config.py --kind generate writes one)")
-    parser.add_argument("--storage",
-                        help="--eval_storage_uri: gs://bucket/prefix on every version (through "
-                             "2.13.0 only gs://); 2.14.0 also takes file:///abs/dir and reads "
-                             "ADK_EVAL_STORAGE_URI when the flag is absent")
+    parser.add_argument(
+        "--config",
+        required=True,
+        help=("ConversationGenerationConfig JSON (gen_sim_config.py --kind generate writes one)"),
+    )
+    parser.add_argument(
+        "--storage",
+        help=(
+            "--eval_storage_uri: gs://bucket/prefix on every version (through "
+            "2.13.0 only gs://); 2.14.0 also takes file:///abs/dir and reads "
+            "ADK_EVAL_STORAGE_URI when the flag is absent"
+        ),
+    )
     parser.add_argument("--timeout", type=float, default=1800.0)
-    parser.add_argument("--dry-run", action="store_true",
-                        help="validate the config, print the command, and stop")
+    parser.add_argument(
+        "--dry-run", action="store_true", help="validate the config, print the command, and stop"
+    )
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
@@ -154,18 +223,25 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_USAGE
     config_path = Path(args.config)
     if not config_path.exists():
-        print(f"error: {config_path} does not exist. Generate one with "
-              "gen_sim_config.py --kind generate.", file=sys.stderr)
+        print(
+            f"error: {config_path} does not exist. Generate one with "
+            "gen_sim_config.py --kind generate.",
+            file=sys.stderr,
+        )
         return EXIT_USAGE
     if not EVAL_SET_ID_RE.match(args.eval_set_id):
-        print(f"error: eval set id {args.eval_set_id!r} must match ^[a-zA-Z0-9_]+$",
-              file=sys.stderr)
+        print(
+            f"error: eval set id {args.eval_set_id!r} must match ^[a-zA-Z0-9_]+$", file=sys.stderr
+        )
         return EXIT_USAGE
 
     layout = detect_layout(target)
     if not layout.agent_dir:
-        extra = (f"; found {len(layout.sibling_agents)} agents, pick one"
-                 if layout.sibling_agents else "")
+        extra = (
+            f"; found {len(layout.sibling_agents)} agents, pick one"
+            if layout.sibling_agents
+            else ""
+        )
         print(f"error: no ADK agent under {target}{extra}", file=sys.stderr)
         return EXIT_USAGE
 
@@ -187,7 +263,10 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     command = [
-        "eval_set", "generate_eval_cases", str(layout.agent_dir), args.eval_set_id,
+        "eval_set",
+        "generate_eval_cases",
+        str(layout.agent_dir),
+        args.eval_set_id,
         f"--user_simulation_config_file={config_path}",
     ]
     if args.storage:
@@ -234,8 +313,9 @@ def main(argv: list[str] | None = None) -> int:
         print(cost_note)
         print()
 
-    outcome = run_adk(command, runner=runner, cwd=layout.project_root or target,
-                      timeout=args.timeout)
+    outcome = run_adk(
+        command, runner=runner, cwd=layout.project_root or target, timeout=args.timeout
+    )
     if not outcome.ok:
         print(f"error: generation failed:\n{outcome.tail()}", file=sys.stderr)
         return EXIT_FINDINGS
@@ -256,20 +336,29 @@ def main(argv: list[str] | None = None) -> int:
     if written:
         loaded = load_evalset(written)
         validate_evalset(
-            loaded, report=result_report,
+            loaded,
+            report=result_report,
             expected_app_name=layout.expected_app_name(),
             reference_metrics=False,
         )
         if loaded.fmt == "evalset" and isinstance(loaded.doc, dict):
             summary = stats(loaded.doc)
     elif args.storage:
-        result_report.add("SIM030", "info", "simulation",
-                          f"the set was written to {args.storage}, so it cannot be "
-                          "validated locally; review it in the dev UI")
+        result_report.add(
+            "SIM030",
+            "info",
+            "simulation",
+            f"the set was written to {args.storage}, so it cannot be "
+            "validated locally; review it in the dev UI",
+        )
     else:
-        result_report.add("SIM031", "warn", "simulation",
-                          f"no {args.eval_set_id}.evalset.json was found after the run; "
-                          "check the command output for where it went")
+        result_report.add(
+            "SIM031",
+            "warn",
+            "simulation",
+            f"no {args.eval_set_id}.evalset.json was found after the run; "
+            "check the command output for where it went",
+        )
 
     payload = {
         "agent_dir": layout.agent_dir,
@@ -281,10 +370,14 @@ def main(argv: list[str] | None = None) -> int:
         "command": outcome.to_dict(),
         "validation": result_report.to_dict(),
         "next_steps": [
-            "read every generated scenario before committing it: a plan that describes "
-            "a topic rather than behaviour proves nothing",
-            "score them with a simulation config - reference-based metrics cannot "
-            "score a conversation that has no fixed reference",
+            (
+                "read every generated scenario before committing it: a plan that describes "
+                "a topic rather than behaviour proves nothing"
+            ),
+            (
+                "score them with a simulation config - reference-based metrics cannot "
+                "score a conversation that has no fixed reference"
+            ),
             "validate with /adk:eval-review, then run with /adk:eval-run",
         ],
     }
@@ -295,8 +388,10 @@ def main(argv: list[str] | None = None) -> int:
         print(outcome.combined)
         print()
         if summary:
-            print(f"{written}: {summary['cases']} case(s), "
-                  f"{summary['scenario_cases']} scenario case(s)")
+            print(
+                f"{written}: {summary['cases']} case(s), "
+                f"{summary['scenario_cases']} scenario case(s)"
+            )
         if result_report.findings:
             print()
             print(result_report.to_md())

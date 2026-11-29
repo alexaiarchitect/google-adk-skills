@@ -9,19 +9,24 @@ scores no invocation does. Main `0cbbe7ca4` fixes it. The runner probe now also
 reports the installed tabulate and whether the source carries the fix.
 """
 
-import os
-import subprocess
 import sys
-import textwrap
 from pathlib import Path
 
 import pytest
-
 from adk_skills.discover import Discovery
 from adk_skills.env import (
-    DETAIL_TABLE_EVERY_RUN_SINCE, DETAIL_TABLE_FIX_AFTER, ENV016_SOURCE, TABULATE_FIXED,
-    RunnerSpec, _RUNNER_PROBE, _has_adk, _probe_runner, detail_table_crash_finding,
-    parse_runner_probe, resolve_runner, tabulate_is_old,
+    _RUNNER_PROBE,
+    DETAIL_TABLE_EVERY_RUN_SINCE,
+    DETAIL_TABLE_FIX_AFTER,
+    ENV016_SOURCE,
+    TABULATE_FIXED,
+    RunnerSpec,
+    _has_adk,
+    _probe_runner,
+    detail_table_crash_finding,
+    parse_runner_probe,
+    resolve_runner,
+    tabulate_is_old,
 )
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
@@ -30,30 +35,46 @@ TYPE_ERROR = "`TypeError: NoneType takes no arguments`"
 
 
 def _runner(version="2.15.1", tabulate="0.9.0", fixed=False, kind="venv", verified=True):
-    return RunnerSpec(kind=kind, argv=["/p/.venv/bin/python"], source="/p/.venv/bin/python",
-                      adk_version=version, verified=verified, tabulate_version=tabulate,
-                      detail_table_fixed=fixed)
+    return RunnerSpec(
+        kind=kind,
+        argv=["/p/.venv/bin/python"],
+        source="/p/.venv/bin/python",
+        adk_version=version,
+        verified=verified,
+        tabulate_version=tabulate,
+        detail_table_fixed=fixed,
+    )
 
 
 # -- the probe parser ----------------------------------------------------------------------
 
+
 def test_parse_three_lines():
     probe = parse_runner_probe("2.15.1\ntabulate=0.9.0\ndetail_fix=0\n")
-    assert (probe.adk_version, probe.tabulate_version, probe.detail_table_fixed) == \
-        ("2.15.1", "0.9.0", False)
+    assert (probe.adk_version, probe.tabulate_version, probe.detail_table_fixed) == (
+        "2.15.1",
+        "0.9.0",
+        False,
+    )
     assert parse_runner_probe("2.15.1\ntabulate=0.10.0\ndetail_fix=1").detail_table_fixed is True
 
 
 def test_parse_tolerates_a_one_line_answer():
     probe = parse_runner_probe("2.15.1\n")
-    assert (probe.adk_version, probe.tabulate_version, probe.detail_table_fixed) == \
-        ("2.15.1", None, None)
+    assert (probe.adk_version, probe.tabulate_version, probe.detail_table_fixed) == (
+        "2.15.1",
+        None,
+        None,
+    )
 
 
 def test_parse_empty_values_mean_unknown():
     probe = parse_runner_probe("2.13.0\ntabulate=\ndetail_fix=\n")
-    assert (probe.adk_version, probe.tabulate_version, probe.detail_table_fixed) == \
-        ("2.13.0", None, None)
+    assert (probe.adk_version, probe.tabulate_version, probe.detail_table_fixed) == (
+        "2.13.0",
+        None,
+        None,
+    )
 
 
 def test_parse_skips_a_stray_print_before_the_version():
@@ -75,13 +96,18 @@ def _fake_adk_package(root: Path, *, fixed: bool, tabulate: str | None) -> Path:
     (adk / "evaluation").mkdir(parents=True)
     (adk / "__init__.py").write_text("from . import version\n")
     (adk / "version.py").write_text('__version__ = "2.15.1"\n')
-    line = ('"threshold": threshold if threshold is not None else "",' if fixed
-            else '"threshold": threshold,')
+    line = (
+        '"threshold": threshold if threshold is not None else "",'
+        if fixed
+        else '"threshold": threshold,'
+    )
     (adk / "evaluation" / "agent_evaluator.py").write_text(f"# {line}\n")
     if tabulate:
         info = root / f"tabulate-{tabulate}.dist-info"
         info.mkdir()
-        (info / "METADATA").write_text(f"Metadata-Version: 2.1\nName: tabulate\nVersion: {tabulate}\n")
+        (info / "METADATA").write_text(
+            f"Metadata-Version: 2.1\nName: tabulate\nVersion: {tabulate}\n"
+        )
     return root
 
 
@@ -110,8 +136,11 @@ def test_the_fake_runner_reports_tabulate_and_the_fix(monkeypatch):
     monkeypatch.delenv("FAKE_TABULATE", raising=False)
     monkeypatch.delenv("FAKE_DETAIL_FIX", raising=False)
     runner = resolve_runner(FIXTURES / "agents" / "flat_good")
-    assert (runner.adk_version, runner.tabulate_version, runner.detail_table_fixed) == \
-        ("2.15.1", "0.10.0", False), "defaults keep every earlier expectation silent"
+    assert (runner.adk_version, runner.tabulate_version, runner.detail_table_fixed) == (
+        "2.15.1",
+        "0.10.0",
+        False,
+    ), "defaults keep every earlier expectation silent"
     data = runner.to_dict()
     assert data["tabulate_version"] == "0.10.0" and data["detail_table_fixed"] is False
     monkeypatch.setenv("FAKE_TABULATE", "0.9.0")
@@ -130,10 +159,22 @@ def test_the_unprobed_runner_knows_nothing(monkeypatch):
 
 # -- tabulate versions ------------------------------------------------------------------------
 
-@pytest.mark.parametrize("version, old", [
-    ("0.9.0", True), ("0.9", True), ("0.8.10", True), ("0.10.0", False), ("0.10", False),
-    ("0.11.2", False), ("1.0", False), (None, False), ("", False), ("dev", False),
-])
+
+@pytest.mark.parametrize(
+    "version, old",
+    [
+        ("0.9.0", True),
+        ("0.9", True),
+        ("0.8.10", True),
+        ("0.10.0", False),
+        ("0.10", False),
+        ("0.11.2", False),
+        ("1.0", False),
+        (None, False),
+        ("", False),
+        ("dev", False),
+    ],
+)
 def test_tabulate_is_old(version, old):
     assert tabulate_is_old(version) is old
 
@@ -146,10 +187,12 @@ def test_gates():
 
 # -- ENV016 severities ------------------------------------------------------------------------
 
+
 @pytest.mark.parametrize("version", ["2.10.0", "2.13.0", "2.14.1", "2.15.0", "2.15.1"])
 def test_warn_on_2_10_through_2_15_1_with_a_pytest_suite(version):
-    finding = detail_table_crash_finding(_runner(version), has_pytest_evals=True,
-                                         path="tests/eval/test_eval.py")
+    finding = detail_table_crash_finding(
+        _runner(version), has_pytest_evals=True, path="tests/eval/test_eval.py"
+    )
     assert finding["id"] == "ENV016" and finding["severity"] == "warn"
     assert finding["area"] == "environment" and finding["path"] == "tests/eval/test_eval.py"
     message = finding["message"]
@@ -162,7 +205,8 @@ def test_warn_on_2_10_through_2_15_1_with_a_pytest_suite(version):
         "pip install 'tabulate>=0.10' (0.10.0 was released 2026-03-04) in the runner's environment: "
         "`/p/.venv/bin/python -m pip install 'tabulate>=0.10'`, or pass "
         "`print_detailed_results=False` to `AgentEvaluator.evaluate` / `evaluate_eval_set` "
-        "until the runner has main's `0cbbe7ca4`")
+        "until the runner has main's `0cbbe7ca4`"
+    )
     assert finding["source"] == ENV016_SOURCE
 
 
@@ -185,18 +229,41 @@ def test_info_on_2_9(running):
     assert "from 2.10.0 (`2d428ead3`) every run hits it" in finding["message"]
 
 
-@pytest.mark.parametrize("runner", [
-    _runner(tabulate="0.10.0"), _runner(tabulate=None), _runner(fixed=True),
-    _runner(version="main"), _runner(version="2.15.2"), _runner(version="2.16.0.dev1"),
-    _runner(verified=False), _runner(kind="uv"), _runner(version=None), None,
-], ids=["tabulate-0.10", "no-tabulate", "fix-present", "main", "2.15.2", "dev", "unprobed",
-        "uv", "no-version", "no-runner"])
+@pytest.mark.parametrize(
+    "runner",
+    [
+        _runner(tabulate="0.10.0"),
+        _runner(tabulate=None),
+        _runner(fixed=True),
+        _runner(version="main"),
+        _runner(version="2.15.2"),
+        _runner(version="2.16.0.dev1"),
+        _runner(verified=False),
+        _runner(kind="uv"),
+        _runner(version=None),
+        None,
+    ],
+    ids=[
+        "tabulate-0.10",
+        "no-tabulate",
+        "fix-present",
+        "main",
+        "2.15.2",
+        "dev",
+        "unprobed",
+        "uv",
+        "no-version",
+        "no-runner",
+    ],
+)
 def test_silent(runner):
     assert detail_table_crash_finding(runner, has_pytest_evals=True, running=True) is None
 
 
 def test_unknown_marker_falls_back_to_the_version():
-    assert detail_table_crash_finding(_runner(fixed=None), has_pytest_evals=True)["severity"] == "warn"
+    assert (
+        detail_table_crash_finding(_runner(fixed=None), has_pytest_evals=True)["severity"] == "warn"
+    )
     assert detail_table_crash_finding(_runner("main", fixed=None), has_pytest_evals=True) is None
 
 
@@ -205,10 +272,12 @@ def test_no_runner_argv_drops_the_command():
     runner.argv = []
     finding = detail_table_crash_finding(runner, has_pytest_evals=True)
     assert finding["fix"].startswith(
-        "pip install 'tabulate>=0.10' (0.10.0 was released 2026-03-04) in the runner's environment, or pass")
+        "pip install 'tabulate>=0.10' (0.10.0 was released 2026-03-04) in the runner's environment, or pass"
+    )
 
 
 # -- discovery ----------------------------------------------------------------------------------
+
 
 @pytest.fixture
 def fake_env(monkeypatch):
@@ -241,10 +310,16 @@ def test_discovery_info_on_2_9(fake_env):
     assert [f.severity for f in _env016("recipes_good")] == ["info"]
 
 
-@pytest.mark.parametrize("env", [
-    {}, {"FAKE_TABULATE": "0.9.0", "FAKE_DETAIL_FIX": "1"},
-    {"FAKE_TABULATE": "0.9.0", "FAKE_ADK_VERSION": "main"}, {"FAKE_TABULATE": ""},
-], ids=["defaults", "fix", "main", "no-tabulate"])
+@pytest.mark.parametrize(
+    "env",
+    [
+        {},
+        {"FAKE_TABULATE": "0.9.0", "FAKE_DETAIL_FIX": "1"},
+        {"FAKE_TABULATE": "0.9.0", "FAKE_ADK_VERSION": "main"},
+        {"FAKE_TABULATE": ""},
+    ],
+    ids=["defaults", "fix", "main", "no-tabulate"],
+)
 def test_discovery_silent(fake_env, env):
     for key, value in env.items():
         fake_env.setenv(key, value)
@@ -253,6 +328,7 @@ def test_discovery_silent(fake_env, env):
 
 def test_discovery_unprobed_is_silent(fake_env):
     fake_env.setenv("FAKE_TABULATE", "0.9.0")
-    report = Discovery(FIXTURES / "agents" / "recipes_good", focus=("env",),
-                       probe_runner=False).report()
+    report = Discovery(
+        FIXTURES / "agents" / "recipes_good", focus=("env",), probe_runner=False
+    ).report()
     assert not [f for f in report.findings if f.id == "ENV016"]

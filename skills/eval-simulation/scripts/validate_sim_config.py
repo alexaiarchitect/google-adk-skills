@@ -34,25 +34,31 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
-from adk_skills.eval_config import load_config, validate_config  # noqa: E402
-from adk_skills.env import detect_backend  # noqa: E402
-from adk_skills.evalset import iter_cases, load_evalset  # noqa: E402
-from adk_skills.layout import detect_layout  # noqa: E402
-from adk_skills.metrics import METRIC_CATALOG, incompatible_with_user_sim  # noqa: E402
-from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport  # noqa: E402
-from adk_skills.tools_ast import agent_model_ids, builtin_model_tools, extract_module  # noqa: E402
+from adk_skills.env import detect_backend
+from adk_skills.eval_config import load_config, validate_config
+from adk_skills.evalset import iter_cases, load_evalset
+from adk_skills.layout import detect_layout
+from adk_skills.metrics import METRIC_CATALOG, incompatible_with_user_sim
+from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport
+from adk_skills.tools_ast import agent_model_ids, builtin_model_tools, extract_module
 
 PREBUILT_PERSONAS = ("EXPERT", "NOVICE", "EVALUATOR")
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("path", nargs="?", default=".")
     parser.add_argument("--agent-dir")
     parser.add_argument("--config", help="the eval config to check")
-    parser.add_argument("--adk-version",
-                        help="the ADK version these evals will run on; without it the "
-                             "version-specific checks assume the 2.15 target")
+    parser.add_argument(
+        "--adk-version",
+        help=(
+            "the ADK version these evals will run on; without it the "
+            "version-specific checks assume the 2.15 target"
+        ),
+    )
     parser.add_argument("--format", choices=("json", "md"), default="md")
     parser.add_argument("--json", action="store_const", const="json", dest="format")
     args = parser.parse_args(argv)
@@ -92,9 +98,14 @@ def main(argv: list[str] | None = None) -> int:
     # SIM032-SIM034 (live timeout, non-live agent model, unknown simulator
     # keys) come from validate_config, which validate_config.py shares.
     validate_config(
-        loaded, report=report, backend=backend,
-        agent_dir=layout.agent_dir, known_tools=known_tools, agent_models=agent_models,
-        builtin_tools=builtin_tools, adk_version=args.adk_version,
+        loaded,
+        report=report,
+        backend=backend,
+        agent_dir=layout.agent_dir,
+        known_tools=known_tools,
+        agent_models=agent_models,
+        builtin_tools=builtin_tools,
+        adk_version=args.adk_version,
     )
 
     scenario_cases: list[str] = []
@@ -115,12 +126,17 @@ def main(argv: list[str] | None = None) -> int:
                         personas.add(persona)
                         if persona not in PREBUILT_PERSONAS:
                             report.add(
-                                "SIM010", "warn", "simulation",
+                                "SIM010",
+                                "warn",
+                                "simulation",
                                 f"persona {persona!r} is not a pre-built one "
                                 f"({', '.join(PREBUILT_PERSONAS)})",
-                                path=path, locator=eval_id,
-                                fix="register it, or inline the persona as an object with "
-                                    "id, description and behaviors",
+                                path=path,
+                                locator=eval_id,
+                                fix=(
+                                    "register it, or inline the persona as an object with "
+                                    "id, description and behaviors"
+                                ),
                                 source="adk-python: evaluation/simulation/user_simulator_personas.py",
                             )
             else:
@@ -131,7 +147,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if scenario_cases and not uses_simulator:
         report.add(
-            "SIM001", "error", "simulation",
+            "SIM001",
+            "error",
+            "simulation",
             f"{len(scenario_cases)} scenario case(s) but no `user_simulator_config`",
             path=config_path,
             fix="add one with gen_sim_config.py --kind user; without it nothing plays the user",
@@ -139,9 +157,10 @@ def main(argv: list[str] | None = None) -> int:
         )
     if uses_simulator and not scenario_cases:
         report.add(
-            "SIM002", "warn", "simulation",
-            "a simulator is configured but no case has a `conversation_scenario`, so it "
-            "never runs",
+            "SIM002",
+            "warn",
+            "simulation",
+            "a simulator is configured but no case has a `conversation_scenario`, so it never runs",
             path=config_path,
             fix="write scenario cases with gen_scenarios.py, or drop the simulator config",
         )
@@ -149,26 +168,36 @@ def main(argv: list[str] | None = None) -> int:
         clashing = incompatible_with_user_sim(metrics)
         if clashing:
             report.add(
-                "SIM003", "error", "simulation",
+                "SIM003",
+                "error",
+                "simulation",
                 f"reference-based metric(s) cannot score a simulated conversation: "
                 f"{', '.join(clashing)}",
                 path=config_path,
-                fix="keep the static cases on this config, and give the simulated ones their "
-                    "own with rubric-based, hallucinations_v1, safety_v1 or multi_turn_* metrics",
+                fix=(
+                    "keep the static cases on this config, and give the simulated ones their "
+                    "own with rubric-based, hallucinations_v1, safety_v1 or multi_turn_* metrics"
+                ),
                 source="adk-docs: docs/evaluate/criteria.md",
             )
         scoring = [m for m in metrics if (s := METRIC_CATALOG.get(m)) and s.user_sim_compatible]
         if not scoring:
             report.add(
-                "SIM004", "error", "simulation",
+                "SIM004",
+                "error",
+                "simulation",
                 "no configured metric can score a simulated conversation",
                 path=config_path,
-                fix="add rubric_based_final_response_quality_v1, hallucinations_v1, safety_v1 "
-                    "or a multi_turn_* metric",
+                fix=(
+                    "add rubric_based_final_response_quality_v1, hallucinations_v1, safety_v1 "
+                    "or a multi_turn_* metric"
+                ),
             )
     if static_cases and uses_simulator:
         report.add(
-            "SIM005", "info", "simulation",
+            "SIM005",
+            "info",
+            "simulation",
             f"{len(static_cases)} static case(s) share this config with simulated ones; "
             "static cases ignore the simulator, and reference metrics only apply to them",
             path=config_path,

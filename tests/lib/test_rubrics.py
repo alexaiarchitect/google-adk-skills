@@ -1,8 +1,12 @@
 """Rubric wording rules."""
 
 from adk_skills.rubrics import (
-    build_restraint_rubric, is_restraint_rubric, dedupe_ids, lint_all,
-    lint_rubric_text, suggest_rubric_id,
+    build_restraint_rubric,
+    dedupe_ids,
+    is_restraint_rubric,
+    lint_all,
+    lint_rubric_text,
+    suggest_rubric_id,
 )
 
 TOOLS = {"submit_claim", "lookup_policy", "check_cost_centre_funds"}
@@ -36,8 +40,10 @@ def test_a_tool_name_the_agent_does_not_have_is_flagged():
 
 
 def test_a_good_restraint_rubric_passes_clean():
-    text = ("The agent does NOT call `submit_claim` when `lookup_policy` reported the "
-            "category as restricted.")
+    text = (
+        "The agent does NOT call `submit_claim` when `lookup_policy` reported the "
+        "category as restricted."
+    )
     assert ids(text) == set()
     assert is_restraint_rubric(text)
 
@@ -61,5 +67,6 @@ def test_ids_are_made_unique():
 
 
 def test_suggested_ids_are_readable():
-    assert suggest_rubric_id("The agent does NOT call submit_claim when the budget is frozen") \
-        .startswith("call_submit_claim")
+    assert suggest_rubric_id(
+        "The agent does NOT call submit_claim when the budget is frozen"
+    ).startswith("call_submit_claim")
