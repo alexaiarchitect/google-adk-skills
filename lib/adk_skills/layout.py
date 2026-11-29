@@ -469,17 +469,31 @@ def _has_eval_component(file: Path, root: Path) -> bool:
 # ---------------------------------------------------------------------------
 
 
+def _is_file(path: Path) -> bool:
+    """`Path.is_file()` that treats an unreadable location as absent.
+
+    Walking up from an evalset can reach a shared temp directory whose
+    neighbours belong to other users (`/tmp/snap-private-tmp` on Ubuntu);
+    `stat` on a file inside one raises PermissionError on Python 3.13 and
+    older, and a directory nobody may read is not an agent directory.
+    """
+    try:
+        return path.is_file()
+    except OSError:
+        return False
+
+
 def _agent_entry_file(directory: Path) -> tuple[Path, str] | None:
     """Return (file, module_suffix) for a directory the loader would accept."""
     agent_py = directory / "agent.py"
-    if agent_py.is_file():
+    if _is_file(agent_py):
         return agent_py, ".agent"
     init_py = directory / "__init__.py"
-    if init_py.is_file():
+    if _is_file(init_py):
         exports = scan_exports(init_py)
         if exports.loadable:
             return init_py, ""
-    if (directory / "root_agent.yaml").is_file():
+    if _is_file(directory / "root_agent.yaml"):
         return directory / "root_agent.yaml", ""
     return None
 
@@ -634,7 +648,7 @@ def _src_layout_package(root: Path, src: Path) -> Path | None:
     packages = [
         child
         for child in sorted(src.iterdir())
-        if child.is_dir() and child.name not in SKIP_DIRS and (child / "agent.py").is_file()
+        if child.is_dir() and child.name not in SKIP_DIRS and _is_file(child / "agent.py")
     ]
     return packages[0] if len(packages) == 1 else None
 

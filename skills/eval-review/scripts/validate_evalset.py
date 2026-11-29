@@ -81,7 +81,11 @@ def _layout_for(target: Path):
     if target.is_dir() or layout.agent_dir:
         return layout
     for parent in list(start.parents)[:4]:
-        candidate = detect_layout(parent)
+        try:
+            candidate = detect_layout(parent)
+        except OSError:
+            # A shared temp directory with neighbours we may not read.
+            continue
         if candidate.agent_dir:
             return candidate
     return layout
