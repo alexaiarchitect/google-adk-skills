@@ -315,8 +315,11 @@ CI comes from [alexaiarchitect/plugin-ci](https://github.com/alexaiarchitect/plu
 Ubuntu and macOS, `claude plugin validate --strict`, ruff, shellcheck and shfmt,
 actionlint and zizmor, the pre-commit hooks in `.pre-commit-config.yaml`, Cisco
 skill-scanner over `skills/` (`.skill-scanner-policy.yaml` holds the scoped
-suppressions, each with a reason and an expiry) and gitleaks over the history.
-Locally: `pip install pre-commit pytest && pre-commit install`.
+suppressions, each with a reason and, except the two local-bytecode-cache entries,
+an expiry) and gitleaks over the history. Locally: `pipx install pre-commit &&
+pre-commit install`; the `plugin-pytest` hook runs the suite with the first
+Python that can import pytest (`.venv/bin/python` is tried before `python3`, or
+set `PLUGIN_CI_PYTHON`), and the skill-scanner hook needs a `python3.13` on PATH.
 
 ## Attribution
 

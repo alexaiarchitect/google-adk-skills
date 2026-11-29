@@ -296,6 +296,26 @@ def test_the_library_never_executes_agent_code():
 # -- provenance ------------------------------------------------------------
 
 
+#: Directories that live inside a checkout but are not part of the plugin:
+#: gitignored virtualenvs (plugin-ci's `plugin-pytest` hook looks for `.venv`
+#: first; pip's vendored licences mention "procurement"), local notes, caches.
+_NOT_PLUGIN_DIRS = frozenset(
+    {".git", ".venv", "venv", ".dev", "__pycache__", ".pytest_cache", ".ruff_cache", "node_modules"}
+)
+_TEXT_SUFFIXES = (".md", ".py", ".json", ".yml", ".tmpl", ".yaml")
+
+
+def _plugin_text_files():
+    """Every text file that ships with the plugin, minus this test (which names
+    the markers it looks for)."""
+    for path in PLUGIN_ROOT.rglob("*"):
+        if not path.is_file() or path.suffix not in _TEXT_SUFFIXES:
+            continue
+        if _NOT_PLUGIN_DIRS & set(path.parts) or path.name == "test_plugin_hygiene.py":
+            continue
+        yield path
+
+
 def test_nothing_from_the_course_repository_was_copied():
     """The LinkedIn Learning exercise files are not redistributable. The
     methodology is described in this plugin's own words, with original fixtures.
@@ -312,18 +332,7 @@ def test_nothing_from_the_course_repository_was_copied():
         "mock_data.json",
     )
     offenders: list[str] = []
-    for path in PLUGIN_ROOT.rglob("*"):
-        if not path.is_file() or path.suffix not in (
-            ".md",
-            ".py",
-            ".json",
-            ".yml",
-            ".tmpl",
-            ".yaml",
-        ):
-            continue
-        if ".git" in path.parts or path.name == "test_plugin_hygiene.py":
-            continue
+    for path in _plugin_text_files():
         text = path.read_text(encoding="utf-8", errors="ignore").lower()
         for marker in markers:
             if marker in text:
@@ -344,18 +353,7 @@ RETIRED_PHRASINGS = (
 
 def test_retired_phrasings_do_not_come_back():
     offenders: list[str] = []
-    for path in PLUGIN_ROOT.rglob("*"):
-        if not path.is_file() or path.suffix not in (
-            ".md",
-            ".py",
-            ".json",
-            ".yml",
-            ".tmpl",
-            ".yaml",
-        ):
-            continue
-        if ".git" in path.parts or path.name == "test_plugin_hygiene.py":
-            continue
+    for path in _plugin_text_files():
         text = path.read_text(encoding="utf-8", errors="ignore").lower()
         for marker in RETIRED_PHRASINGS:
             if marker in text:

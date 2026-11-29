@@ -19,22 +19,26 @@ concurrency:
 
 jobs:
   plugin-test:
-    uses: alexaiarchitect/plugin-ci/.github/workflows/plugin-test.yml@5d936d38989abed111bbcdf7fedeb6d2a81cf83b # v0.1.0
+    uses: alexaiarchitect/plugin-ci/.github/workflows/plugin-test.yml@62683bacbbe281c36635983bb10d11e2f35cae6c # v0.2.0
     permissions:
       contents: read
     with:
-      # pyproject.toml says >=3.10; the suite itself needs 3.11 (enum.StrEnum in
-      # tests/lib/test_round11_lib.py). 3.11 runs on both OSes, 3.13 on Ubuntu.
+      # Explicit list instead of "auto": pyproject.toml says >=3.10 but the
+      # suite itself needs 3.11 (enum.StrEnum in tests/lib/test_round11_lib.py),
+      # so "auto" would run 3.10. Ubuntu runs both; macOS runs the first entry.
       python-versions: '["3.11","3.13"]'
+      # Same as plugin-ci's default today; kept explicit so a plugin-ci bump
+      # does not silently change the CLI the plugin is validated against
+      # (evals/LAST-RUN.md records this version). Dependabot cannot bump it.
       claude-code-version: "2.1.334"
 
   lint:
-    uses: alexaiarchitect/plugin-ci/.github/workflows/lint.yml@5d936d38989abed111bbcdf7fedeb6d2a81cf83b # v0.1.0
+    uses: alexaiarchitect/plugin-ci/.github/workflows/lint.yml@62683bacbbe281c36635983bb10d11e2f35cae6c # v0.2.0
     permissions:
       contents: read
 
   skill-scan:
-    uses: alexaiarchitect/plugin-ci/.github/workflows/skill-scan.yml@5d936d38989abed111bbcdf7fedeb6d2a81cf83b # v0.1.0
+    uses: alexaiarchitect/plugin-ci/.github/workflows/skill-scan.yml@62683bacbbe281c36635983bb10d11e2f35cae6c # v0.2.0
     permissions:
       contents: read
       security-events: write # upload SARIF to code scanning
@@ -43,7 +47,7 @@ jobs:
       upload-sarif: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
 
   secret-scan:
-    uses: alexaiarchitect/plugin-ci/.github/workflows/secret-scan.yml@5d936d38989abed111bbcdf7fedeb6d2a81cf83b # v0.1.0
+    uses: alexaiarchitect/plugin-ci/.github/workflows/secret-scan.yml@62683bacbbe281c36635983bb10d11e2f35cae6c # v0.2.0
     permissions:
       contents: read
       security-events: write # upload SARIF to code scanning

@@ -1,10 +1,31 @@
 # pre-commit config for a Claude Code plugin repo, stamped from
-# alexaiarchitect/plugin-ci templates/pre-commit-config.yaml (v0.1.0).
+# alexaiarchitect/plugin-ci templates/pre-commit-config.yaml (v0.2.0).
 # pre-commit has no remote config include, so this file is copied; Dependabot
 # (package-ecosystem: pre-commit) keeps the revs current.
 #
-# Install once: pip install pre-commit pytest && pre-commit install
-# Hooks with language: golang (actionlint, gitleaks) let pre-commit download Go.
+# Install once:
+#   pipx install pre-commit   (or: python3 -m pip install pre-commit)
+#   pre-commit install
+# Then `git add` the files sync.py stamped before the first
+# `pre-commit run --all-files`: pre-commit only sees tracked files, so
+# untracked ones are skipped without a word.
+#
+# What the hooks need on the machine:
+# - skill-scanner needs a `python3.13` on PATH (see language_version below).
+# - plugin-pytest runs `-m pytest tests -q` with the first Python that can
+#   import pytest: $PLUGIN_CI_PYTHON, .venv/bin/python, venv/bin/python,
+#   python3, then python3.13 down to python3.10. The easiest fix when none has
+#   pytest: `python3 -m venv .venv && .venv/bin/python -m pip install pytest`.
+# - Hooks with language: golang (actionlint, gitleaks) let pre-commit download Go.
+#
+# In CI, plugin-ci's lint.yml runs this file with SKIP set to
+# plugin-pytest,plugin-validate,skill-scanner (its pre-commit-skip input),
+# because plugin-test.yml and skill-scan.yml already run those checks.
+
+# Test fixtures are inputs for the tests: invalid JSON, unpinned workflows,
+# odd whitespace and fake keys on purpose. No hook should rewrite or reject
+# them. lint.yml's shell job leaves the same folder out (shell-exclude).
+exclude: ^tests/fixtures/
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -23,6 +44,9 @@ repos:
     rev: v0.11.0.1
     hooks:
       - id: shellcheck
+        # Follow `source` of files that are not checked themselves (for
+        # example helpers under tests/fixtures/), as lint.yml does.
+        args: ["--external-sources"]
 
   - repo: https://github.com/scop/pre-commit-shfmt
     rev: v3.14.1-1
@@ -33,6 +57,9 @@ repos:
     rev: v0.17.6
     hooks:
       - id: ruff-check
+      # ruff-format also formats Python code blocks inside Markdown files.
+      # [tool.ruff] in pyproject.toml excludes *.md (skill reference pages are
+      # product content with their own line budgets) and tests/fixtures.
       - id: ruff-format
 
   - repo: https://github.com/rhysd/actionlint
@@ -40,7 +67,9 @@ repos:
     hooks:
       - id: actionlint
         # scorecard.yml uses the top-level `cache-mode` key, unknown to
-        # actionlint <= 1.7.12.
+        # actionlint <= 1.7.12. TODO: drop the ignore once an actionlint
+        # release accepts the key. Plain `actionlint` run by hand needs the
+        # same flag: actionlint -ignore 'unexpected key "cache-mode"'
         args: ["-ignore", 'unexpected key "cache-mode"']
 
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
@@ -59,9 +88,10 @@ repos:
   # rev: 2.3.2, id: skill-scanner) builds from source and fails without
   # Go 1.27.1+ ("Go 1.27.1+ is required to build the CEL helper"). Wheels
   # exist for Python 3.11-3.14 on macOS, Linux and Windows. Offline
-  # analyzers only. To use the policy file and the behavioral analyzer here
-  # too, add .skill_scannerrc.json:
-  #   {"policy": ".skill-scanner-policy.yaml", "use_behavioral": true}
+  # analyzers only. The entry point has no --policy flag; it reads
+  # .skill_scannerrc.json (stamped by sync.py), which points it at
+  # .skill-scanner-policy.yaml and turns on the behavioral analyzer, so the
+  # hook and CI apply the same suppressions.
   - repo: local
     hooks:
       - id: skill-scanner
@@ -78,7 +108,7 @@ repos:
         always_run: true
 
   - repo: https://github.com/alexaiarchitect/plugin-ci
-    rev: 5d936d38989abed111bbcdf7fedeb6d2a81cf83b # frozen: v0.1.0
+    rev: 62683bacbbe281c36635983bb10d11e2f35cae6c # frozen: v0.2.0
     hooks:
       - id: plugin-validate
       - id: plugin-pytest
