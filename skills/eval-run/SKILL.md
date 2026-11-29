@@ -118,6 +118,13 @@ Never `adk eval` alone in CI. A project with no pytest gate gets one from
   and `evaluate_eval_set` raise `ValueError` when there are no eval cases, no
   `*.test.json` under the directory, or `num_runs < 1`. On 2.9.2 all three passed
   silently, so a gate that had lost its cases was green.
+- **A pytest `TypeError: NoneType takes no arguments` after scoring is tabulate
+  (`ENV016`).** On 2.10.0-2.15.1 `AgentEvaluator`'s detail table (on by default)
+  raises it with tabulate <0.10 on every run, hiding the real verdict and the
+  CSV. Install `tabulate>=0.10` or pass `print_detailed_results=False`;
+  `run_pytest_eval.py` warns before the run and, when the traceback appears,
+  names the cause after it. `adk eval` is unaffected
+  ([pytest-agent-evaluator.md](references/pytest-agent-evaluator.md)).
 - **Efficiency values are not verdicts.** On 2.10+ every run also reports
   `tool_call_count_v1`, `inference_call_count_v1`, `token_usage_v1` and
   `invocation_duration_v1` as informational. They cannot be configured and they

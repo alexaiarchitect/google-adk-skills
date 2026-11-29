@@ -153,19 +153,19 @@ default, and results carry per-case `multi_run_case_summaries` (`reliability.md`
 ## Decision rules
 
 - **Read the first divergence, not the last symptom.**
-- **Read the per-case table before the mean.** Two unrelated changes can move
-  a mean by the same amount and break different cases; keep the judge model
-  fixed across a model swap, or the delta measures both.
-- **A flaky case and a broken case need different fixes.** Before triaging,
-  establish which it is: `/adk:eval-run --runs 5`.
-- **Never average away the variance.** `AgentEvaluator(num_runs=N)` does exactly
-  that, which is why repeated runs are kept separate here.
-- **Calibrate occasionally, and audit the judge.** Sample passing cases and
-  check you agree they should have passed; report chance-corrected agreement, not
-  only raw agreement, which flatters a lenient judge. Before trusting a climb,
-  check the judge's stability (a re-run or a higher `num_samples` that flips a
-  verdict means an ambiguous rubric) and, on a schedule, compare two runs that
-  differ only in `judge_model` with `compare_runs.py --max-mean-drop`.
+- **Read the per-case table before the mean.** Two unrelated changes can move a
+  mean equally and break different cases; keep the judge model fixed across a
+  model swap, or the delta measures both.
+- **A flaky case and a broken case need different fixes**; establish which first
+  with `/adk:eval-run --runs 5`.
+- **Never average away the variance.** `AgentEvaluator(num_runs=N)` does; repeated
+  runs are kept separate here.
+- **Calibrate occasionally, and audit the judge.** Sample passing cases and check
+  you agree; report chance-corrected agreement, not raw agreement, which flatters
+  a lenient judge. Before trusting a climb, check the judge's stability (a re-run
+  or a higher `num_samples` that flips a verdict means an ambiguous rubric) and,
+  on a schedule, compare two runs differing only in `judge_model` with
+  `compare_runs.py --max-mean-drop`.
 
 ## References
 
@@ -194,7 +194,7 @@ default, and results carry per-case `multi_run_case_summaries` (`reliability.md`
 - [ ] Efficiency values were reported apart from the verdicts, in neither total.
 - [ ] With repeated runs, the reply says whether failures concentrate in a few cases or spread across all (the per-criterion mean over cases).
 - [ ] Failed rubrics were named by id, not counted.
-- [ ] Where reliability matters, `pass@1` was reported, not just `pass@k`, and
-      the reply itself says what the run count can and cannot tell apart
-      (five runs separate "usually works" from "often fails", not 95% from 90%).
+- [ ] A trajectory miss names the missing or extra call, says a text-only check would have passed it, and aims the fix at that first divergent call.
+- [ ] Where reliability matters, `pass@1` was reported, not just `pass@k`, and the
+      reply says what the run count can tell apart (five runs, not 95% from 90%).
 - [ ] The user was pointed at the next skill rather than left with numbers.

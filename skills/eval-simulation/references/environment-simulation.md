@@ -174,7 +174,7 @@ failure injection tests your patience.
 3. **A separate agent variant wired to fake tools.** Heaviest; reach for it only
    when the agent's own structure has to differ.
 
-Start at 1 and move up only when you need something it cannot do.
+Start at 1 and move up only when you need something it cannot do. For a data agent, generate the fixture data from a frozen description of the business plus a fixed seed, so every run sees identical tables and the expected answers can be recomputed; keep a model only for free text such as documents, since model-generated rows differ between runs (Sharma and Pedapudi; the answer keys and decoys are in `/adk:eval-create` `trap-mocks.md`).
 
 ## New in 2.14.0: argument matchers
 
@@ -246,4 +246,4 @@ Sources: `adk-python: tools/environment_simulation/` (`environment_simulation_{c
 STABLE, `TOOL_ARGS_MATCHER` EXPERIMENTAL default on; no module under `evaluation/`
 imports the matcher). The `gemini-2.5-flash` policy is this plugin's, sourced from `adk-recipes: AGENTS.md`, not from ADK —
 ADK still defaults `simulation_model` to it. `environment/_base_environment.py`
-and `tools/environment/_environment_toolset.py` read at main `efc7717bf` (`1bd22e34d`); `61efa3003` (`_environment_toolset.py`, `_utils.py`, `skill_toolset.py`) read at main `287c0b0e6`, the warning measured there; `d05e48203` (`working_dir`) and `691ecbeed` (`EnvironmentScope`, `tools/environment/_utils.py`) measured at main `13b6ae89c` and on 2.14.1, re-checked on the 2.15.0 wheel (`802db43ab`); the Gemini 4 thinking levels (`36ac021eb`, `utils/model_name_utils.py`, `environment_simulation_engine.py`; `fa7b20458`, `_semantic_arg_matcher.py`) read at `802db43ab`.
+and `tools/environment/_environment_toolset.py` read at main `efc7717bf` (`1bd22e34d`); `61efa3003` (`_environment_toolset.py`, `_utils.py`, `skill_toolset.py`) read at main `287c0b0e6`, the warning measured there; `d05e48203` (`working_dir`) and `691ecbeed` (`EnvironmentScope`, `tools/environment/_utils.py`) measured at main `13b6ae89c` and on 2.14.1, re-checked on the 2.15.0 wheel (`802db43ab`); the Gemini 4 thinking levels (`36ac021eb`, `utils/model_name_utils.py`, `environment_simulation_engine.py`; `fa7b20458`, `_semantic_arg_matcher.py`) read at `802db43ab`. Seeded data fixtures: Eva Sharma and Sunil Pedapudi, "Frontier and Center: Why your data agents need a 'wind tunnel'", Google Cloud Blog, 2026-11-21, https://cloud.google.com/blog/products/data-analytics/a-data-simulator-to-test-agents (no ADK content; paraphrased; no figures reproduced).

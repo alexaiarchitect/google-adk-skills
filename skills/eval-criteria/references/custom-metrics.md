@@ -38,7 +38,7 @@ def my_metric(
 | Argument | What it holds |
 |---|---|
 | `eval_metric` | the metric as configured — see the threshold gotcha below |
-| `actual_invocations` | what the agent did, one entry per turn |
+| `actual_invocations` | what the agent did, one entry per turn; `intermediate_data` is an `InvocationEvents`, which has no `.tool_responses` (read it with `get_all_tool_responses`, below) |
 | `expected_invocations` | the golden trace, or `None` for a scenario case |
 | `conversation_scenario` | the scenario, for user-simulation cases |
 
@@ -198,22 +198,22 @@ When to prefer them:
 They are computation-level metrics: free, deterministic, fit for the PR tier,
 and a complement to `tool_trajectory_avg_score`, which stays where order matters.
 
+## Comparing what a tool returned: result sets
+
+When a tool's arguments are free text (a SQL query, a search expression), two correct answers rarely match character for character: exact-match trajectory arguments fail valid rewrites, and `response_match_score` (ROUGE-1) penalises a correct summary worded differently. Google's NL2SQL write-up (Chakraborty, below) splits the job in three: `tool_trajectory_avg_score` with `ignore_args: true` for whether the right tools ran in the right order (`metric-catalog.md`), a deterministic custom metric over what the query **returned**, and a rubric judge for the prose answer only. The middle layer, built from `gen_custom_metric.py --kind sync`:
+
+- **Read results with `get_all_tool_responses(invocation.intermediate_data)`** (`google.adk.evaluation.eval_case`, present on 2.9.2). It returns `FunctionResponse`s (`.name`, `.response` dict) for actual (`InvocationEvents`) and expected (`IntermediateData`) invocations alike, `[]` for none; from 2.15.0 it leaves out `adk_request_confirmation` and `adk_request_credential` responses. `get_all_tool_calls_with_responses` pairs each call with its result.
+- **Compare the named tool's last result** in the actual and expected invocation; `NOT_EVALUATED` when the expected one has none.
+- **Normalise what legitimately varies**: column aliases, column order, float precision (round to a fixed scale). Keep identifiers that only look numeric, such as leading-zero codes and 64-bit ids, as strings: a float cast turns `00123` into 123 and merges ids above 2**53.
+- **Row order counts only when the question asks for a ranking** ("top five", "sorted by"); otherwise compare rows as a multiset. Decide per case, not for the whole suite.
+- **Extra columns**: an `allow_superset`-style switch in the metric module lets a result with the expected columns plus others pass; keep it off where the column list is the specification.
+- **The fixture decides whether a pass means anything**: several rows with distinct values, so a wrong filter or join returns a different set (`/adk:eval-create` `trap-mocks.md`).
+
+Register it as above. With the module at the project root rather than in the agent package, the write-up's route is `PYTHONPATH=. adk eval <agent> <evalset> --config_file_path eval_config.json`; the in-package module stays the sturdier choice.
+
 ## Optional: a `MetricInfo` provider function
 
-```python
-def my_metric_metric_info() -> MetricInfo:
-    return MetricInfo(
-        metric_name="my_metric",
-        description="One line, read by whoever has to decide whether to enable it.",
-        metric_value_info=MetricValueInfo(
-            interval=Interval(min_value=0.0, max_value=1.0)
-        ),
-    )
-```
-
-ADK scores the metric without one. It exists so the metric is legible in the dev
-UI and in metric listings, which starts to matter the moment somebody other than
-the author is choosing criteria.
+A function named `<metric>_metric_info()` returning a `MetricInfo` (name, one-line description, `metric_value_info` interval) makes the metric legible in the dev UI and in metric listings; ADK scores the metric without one.
 
 **`requires_threshold` (2.10+)** is a `MetricInfo` field, default `True`; only
 ADK's four efficiency metrics set it `False`, which makes a metric report a value
@@ -246,5 +246,5 @@ the `custom_metrics` shape validated on 2.11.0. The precision/recall framing for
 trajectories is from Vlad Kolesnikov, "From 'vibe checks' to continuous
 evaluation: engineering reliable AI agents", Google Cloud blog, 2026-02-28,
 https://cloud.google.com/blog/topics/developers-practitioners/from-vibe-checks-to-continuous-evaluation-engineering-reliable-ai-agents.
-Background reading: the LinkedIn Learning course "Evaluating AI Agents with
-Google ADK", for the criteria methodology these metrics extend.
+The result-set pattern is from Rupjit Chakraborty, "Designing Custom Evaluation Metrics in ADK for NL2SQL Data Agents", Google Cloud Blog, 2026-12-01, https://cloud.google.com/blog/topics/developers-practitioners/designing-custom-evaluation-metrics-in-adk-for-nl2sql-data-agents (paraphrased; no code or figures reproduced); `get_all_tool_responses` and the `InvocationEvents` shape: `evaluation/eval_case.py` (`5a485b01c`; confirmation filtering `825a3747e`, 2.15.0), measured on 2.9.2 and 2.15.1.
+Background reading: the LinkedIn Learning course "Evaluating AI Agents with Google ADK", for the criteria methodology these metrics extend.

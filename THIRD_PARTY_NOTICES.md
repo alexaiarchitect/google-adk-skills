@@ -14,7 +14,19 @@ tree it came from.
     Licensed under the Apache License, Version 2.0
     https://github.com/google/adk-python
 
-Snapshot (sync of 2026-11-28): release **2.15.1** (released 2026-11-24; tag
+Snapshot (sync of 2026-12-01): release **2.15.1** (no newer tag) and `main` at
+`a7a1f24f5` (2026-12-01), 15 commits after `bee78e7ce`; `main`'s `version.py`
+still reads 2.15.1. Every sha the pages label main-only, including those of the
+previous snapshot, is still in no tag (`git tag --contains` empty). The new
+main-only facts, labelled "main after 2.15.1 (`a7a1f24f5`)": `0cbbe7ca4` (the
+`AgentEvaluator` detail table with tabulate older than 0.10, `ENV016`),
+`a4929329c` (the bounded, creator-scoped A2A task store), `9f0ed1f83`
+(token-threshold compaction reads the first hop's prompt count), `cd867daa9`
+(LiteLlm signed thinking), `3b4c72e99` and `6700fc9cc` (artifact names and
+display names); `e35763142` (Eventarc stable) and the rest are not stated.
+Measured against the 2.15.1 wheel with tabulate 0.9.0 and 0.10.0, the 2.9.2,
+2.11.0-2.15.0 wheels and that main checkout. Before that (sync of 2026-11-28):
+release **2.15.1** (released 2026-11-24; tag
 `v2.15.1` = `4798b7fe4`, a patch on the 2.15 release branch, which forks from
 `main` at `ecc6b6e01`: `v2.15.0` plus five commits, the four fixes `debf43da4`,
 `347dca6b2`, `c4bdc846f`, `6a4ba6adf` and the release commit; merged back by
@@ -24,7 +36,7 @@ references cite was classified with `git merge-base --is-ancestor <sha> v2.15.1`
 and by patch id: `5523aa733` and `7b07e7df7` are not ancestors, but their content
 is in 2.15.1 as `c4bdc846f` and `6a4ba6adf`, so the pages describe them as 2.15.1
 behaviour; `9efe12527`, `f04b5fe42`, `740eacc9d` and `f578fcd2d` are still only on
-`main`, labelled "main after 2.15.1 (`bee78e7ce`)" with the new main-only facts
+`main`, then labelled "main after 2.15.1 (`bee78e7ce`)" with the new main-only facts
 (`276b7e0e6`, `d723cb87b`, `b4ae4fb8d`, `6686413c2`, `8d064dc91`, `0019b8658`,
 `825a44c5d`, `e3dbdc172`, `163bfc068`, `84cb0742b`, `bee78e7ce`). Behaviour was
 measured against the installed 2.15.1, 2.15.0, 2.14.1 and 2.9.2 wheels (Claude
@@ -74,7 +86,11 @@ references. No source files are redistributed.
     Licensed under the Apache License, Version 2.0
     https://github.com/google/adk-docs
 
-Snapshot: `d03361c70` (2026-11-28 sync; ten commits since `416a74dbd`: the
+Snapshot: `8ea6400b7` (2026-12-01 sync; four commits since `d03361c70`: the
+2.15.1 API and CLI references regenerated (version strings only), a VirusTotal
+MCP integration page, `555f23458`, cited in `app-and-plugins.md` for
+`tool_filter` scoping, and Kotlin 1.7.0; previously `d03361c70` (2026-11-28 sync),
+ten commits since `416a74dbd`: the
 REST reference regenerated for 2.15.1, `ac1af2cce`, which drops the claim in
 `observability/logging.md` that span content capture also needs
 `OTEL_SEMCONV_STABILITY_OPT_IN` (true on the default telemetry schema v2, measured
@@ -130,7 +146,10 @@ Used as a source for the condensed reference pages, including
     Licensed under the Apache License, Version 2.0
     https://github.com/google/adk-recipes
 
-Snapshot: `252a57c4` (2026-11-28 sync; two CI-only commits since `9472726a7`,
+Snapshot: `c003b3c4` (2026-12-01 sync; one commit since `252a57c4`:
+`core/python/ambient-quality-agent` v0.5.0, `google-adk>=2.13.0`, still without
+evalsets, with its own GCS-backed A2A task store; `layouts.md`); previously
+`252a57c4` (2026-11-28 sync), two CI-only commits since `9472726a7`,
 action bumps and a Terraform removal, no recipe changed; previously `9472726a7`
 (2026-11-21 sync), one commit since `ead8d7f74`: proposal
 triage, issue routing and plugin CI, including `tools/run_plugin_eval.py`, a
@@ -175,12 +194,12 @@ file is redistributed or derived from.
 
 ## Background reading
 
-Forty Google-authored articles (one co-written with CopilotKit) informed the context-caching,
+Forty-two Google-authored articles (one co-written with CopilotKit) informed the context-caching,
 eval-engineering, shadow-rollout, merge-gates, behavioural-tests, skills,
 context-engineering, layouts, improvement-loop, user-simulation, case-taxonomy,
 state-and-memory, workflows, maturity, rubric-authoring, live-agents,
-workflow-graphs, app-and-plugins, eval-ready-architecture, model-policy, review-rule, review-checklist, calibration and CLI
-guidance, plus the environment, evidence, reliability, diagnosis and tool-crosscheck notes. Nothing is reproduced from them: the references
+workflow-graphs, app-and-plugins, eval-ready-architecture, model-policy, review-rule, review-checklist, calibration, custom-metric, trap-mock and CLI
+guidance, plus the environment, environment-simulation, evidence, reliability, diagnosis and tool-crosscheck notes. Nothing is reproduced from them: the references
 paraphrase their ideas in this plugin's own words, cite them by title and URL in
 their `Sources:` footers, and quote no more than a short phrase.
 
@@ -407,6 +426,25 @@ their `Sources:` footers, and quote no more than a short phrase.
   shared long-lived keys, Model Armor and audit logs as the screening and
   evidence layers; about the platform layer, no ADK content; paraphrased, no
   phrase quoted, no figures reproduced).
+- Eva Sharma and Sunil Pedapudi, "Frontier and Center: Why your data agents need
+  a 'wind tunnel'", Google Cloud Blog, 2026-11-21 —
+  https://cloud.google.com/blog/products/data-analytics/a-data-simulator-to-test-agents
+  (`trap-mocks.md`, `environment-simulation.md`, `improvement-loop.md`; synthetic
+  data generated from a frozen description and a seed so tables and answer keys
+  repeat, a computing query per expected answer, decoy queries for common
+  mistakes, questions about invented metrics to check abstention, ranking agent
+  configurations by the direction of change rather than the absolute score; no
+  ADK content; paraphrased, no phrase quoted, no figures reproduced).
+- Rupjit Chakraborty, "Designing Custom Evaluation Metrics in ADK for NL2SQL Data
+  Agents", Google Cloud Blog, 2026-12-01 —
+  https://cloud.google.com/blog/topics/developers-practitioners/designing-custom-evaluation-metrics-in-adk-for-nl2sql-data-agents
+  (`custom-metrics.md`, `metric-catalog.md`, `trap-mocks.md`; trajectory with
+  `ignore_args`, a deterministic custom metric comparing returned result sets
+  with normalisation, optional extra columns and row order only for rankings,
+  a rubric judge for the prose answer, multi-row fixtures; ADK behaviour
+  re-checked on 2.9.2 and 2.15.1 (actual invocations need
+  `get_all_tool_responses`); paraphrased, no phrase quoted, no code or figures
+  reproduced).
 
 ## Not included
 
@@ -419,4 +457,4 @@ every reference page, template and fixture here is original work. The course is
 credited as background reading only. (Snapshot consulted for the background
 reading credit only: `17924c4`, unchanged at the 2026-10-17, 2026-10-24,
 2026-10-29, 2026-11-02, 2026-11-04, 2026-11-05, 2026-11-08, 2026-11-10, 2026-11-14 and 2026-11-17 syncs;
-not opened at the 2026-11-21 and 2026-11-28 syncs, where its head was still `17924c4`.)
+not opened at the 2026-11-21, 2026-11-28 and 2026-12-01 syncs, where its head was still `17924c4`.)

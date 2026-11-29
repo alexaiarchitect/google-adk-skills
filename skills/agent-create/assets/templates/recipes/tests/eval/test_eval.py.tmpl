@@ -83,5 +83,6 @@ async def test_evalset(evalset_path: pathlib.Path) -> None:
         eval_config=eval_config,
         num_runs=NUM_RUNS,
         agent_name=AGENT_NAME,
+        # Needs tabulate>=0.10 on ADK 2.10.0-2.15.1, or this table raises TypeError (ENV016).
         print_detailed_results=True,
     )

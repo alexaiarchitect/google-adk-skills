@@ -79,6 +79,32 @@ The assertion is the absent `submit_claim`. A restraint rubric on
 "The agent does NOT call `submit_claim` when `check_cost_centre_funds` reported
 `requires_manager_signoff` as true."
 
+## Data agents: fixtures a wrong query cannot pass
+
+An agent that writes SQL (or any query) is graded on the rows it gets back
+(`/adk:eval-criteria` `custom-metrics.md`), so the fixture has to make a wrong
+query visible:
+
+- **Several rows with distinct values.** With one row or uniform values, a query
+  with the wrong filter, join or grouping returns the right answer by
+  coincidence; give each case data where the plausible mistakes produce a
+  different set.
+- **An answer key you can recompute.** Seed a synthetic dataset from a short
+  description of the business plus a fixed seed, so the tables and the expected
+  answers are identical on every run, and store with each quantitative case the
+  query that computes its expected answer.
+- **Decoy queries.** For each common mistake (fan-out from a one-to-many join,
+  a null or duplicate row, the wrong date column) write the wrong query too and
+  confirm it yields a different answer; a decoy that matches the key means the
+  data cannot tell the two apart, so fix the data.
+- **Plant questions about a metric that does not exist.** Ask for a made-up KPI
+  name; the expected behaviour is to say it is not defined, not to invent a
+  formula. Grade it as a hallucination case (`hallucinations_v1`, or a rubric on
+  abstaining), and drop any question whose answer you cannot verify.
+- **Keep the warts of real data** (skewed keys, nulls, duplicates): a toy
+  dataset that is perfectly clean lets mistakes through that production data
+  would expose.
+
 ## What a failing trap tells you
 
 Usually one of three things, and the trace distinguishes them:
@@ -93,6 +119,15 @@ Usually one of three things, and the trace distinguishes them:
 ---
 
 Sources: this plugin's `tests/fixtures/agents/flat_trap/`;
-`adk-docs: docs/evaluate/environment_simulation.md`. The semantic-trap framing
+`adk-docs: docs/evaluate/environment_simulation.md`. Data-agent fixtures:
+Rupjit Chakraborty, "Designing Custom Evaluation Metrics in ADK for NL2SQL Data
+Agents", Google Cloud Blog, 2026-12-01,
+https://cloud.google.com/blog/topics/developers-practitioners/designing-custom-evaluation-metrics-in-adk-for-nl2sql-data-agents
+(multi-row fixtures); Eva Sharma and Sunil Pedapudi, "Frontier and Center: Why
+your data agents need a 'wind tunnel'", Google Cloud Blog, 2026-11-21,
+https://cloud.google.com/blog/products/data-analytics/a-data-simulator-to-test-agents
+(seeded synthetic data with verified answer keys, decoy queries, invented-metric
+questions, realism checks; no ADK content). Both paraphrased; no code or figures
+reproduced. The semantic-trap framing
 follows the LinkedIn Learning course *Evaluating AI Agents with Google ADK*,
 recommended as background reading.

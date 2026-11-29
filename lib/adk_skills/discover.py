@@ -17,8 +17,8 @@ from typing import Any, Iterable, Sequence
 
 from . import ADK_TARGET
 from .env import (
-    BACKEND_REQUIREMENT, BackendInfo, RunnerSpec, detect_backend, dotenv_flag, resolve_runner,
-    version_at_least, version_is_supported,
+    BACKEND_REQUIREMENT, BackendInfo, RunnerSpec, detail_table_crash_finding, detect_backend,
+    dotenv_flag, resolve_runner, version_at_least, version_is_supported,
 )
 from .eval_yaml import plugin_layer
 from .eval_config import LoadedConfig, load_config, validate_config
@@ -479,6 +479,12 @@ class Discovery:
                        f"{ADK_TARGET} (2.x)",
                        fix="upgrade the project, or expect guidance here to differ from its API",
                        source="skills/adk/references/adk-1x-to-2x-migration.md")
+        detail_table = detail_table_crash_finding(
+            self.runner, has_pytest_evals=bool(self.layout.pytest_eval_files),
+            path=self.layout.pytest_eval_files[0] if self.layout.pytest_eval_files else None,
+        )
+        if detail_table:
+            report.add(**detail_table)
 
         if self.backend.backend == "unknown":
             report.add("ENV003", "warn", "environment",

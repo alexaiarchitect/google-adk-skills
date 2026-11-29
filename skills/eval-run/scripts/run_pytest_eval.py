@@ -28,6 +28,12 @@ read it too (`gen_test_eval.py` writes one that does).
 default 1.0). Without the flag that file is left out of the AgentEvaluator run,
 so the two gates stay separate.
 
+ENV016: with tabulate older than 0.10 in the runner, `AgentEvaluator`'s detail
+table (`print_detailed_results=True`, the default) raises `TypeError: NoneType
+takes no arguments` after scoring on ADK 2.10.0-2.15.1, so the suite reports
+that instead of its pass/fail. The runner probe reports tabulate, and this
+script warns before the run (main `0cbbe7ca4` fixes it).
+
 Exit code is pytest's own, except 2 when the environment cannot run it.
 """
 
@@ -40,7 +46,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
 from adk_skills.adk_subprocess import describe_runner, run_pytest  # noqa: E402
-from adk_skills.env import resolve_runner  # noqa: E402
+from adk_skills.env import detail_table_crash_finding, resolve_runner  # noqa: E402
 from adk_skills.layout import detect_layout  # noqa: E402
 from adk_skills.report import EXIT_USAGE  # noqa: E402
 
@@ -118,6 +124,14 @@ def main(argv: list[str] | None = None) -> int:
     if not runner.available:
         print(f"error: {runner.note}", file=sys.stderr)
         return EXIT_USAGE
+    # ENV016: tabulate < 0.10 turns every AgentEvaluator result on 2.10.0+
+    # into `TypeError: NoneType takes no arguments`. Said before the run, never
+    # a refusal: the exit code stays pytest's.
+    detail_table = detail_table_crash_finding(runner, has_pytest_evals=True, running=True)
+    if detail_table:
+        label = "warning" if detail_table["severity"] == "warn" else "note"
+        print(f"{label}: ENV016 {detail_table['message']}\n  fix: {detail_table['fix']}",
+              file=sys.stderr)
 
     pytest_args = [tests, "-v"]
     if not args.behavioral and Path(tests).is_dir() and (Path(tests) / "test_behaviors.py").is_file():
@@ -147,6 +161,12 @@ def main(argv: list[str] | None = None) -> int:
     print(outcome.stdout)
     if outcome.stderr:
         print(outcome.stderr, file=sys.stderr)
+    output = f"{outcome.stdout}\n{outcome.stderr}"
+    if "NoneType takes no arguments" in output and "tabulate" in output:
+        print("note: ENV016 the `TypeError: NoneType takes no arguments` above comes from "
+              "tabulate < 0.10 in AgentEvaluator's detail table, not from the agent: the "
+              "real pass/fail was lost. Install 'tabulate>=0.10' in the runner's environment, "
+              "or pass print_detailed_results=False, and run again.", file=sys.stderr)
     return outcome.returncode
 
 

@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import os
 import re
+import shlex
 import shutil
 import subprocess
 from dataclasses import dataclass, field, asdict
@@ -281,6 +282,13 @@ class RunnerSpec:
     #: True when we actually imported google.adk with this interpreter. A
     #: candidate found by path alone may not have ADK installed at all.
     verified: bool = False
+    #: The `tabulate` the runner imports (`importlib.metadata`, so a
+    #: PYTHONPATH shadow counts); None when it is not installed or the runner
+    #: was not probed (ENV016).
+    tabulate_version: str | None = None
+    #: Whether the runner's `evaluation/agent_evaluator.py` carries main's
+    #: `0cbbe7ca4` detail-table fix; None when unknown (ENV016).
+    detail_table_fixed: bool | None = None
 
     @property
     def available(self) -> bool:
@@ -299,19 +307,79 @@ class RunnerSpec:
         return data
 
 
-def _has_adk(argv: list[str], *, timeout: float = 90.0) -> str | None:
-    """Return the ADK version importable by `argv`, else None."""
-    code = "import google.adk as a; print(a.version.__version__)"
+#: One interpreter start answers three questions: the ADK version (first
+#: line, what every caller of `_has_adk` reads), the installed `tabulate` and
+#: whether `AgentEvaluator._print_details` has main's `0cbbe7ca4` fix (ENV016).
+#: The two extra lines are best effort: a missing tabulate or an unreadable
+#: source file prints an empty value, never an error.
+_RUNNER_PROBE = "\n".join([
+    "import google.adk as a, os",
+    "print(a.version.__version__)",
+    "try:",
+    "    import importlib.metadata as m; print('tabulate=' + m.version('tabulate'))",
+    "except Exception:",
+    "    print('tabulate=')",
+    "try:",
+    "    p = os.path.join(os.path.dirname(a.__file__), 'evaluation', 'agent_evaluator.py')",
+    "    print('detail_fix=' + ('1' if 'threshold if threshold is not None else \"\"' "
+    "in open(p, encoding='utf-8').read() else '0'))",
+    "except Exception:",
+    "    print('detail_fix=')",
+])
+
+
+@dataclass
+class RunnerProbe:
+    """What `_probe_runner` learned from one interpreter."""
+
+    adk_version: str | None = None
+    tabulate_version: str | None = None
+    detail_table_fixed: bool | None = None
+
+
+def parse_runner_probe(stdout: str) -> RunnerProbe:
+    """Read `_RUNNER_PROBE`'s answer.
+
+    `tabulate=` / `detail_fix=` lines are picked out by their keys; the ADK
+    version is the last other non-empty line (so a stray print during the
+    import does not become the version). A one-line answer (an old stand-in,
+    an odd interpreter) leaves both extra facts None.
+    """
+    result = RunnerProbe()
+    plain: list[str] = []
+    for raw in (stdout or "").splitlines():
+        line = raw.strip()
+        if line.startswith("tabulate="):
+            result.tabulate_version = line.partition("=")[2].strip() or None
+        elif line.startswith("detail_fix="):
+            value = line.partition("=")[2].strip()
+            result.detail_table_fixed = {"1": True, "0": False}.get(value)
+        elif line:
+            plain.append(line)
+    result.adk_version = plain[-1] if plain else None
+    return result
+
+
+def _probe_runner(argv: list[str], *, timeout: float = 90.0) -> RunnerProbe | None:
+    """Probe `argv` for ADK, tabulate and the detail-table fix; None when it
+    cannot import google.adk."""
     try:
         proc = subprocess.run(
-            [*argv, "-c", code],
+            [*argv, "-c", _RUNNER_PROBE],
             capture_output=True, text=True, timeout=timeout,
         )
     except (OSError, subprocess.TimeoutExpired):
         return None
     if proc.returncode != 0:
         return None
-    return proc.stdout.strip() or None
+    probe = parse_runner_probe(proc.stdout)
+    return probe if probe.adk_version else None
+
+
+def _has_adk(argv: list[str], *, timeout: float = 90.0) -> str | None:
+    """Return the ADK version importable by `argv`, else None."""
+    probe = _probe_runner(argv, timeout=timeout)
+    return probe.adk_version if probe else None
 
 
 def candidate_pythons(agent_dir: Path | str | None, project_root: Path | str | None = None) -> list[tuple[str, list[str], str]]:
@@ -366,10 +434,12 @@ def resolve_runner(
                 kind=kind, argv=argv, source=source, verified=False,
                 note="not verified: run without --no-probe to confirm google.adk imports",
             )
-        version = _has_adk(argv)
-        if version:
+        probe = _probe_runner(argv)
+        if probe:
             return RunnerSpec(
-                kind=kind, argv=argv, source=source, adk_version=version, verified=True
+                kind=kind, argv=argv, source=source, adk_version=probe.adk_version,
+                verified=True, tabulate_version=probe.tabulate_version,
+                detail_table_fixed=probe.detail_table_fixed,
             )
 
     uv = shutil.which("uv")
@@ -459,6 +529,89 @@ def runner_at_least(version: str | None, minimum: str, *, unprobed: bool) -> boo
     if not version_is_parsable(version):
         return True
     return version_at_least(str(version).strip(), minimum)
+
+
+# -- ENV016: AgentEvaluator's detail table and tabulate < 0.10 ----------------------
+
+#: tabulate 0.10.0 (2026-03-04) is the first release whose `maxcolwidths`
+#: handles a column of `None` cells.
+TABULATE_FIXED = "0.10"
+#: `AgentEvaluator` has threshold-less efficiency metrics on every run from here.
+DETAIL_TABLE_EVERY_RUN_SINCE = "2.10.0"
+#: The first release that could carry main's `0cbbe7ca4`; anything newer (or an
+#: unparsable `main`) counts as fixed when the source marker is unknown.
+DETAIL_TABLE_FIX_AFTER = "2.15.2"
+ENV016_FIX = (
+    "pip install 'tabulate>=0.10' (0.10.0 was released 2026-03-04) in the runner's environment{cmd}, "
+    "or pass `print_detailed_results=False` to `AgentEvaluator.evaluate` / "
+    "`evaluate_eval_set` until the runner has main's `0cbbe7ca4`"
+)
+ENV016_SOURCE = ("adk-python `0cbbe7ca4` (main after 2.15.1): evaluation/agent_evaluator.py "
+                 "(`_print_details`, `maxcolwidths=25`); tabulate 0.9.0")
+_ENV016_EFFECT = (
+    "`AgentEvaluator`'s detail table (`print_detailed_results=True`, the default) raises "
+    "`TypeError: NoneType takes no arguments` after scoring {when}, so the pytest eval "
+    "reports that TypeError instead of its result: the real `AssertionError` with the "
+    "failed cases is lost and the `output_file` CSV is not written"
+)
+_ENV016_EVERY_RUN = ("on every run since 2.10.0 (`2d428ead3`), because the always-on "
+                     "efficiency metrics have no threshold and their cell is `None`")
+
+
+def tabulate_is_old(version: str | None) -> bool:
+    """A parsable tabulate version below 0.10 (`0.9`, `0.9.0`, `0.8.10`)."""
+    if not version:
+        return False
+    parsed = _version_tuple(version)
+    return bool(parsed) and parsed < _version_tuple(TABULATE_FIXED)
+
+
+def detail_table_crash_finding(
+    runner: RunnerSpec | None,
+    *,
+    has_pytest_evals: bool,
+    running: bool = False,
+    path: str | None = None,
+) -> dict[str, Any] | None:
+    """ENV016 as `GapReport.add` keyword arguments, or None.
+
+    warn: a probed tabulate below 0.10, no `0cbbe7ca4` fix, ADK 2.10.0 or later,
+    and a pytest eval suite (`running`: `run_pytest_eval.py` is about to run
+    one). info: the same on 2.9.x (only a metric unscored in every invocation
+    trips it) or with no pytest eval files yet. Nothing for tabulate 0.10+, no
+    tabulate (AgentEvaluator then reports its own missing-dependency error), an
+    unprobed or `uv` runner (a fresh `uv run --with` resolves tabulate 0.10),
+    or a runner with the fix. `adk eval` stopped using tabulate for its detail
+    output in 2.12.0 and drops all-`None` columns before that: never ENV016.
+    """
+    if runner is None or not runner.verified or runner.kind == "uv":
+        return None
+    version = runner.adk_version
+    if not version or not tabulate_is_old(runner.tabulate_version):
+        return None
+    if runner.detail_table_fixed or runner_at_least(version, DETAIL_TABLE_FIX_AFTER, unprobed=False):
+        return None
+    every_run = runner_at_least(version, DETAIL_TABLE_EVERY_RUN_SINCE, unprobed=False)
+    head = f"tabulate {runner.tabulate_version} in the runner's environment (ADK {version}): "
+    if every_run:
+        effect = _ENV016_EFFECT.format(when="on a column of `None` cells") + "; " + _ENV016_EVERY_RUN
+    else:
+        effect = (_ENV016_EFFECT.format(when="when a metric produces no score for any invocation")
+                  + "; from 2.10.0 (`2d428ead3`) every run hits it")
+    severity = "warn" if every_run and (running or has_pytest_evals) else "info"
+    if severity == "info" and every_run:
+        effect += ("; this project has no pytest eval suite yet, so it matters once one "
+                   "uses `AgentEvaluator`")
+    effect += ". `adk eval` is not affected"
+    python = shlex.join(runner.argv) if runner.argv else ""
+    cmd = f": `{python} -m pip install 'tabulate>=0.10'`" if python else ""
+    return {
+        "id": "ENV016", "severity": severity, "area": "environment",
+        "message": head + effect,
+        "path": path,
+        "fix": ENV016_FIX.format(cmd=cmd),
+        "source": ENV016_SOURCE,
+    }
 
 
 def default_judge_model(backend: BackendInfo | None = None) -> str:

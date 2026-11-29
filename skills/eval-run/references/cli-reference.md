@@ -132,7 +132,7 @@ needs 2.14.0, above).
 `adk deploy cloud_run --with_cloud_run_sandbox` (present since 2.12.0; only the
 docs entry is new) enables the Cloud Run sandbox for code execution, off by
 default (`gcloud beta run deploy --sandbox-launcher`). Main after 2.15.1
-(`bee78e7ce`, `84cb0742b`) adds `adk deploy agent_engine --update_if_exists`: with no
+(`a7a1f24f5`, `84cb0742b`) adds `adk deploy agent_engine --update_if_exists`: with no
 `--agent_engine_id`, it updates the one Agent Runtime with the same display name in
 place, fails when several share it, and may not be combined with `--agent_engine_id`;
 without it a duplicate display name only warns and a new instance is created. Deployment is outside

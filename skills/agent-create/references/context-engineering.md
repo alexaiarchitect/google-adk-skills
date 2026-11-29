@@ -45,7 +45,7 @@ app = App(name="app", root_agent=root_agent,
 |---|---|---|
 | `compaction_interval` | `> 0` | compact after this many **new** user-initiated invocations |
 | `overlap_size` | `>= 0` | how many preceding invocations each summary re-covers, so consecutive summaries overlap |
-| `token_threshold` | `> 0` | also compact after an invocation whose prompt reached this many tokens; from 2.14.0 the count includes tool outputs added since the last model call (`a72a8ed`), so a turn with large tool results compacts sooner than on 2.13.0 |
+| `token_threshold` | `> 0` | also compact after an invocation whose prompt reached this many tokens; from 2.14.0 the count includes tool outputs added since the last model call (`a72a8ed`), so a turn with large tool results compacts sooner than on 2.13.0. Through 2.15.1 a Gemini response merged from automatic-continuation hops reports the cumulative prompt count, so the trigger fires early on those turns; main after 2.15.1 (`a7a1f24f5`, `9f0ed1f83`) reads hop 0's `initial_prompt_token_count`, which events reloaded from a database session lose (a JSON round trip), so they fall back to the cumulative count |
 | `event_retention_size` | `>= 0` | with the token trigger, keep this many recent raw events uncompacted |
 | `summarizer` | | a `BaseEventsSummarizer`; default `LlmEventSummarizer` on the root agent's model |
 
@@ -227,4 +227,4 @@ pairing validator), `apps/compaction.py` (`_ensure_compaction_summarizer`),
 `tools/load_artifacts_tool.py`, `flows/llm_flows/single_flow.py`
 (`_create_request_processors`); bounds,
 pairing and imports measured on the installed 2.9.2 and 2.12.0 wheels.
-`adk-docs: docs/context/index.md`, `docs/agents/llm-agents.md`. Routed-instruction trimming: `plugins/context_filter_plugin.py` at tag `v2.15.1` (`347dca6b2`).
+`adk-docs: docs/context/index.md`, `docs/agents/llm-agents.md`. Routed-instruction trimming: `plugins/context_filter_plugin.py` at tag `v2.15.1` (`347dca6b2`). Token count: `apps/compaction.py` `_latest_prompt_token_count` at main `a7a1f24f5` (`9f0ed1f83`, not in `v2.15.1`); the JSON round trip probed with google-genai 2.34.0.

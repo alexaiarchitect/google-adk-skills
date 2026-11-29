@@ -131,6 +131,8 @@ generates this.
   `[eval]` extra is unchanged between them; `>=1.148,<2` on
   2.11.0, no upper bound on 2.9.2); there is no separate `agentplatform`
   package to add. See `/adk:eval-criteria`'s `vertex-requirements.md`
+- `tabulate>=0.10` where a 0.9.x pin or lock could linger (`ENV016`, above); the
+  recipes scaffold's `pyproject.toml` pins it
 - `asyncio_mode = "auto"` in the pytest config, or `@pytest.mark.asyncio` on each
   test
 - the agent module importable from the working directory — run pytest from the
@@ -158,6 +160,21 @@ agent.
 For divergence points and quadrant diagnosis, read the result files with
 `/adk:eval-analyze` rather than the pytest output.
 
+**A `TypeError` after scoring is the detail table, not the agent (`ENV016`).**
+`print_detailed_results=True` is the default of both entry points. Through
+2.15.1, `_print_details` calls tabulate with `maxcolwidths=25`, and tabulate
+older than 0.10 raises `TypeError: NoneType takes no arguments` on a column whose
+every cell is `None`. From 2.10.0 the four always-on efficiency metrics have no
+threshold, so on 2.10.0-2.15.1 **every** run with tabulate <0.10 hits it, a
+passing suite included (on 2.9.x only a metric unscored in every invocation
+does). The real `AssertionError`, later cases' tables and the `output_file` CSV
+are lost. tabulate 0.10.0 (2026-03-04, what a fresh install resolves) never
+raises; main after 2.15.1 (`a7a1f24f5`, `0cbbe7ca4`) renders empty cells instead.
+Fix: `tabulate>=0.10` in the runner's environment, or
+`print_detailed_results=False`. `run_pytest_eval.py` and discovery warn about it,
+`check_env.py` notes it, and the generated templates pin `tabulate>=0.10`;
+`adk eval` is unaffected (its detail output has been plain text since 2.12.0).
+
 ## Old-format data
 
 `evaluate` also accepts the legacy list format with a deprecation warning, and
@@ -181,4 +198,8 @@ in 2.14.0 (tag `93814c347`; the `AgentEvaluator.evaluate` signature read on the
 2.14.0 wheel: `agent_module: Union[str, BaseNode, App]`, `parallelism: int | None`,
 `num_runs: int = 2`); "ignore these keys for now" is
 `adk-python: docs/guides/evaluation/eval_config/index.md` at `efc7717bf`. The
-silent-turn failure is `evaluation/local_eval_service.py:348` (2.13.0).
+silent-turn failure is `evaluation/local_eval_service.py:348` (2.13.0). The
+detail-table `TypeError`: `_print_details` (`maxcolwidths=25`, `4284c6190`, every
+2.x tag), efficiency metrics `2d428ead3` (v2.10.0), plain-text `adk eval` details
+`69c58ea73` (v2.12.0), the fix `0cbbe7ca4` at main `a7a1f24f5` (not in `v2.15.1`);
+reproduced on 2.9.2 and 2.11.0-2.15.1 with tabulate 0.9.0 and 0.10.0.

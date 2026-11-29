@@ -54,7 +54,7 @@ skipped validation or a reordered pipeline.
 
 `ignore_args` (2.9+, unchanged through 2.12) compares names only. It makes a red suite green without
 making the agent better — the right tool with the wrong id passes — so keep it
-off wherever the result gates a release.
+off wherever the result gates a release. The exception is a tool whose argument is free text with many correct forms, such as a SQL query: there `ignore_args: true` keeps the tool names and order gating, and a custom metric over the rows the tool returned replaces the argument check (`custom-metrics.md`, after Chakraborty's NL2SQL post).
 
 ### `response_match_score`
 
@@ -86,7 +86,7 @@ Splits the response into sentences and labels each against everything the agent 
 
 Set `evaluate_intermediate_nl_responses` to `true`, or only the final message is checked and an invented number in an intermediate message goes unnoticed.
 
-Not a metric: 2.15.0 ships `CheckGroundingClient` (`abcc0205b`, `google.adk.integrations.discovery_engine`, experimental), which checks an answer against supplied facts with the Discovery Engine CheckGrounding API, and nothing in `adk eval` calls it. Main after 2.15.1 (`bee78e7ce`) adds `GroundingPlugin` (`9efe12527`): in `after_model_callback` it checks each final, text-only response against fixed `facts`, attaches citations to `grounding_metadata`, lets an `on_result` hook replace the response, and never fails the turn on an API error. Its flag `CHECK_GROUNDING` is experimental and on by default even in 2.15.0 and 2.15.1, which have only the client. It guards production answers; it is not an eval score.
+Not a metric: 2.15.0 ships `CheckGroundingClient` (`abcc0205b`, `google.adk.integrations.discovery_engine`, experimental), which checks an answer against supplied facts with the Discovery Engine CheckGrounding API, and nothing in `adk eval` calls it. Main after 2.15.1 (`a7a1f24f5`) adds `GroundingPlugin` (`9efe12527`): in `after_model_callback` it checks each final, text-only response against fixed `facts`, attaches citations to `grounding_metadata`, lets an `on_result` hook replace the response, and never fails the turn on an API error. Its flag `CHECK_GROUNDING` is experimental and on by default even in 2.15.0 and 2.15.1, which have only the client. It guards production answers; it is not an eval score.
 
 ### `per_turn_user_simulator_quality_v1`
 
@@ -199,7 +199,7 @@ ADK's own wording, verbatim from `MetricInfo.description`:
 > regression signal. It is an informational efficiency metric: it reports the
 > value for tracking and does not pass or fail the eval case."
 
-Read them as a trend across runs, not as a gate: a duration that doubles is a question, not a failure, and the two call counts tell you whether a turn got expensive through more attempts or a bigger context. Main after 2.15.1 (`bee78e7ce`) gives two of them a use beyond reporting: `GridSearchAgentOptimizer` (`276b7e0e6`, experimental) ranks candidate agents on a Pareto front of quality, `token_usage_v1` total tokens and `invocation_duration_v1` seconds, with optional bounds on each, and refuses an efficiency metric as its quality metric (`/adk:eval-analyze` `improvement-loop.md`).
+Read them as a trend across runs, not as a gate: a duration that doubles is a question, not a failure, and the two call counts tell you whether a turn got expensive through more attempts or a bigger context. Main after 2.15.1 (`a7a1f24f5`) gives two of them a use beyond reporting: `GridSearchAgentOptimizer` (`276b7e0e6`, experimental) ranks candidate agents on a Pareto front of quality, `token_usage_v1` total tokens and `invocation_duration_v1` seconds, with optional bounds on each, and refuses an efficiency metric as its quality metric (`/adk:eval-analyze` `improvement-loop.md`).
 
 ## New in 2.14.0
 
@@ -244,4 +244,4 @@ measured on the 2.13.0 wheel; the 2.14.0 changes were read at `dfd534a88` and
 main `efc7717bf`; `656696c4d` and `tool_parameter_match` (`evaluation/_tool_parameter_match_evaluator.py`, `04ba41209`) read there; the substring verdict rule and
 the dropped rubric were measured on 2.13.0 (`DefaultAutoRaterResponseParser`,
 `llm_as_judge_utils.get_average_rubric_score`). `6e448cf59` and `825a3747e` measured with `TrajectoryEvaluator` and `LocalEvalService` on 2.14.1 and
-main `287c0b0e6`; `59b0dd63c` (`hallucinations_v1.py`) and `287c0b0e6` (`cli/cli_tools_click.py`) read there; `CheckGroundingClient` (`integrations/discovery_engine/_check_grounding_client.py`, `abcc0205b`) read at main `13b6ae89c`; every sha in "New in 2.15.0" checked against tag `v2.15.0` (`802db43ab`); `GroundingPlugin` (`integrations/discovery_engine/_plugin.py`, `9efe12527`) and the `CHECK_GROUNDING` flag read at main `2b90353cd`, still main-only at `bee78e7ce`; `GridSearchAgentOptimizer` (`optimization/_grid_search_agent_optimizer.py`, `276b7e0e6`) read at main `bee78e7ce`.
+main `287c0b0e6`; `59b0dd63c` (`hallucinations_v1.py`) and `287c0b0e6` (`cli/cli_tools_click.py`) read there; `CheckGroundingClient` (`integrations/discovery_engine/_check_grounding_client.py`, `abcc0205b`) read at main `13b6ae89c`; every sha in "New in 2.15.0" checked against tag `v2.15.0` (`802db43ab`); `GroundingPlugin` (`integrations/discovery_engine/_plugin.py`, `9efe12527`) and the `CHECK_GROUNDING` flag read at main `2b90353cd`, still main-only at `bee78e7ce`; `GridSearchAgentOptimizer` (`optimization/_grid_search_agent_optimizer.py`, `276b7e0e6`) read at main `bee78e7ce`. `ignore_args` with a result-set metric for SQL-emitting tools: Rupjit Chakraborty, "Designing Custom Evaluation Metrics in ADK for NL2SQL Data Agents", Google Cloud Blog, 2026-12-01, https://cloud.google.com/blog/topics/developers-practitioners/designing-custom-evaluation-metrics-in-adk-for-nl2sql-data-agents (paraphrased; no figures reproduced).

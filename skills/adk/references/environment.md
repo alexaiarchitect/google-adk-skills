@@ -77,6 +77,17 @@ install may resolve google-genai 3.x. `anthropic` is in no `eval` install: a
 Claude agent needs it added (a fresh install gets 2.x, `/adk:agent-review`
 `model-policy.md`).
 
+**tabulate for the pytest path (`ENV016`).** The `eval` extra asks only for
+`tabulate>=0.9`. With 0.9.x pinned or locked, `AgentEvaluator`'s detail table
+raises `TypeError: NoneType takes no arguments` after scoring on every run of
+2.10.0-2.15.1 (2.9.x only when a metric scores no invocation), so a pytest eval
+loses its verdict and CSV. `check_env.py` notes it (its `--json` runner carries
+`tabulate_version` and `detail_table_fixed`, true when the installed
+`agent_evaluator.py` has main's empty-cell line); discovery and `run_pytest_eval.py` raise `ENV016` (warn with a pytest eval file,
+info otherwise; silent from tabulate 0.10.0 and on main after 2.15.1
+(`a7a1f24f5`, `0cbbe7ca4`)). `adk eval` is unaffected
+(`/adk:eval-run` `pytest-agent-evaluator.md`).
+
 **The Visual Agent Builder is gone in 2.15.0** (`e2a21ac23`, `c890aa317`):
 `google.adk.cli.built_in_agents` no longer imports, the `adk web` routes
 `/dev/apps/{app_name}/builder`, `.../builder/save` and `.../builder/cancel` are
@@ -227,4 +238,4 @@ https://developers.googleblog.com/optimizing-a-200000-line-python-codebase-overn
 `adk-docs: docs/api-reference/cli/` (`2af9bb10d`, the `agent_engine` default),
 `docs/integrations/bigquery.md` and `gke-code-executor.md` (`ba6f5f826`; the shim warning measured on 2.9.2 and 2.14.0).
 Session hosting: Drake Williams and Ivan Nardini, "Agents are sessions, not requests: size GKE node pools for AI agent sessions", Google Developers Blog, 2026-11-16, https://developers.googleblog.com/agents-are-sessions-not-requests-size-gke-node-pools-for-ai-agent-sessions/ (no ADK content; credited for the measurement advice; paraphrased, no figures reproduced).
-2.14.1: `git diff v2.14.0 v2.14.1 -- src` (tag `ae1265b13`) touches only `cli/api_server.py` (`87e53990a`) and `version.py`. 2.15.0: tag `v2.15.0` = `802db43ab`, forked from main at `ecc6b6e01`; main then read at `2b90353cd`. 2.15.1: tag `v2.15.1` = `4798b7fe4` (2026-11-24), `v2.15.0` plus `debf43da4`, `347dca6b2`, `c4bdc846f`, `6a4ba6adf` and the release commit, on the branch that forks at `ecc6b6e01`, merged back by `4e3aff79a`; main read at `bee78e7ce`, whose `version.py` reads 2.15.1; `pyproject.toml` pins at both (`163bfc068`); `anthropic` only in the `all`, `extensions` and `test` extras. Agent Builder removal: `cli/built_in_agents/`, `cli/api_server.py` (`e2a21ac23`) and `cli/dev_server.py` (`c890aa317`; the `ModuleNotFoundError` measured on 2.15.0, the import on 2.14.1).
+2.14.1: `git diff v2.14.0 v2.14.1 -- src` (tag `ae1265b13`) touches only `cli/api_server.py` (`87e53990a`) and `version.py`. 2.15.0: tag `v2.15.0` = `802db43ab`, forked from main at `ecc6b6e01`; main then read at `2b90353cd`. 2.15.1: tag `v2.15.1` = `4798b7fe4` (2026-11-24), `v2.15.0` plus `debf43da4`, `347dca6b2`, `c4bdc846f`, `6a4ba6adf` and the release commit, on the branch that forks at `ecc6b6e01`, merged back by `4e3aff79a`; main read at `bee78e7ce` and again at `a7a1f24f5` (2026-12-01, no new tag), whose `version.py` reads 2.15.1; `pyproject.toml` pins at both (`163bfc068`); `anthropic` only in the `all`, `extensions` and `test` extras. `ENV016`: `evaluation/agent_evaluator.py` `_print_details`, the `tabulate>=0.9` extras pin at `v2.15.1`, tabulate 0.9.0 and 0.10.0 measured on 2.9.2 and 2.11.0-2.15.1 and main `a7a1f24f5` (`0cbbe7ca4`). Agent Builder removal: `cli/built_in_agents/`, `cli/api_server.py` (`e2a21ac23`) and `cli/dev_server.py` (`c890aa317`; the `ModuleNotFoundError` measured on 2.15.0, the import on 2.14.1).

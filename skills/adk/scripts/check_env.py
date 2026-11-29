@@ -4,6 +4,8 @@
 Answers three questions, in the order they block you:
 
 1. Is there an interpreter that can import `google.adk`, and which version?
+   (The runner line in `--json` also carries its `tabulate_version` and
+   `detail_table_fixed`, for ENV016.)
 2. Is a GenAI backend configured in the agent's `.env`?
 3. Can the metrics in the eval config be served by that backend?
 
@@ -33,8 +35,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 from adk_skills import ADK_TARGET  # noqa: E402
 from adk_skills.adk_subprocess import describe_runner  # noqa: E402
 from adk_skills.env import (  # noqa: E402
-    ADK_REQUIREMENT, NOOP_KNOBS, OPTIONAL_KNOBS, detect_backend, dotenv_value, resolve_runner,
-    version_is_supported,
+    ADK_REQUIREMENT, NOOP_KNOBS, OPTIONAL_KNOBS, detail_table_crash_finding, detect_backend,
+    dotenv_value, resolve_runner, version_is_supported,
 )
 from adk_skills.eval_config import load_config  # noqa: E402
 from adk_skills.layout import detect_layout  # noqa: E402
@@ -71,6 +73,11 @@ def main(argv: list[str] | None = None) -> int:
         )
     elif runner.kind == "uv":
         notes.append(f"ADK will be installed on demand via {ADK_REQUIREMENT}")
+    detail_table = detail_table_crash_finding(
+        runner, has_pytest_evals=bool(layout.pytest_eval_files))
+    if detail_table:
+        # ENV016 never blocks `adk eval`; it is a note about the pytest path.
+        notes.append(f"ENV016 {detail_table['message']} (fix: {detail_table['fix']})")
 
     if backend.backend == "unknown":
         blockers.append(

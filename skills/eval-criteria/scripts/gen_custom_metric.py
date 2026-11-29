@@ -152,10 +152,12 @@ TODO_SCORE = '''def _score_one(
     with none of the calibration machinery, and it will drift.
     """
     del expected                       # TODO: compare against the golden trace
+    # `get_all_tool_calls` reads both shapes ADK stores: `IntermediateData` (a
+    # hand-written or captured case) and `InvocationEvents` (a live run, which
+    # has no `tool_uses` field - reading it directly scores every real case 0).
     tool_names = []
-    intermediate = getattr(actual, "intermediate_data", None)
-    for tool_use in getattr(intermediate, "tool_uses", None) or []:
-        name = getattr(tool_use, "name", None)
+    for call in get_all_tool_calls(getattr(actual, "intermediate_data", None)):
+        name = getattr(call, "name", None)
         if name:
             tool_names.append(name)
     return 1.0 if tool_names else 0.0'''
@@ -338,7 +340,7 @@ def main(argv: list[str] | None = None) -> int:
         "CONFIG_SNIPPET_TEXT": "\n".join("    " + line for line in snippet_json.splitlines()),
         "CONFIG_SNIPPET_PY": snippet_json,
         "STDLIB_IMPORTS": TRAJECTORY_STDLIB_IMPORTS if trajectory else "",
-        "ADK_IMPORTS": TRAJECTORY_ADK_IMPORTS if trajectory else "",
+        "ADK_IMPORTS": TRAJECTORY_ADK_IMPORTS,  # every kind reads tool calls through it
         "METRIC_INFO_IMPORTS": METRIC_INFO_IMPORTS if args.with_metric_info else "",
         "SCORE_FUNCTION": score,
         "FUNCTION_BODY": body,

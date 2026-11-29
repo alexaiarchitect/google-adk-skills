@@ -78,7 +78,7 @@ alone, and other models keep the budget. Judge metrics send no thinking config a
 `api_version` or `GOOGLE_GENAI_API_VERSION`; the value `beta` counts as unset), because google-genai
 3.0 defaults to `v1`. Vertex keeps the SDK default. A model or feature that answers on one version
 and not the other can change behaviour between 2.14.1 and 2.15.0 without a code change. 2.15.1 still
-pins `google-genai>=2.34,<3`; main after 2.15.1 (`bee78e7ce`, `163bfc068`) allows `<4`, so a main
+pins `google-genai>=2.34,<3`; main after 2.15.1 (`a7a1f24f5`, `163bfc068`) allows `<4`, so a main
 install can resolve google-genai 3.x.
 
 ## Claude and sampling settings (`AGT090`)
@@ -110,7 +110,10 @@ extra; a fresh install gets 2.x):
 `AGT090` reports a sampling field on a Claude agent: error on a runner at
 2.15.0 or older, warning from 2.15.1 (the setting has no effect on anthropic
 2.x), info when thinking or effort is on. `LiteLlm(model="anthropic/...")` is a
-different adapter and is not checked. Steer a Claude agent with its instruction
+different adapter and is not checked; with extended thinking through it, a
+replayed thinking block that has a signature but empty text is dropped through
+2.15.1, which can break later turns, and kept on main after 2.15.1
+(`a7a1f24f5`, `cd867daa9`; `AnthropicLlm` already kept it). Steer a Claude agent with its instruction
 or `effort` instead; to keep sampling on 2.15.1, stay on anthropic below 2 or
 give `AnthropicLlm` a client with `default_headers={"anthropic-version":
 "2023-06-01"}`. A grid over `generate_content_config.temperature` on such an
@@ -239,4 +242,4 @@ Claude sampling: `models/anthropic_llm.py` (`_build_anthropic_kwargs`, `_client_
 patterns, probed on 2.9.2, 2.14.1, 2.15.0 and 2.15.1 with anthropic 0.78.0, 0.125.0, 1.17.0, 2.0.0 and
 2.14.0 against a closed local port; `adk-docs: docs/agents/models/anthropic.md` (thinking and effort only).
 Apigee: `models/apigee_llm.py`, `models/_malformed_function_calls.py` (`6a4ba6adf`, tag `v2.15.1`).
-Pins: `pyproject.toml` at tag `v2.15.1` and at main `bee78e7ce` (`163bfc068`).
+Pins: `pyproject.toml` at tag `v2.15.1` and at main `bee78e7ce` (`163bfc068`). LiteLlm signed thinking: `models/lite_llm.py` at main `a7a1f24f5` (`cd867daa9`, not in `v2.15.1`).

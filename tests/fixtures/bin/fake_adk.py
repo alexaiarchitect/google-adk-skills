@@ -19,9 +19,17 @@ Behaviour is driven by environment variables:
                                                                  informational efficiency
                                                                  metrics to every case
     FAKE_ADK_PYTEST_RETURNCODE                                   `-m pytest` exit code
+    FAKE_ADK_PYTEST_TABULATE_CRASH                               `-m pytest` prints the
+                                                                 tabulate 0.9 TypeError tail
     FAKE_ADK_CHECK_PATHS                                         `eval` resolves its evalset
                                                                  and config paths against
                                                                  its cwd, as ADK does
+    FAKE_TABULATE                                                tabulate version the probe
+                                                                 reports (default 0.10.0;
+                                                                 empty = not installed)
+    FAKE_DETAIL_FIX                                              `1` when the probe should
+                                                                 report main's `0cbbe7ca4`
+                                                                 (default 0, ENV016)
     FAKE_ADK_SILENT_TURN                                         `eval` dies the way 2.9.2-
                                                                  2.13.0 do when a turn yields
                                                                  no event: the ValueError,
@@ -57,6 +65,12 @@ def _probe(code: str, args: list[str]) -> int:
         return _load_probe(*args[:3])
     if "google.adk" in code:
         print(VERSION)
+        # The runner probe (lib/adk_skills/env.py `_RUNNER_PROBE`) also asks
+        # for tabulate and main's `0cbbe7ca4` detail-table fix (ENV016).
+        if "tabulate=" in code:
+            print("tabulate=" + os.environ.get("FAKE_TABULATE", "0.10.0"))
+        if "detail_fix=" in code:
+            print("detail_fix=" + os.environ.get("FAKE_DETAIL_FIX", "0"))
         return 0
     exec(compile(code, "<fake-adk>", "exec"), {"__name__": "__main__"})
     return 0
@@ -320,6 +334,13 @@ def main(argv: list[str]) -> int:
     if len(argv) >= 2 and argv[0] == "-m" and argv[1] == "pytest":
         print(json.dumps({"pytest_args": argv[2:], "env": {
             k: v for k, v in os.environ.items() if k.startswith("ADK_EVAL_")}}))
+        if os.environ.get("FAKE_ADK_PYTEST_TABULATE_CRASH"):
+            # The tail of what AgentEvaluator._print_details prints with
+            # tabulate 0.9.0 on 2.10.0-2.15.1 (measured, ENV016).
+            print('.venv/lib/python3.12/site-packages/tabulate/__init__.py:1516: in _wrap_text_to_colwidths\n'
+                  '    str(cell) if _isnumber(cell) else _type(cell, numparse)(cell)\n'
+                  'E   TypeError: NoneType takes no arguments\n'
+                  'FAILED tests/eval/test_eval.py::test_eval - TypeError: NoneType takes no arguments')
         return int(os.environ.get("FAKE_ADK_PYTEST_RETURNCODE", "0"))
     if len(argv) >= 2 and argv[0] == "-m" and argv[1] == "google.adk.cli":
         rest = argv[2:]
