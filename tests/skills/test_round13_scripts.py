@@ -18,7 +18,7 @@ SUMMARIZE = "skills/eval-analyze/scripts/summarize_results.py"
 PASS_AT_K = "skills/eval-analyze/scripts/pass_at_k.py"
 RUN = "skills/eval-run/scripts/run_evals.py"
 KEYS = {"id", "severity", "area", "message", "path", "fix", "source"}
-# Round 15: unprobed is the 2.15 target (fixed); any 2.14.x patch ("2.14.9") is not.
+# Round 15: unprobed is the 2.16 target (fixed); any 2.14.x patch ("2.14.9") is not.
 MATRIX = [
     (None, "info"),
     ("2.13.0", "warn"),
@@ -220,7 +220,7 @@ def test_discover_reports_evs123_and_evs124(run_script, fixtures, agent_dir, tmp
     for name in ("confirmation_calls", "no_args_key"):
         shutil.copy(fixtures / f"evalsets/{name}.evalset.json", project)
     result = run_script(DISCOVER, project, "--json", "--no-probe")
-    # unprobed: the 2.15 target carries 825a3747e and 6e448cf59
+    # unprobed: the 2.16 target carries 825a3747e and 6e448cf59
     assert [f["severity"] for f in _findings(result, "EVS124")] == ["info", "info"]
     assert [f["severity"] for f in _findings(result, "EVS123")] == ["info", "info"]
     assert not _findings(result, "EVS036")

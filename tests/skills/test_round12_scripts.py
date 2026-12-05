@@ -143,7 +143,7 @@ def test_custom_matcher_follows_the_agent(
 @pytest.mark.parametrize(
     "fixture, severities",
     [
-        ("tool_parameter_match.json", ["info"]),  # unprobed: the 2.15 target
+        ("tool_parameter_match.json", ["info"]),  # unprobed: the 2.16 target
         ("tool_parameter_match_bad.json", ["error"] * 3),
     ],
 )

@@ -5,8 +5,9 @@ New: ENV016, `AgentEvaluator`'s detail table with tabulate older than 0.10.
 tabulate a column of `None` cells, and tabulate 0.9.0 raises `TypeError:
 NoneType takes no arguments`. From 2.10.0 (`2d428ead3`) every run has such a
 column (the efficiency metrics have no threshold); on 2.9.x only a metric that
-scores no invocation does. Main `0cbbe7ca4` fixes it. The runner probe now also
-reports the installed tabulate and whether the source carries the fix.
+scores no invocation does. `0cbbe7ca4` fixes it (main then, released in
+2.16.0). The runner probe now also reports the installed tabulate and whether
+the source carries the fix.
 """
 
 import sys
@@ -17,7 +18,7 @@ from adk_skills.discover import Discovery
 from adk_skills.env import (
     _RUNNER_PROBE,
     DETAIL_TABLE_EVERY_RUN_SINCE,
-    DETAIL_TABLE_FIX_AFTER,
+    DETAIL_TABLE_FIX_SINCE,
     ENV016_SOURCE,
     TABULATE_FIXED,
     RunnerSpec,
@@ -137,12 +138,18 @@ def test_the_fake_runner_reports_tabulate_and_the_fix(monkeypatch):
     monkeypatch.delenv("FAKE_DETAIL_FIX", raising=False)
     runner = resolve_runner(FIXTURES / "agents" / "flat_good")
     assert (runner.adk_version, runner.tabulate_version, runner.detail_table_fixed) == (
-        "2.15.1",
+        "2.16.0",
         "0.10.0",
-        False,
-    ), "defaults keep every earlier expectation silent"
+        True,
+    ), "defaults keep every earlier expectation silent; 2.16.0 carries the fix"
     data = runner.to_dict()
-    assert data["tabulate_version"] == "0.10.0" and data["detail_table_fixed"] is False
+    assert data["tabulate_version"] == "0.10.0" and data["detail_table_fixed"] is True
+    monkeypatch.setenv("FAKE_ADK_VERSION", "2.15.1")
+    runner = resolve_runner(FIXTURES / "agents" / "flat_good")
+    assert runner.detail_table_fixed is False, "the fake's fix default follows its version"
+    monkeypatch.setenv("FAKE_ADK_VERSION", "main")
+    assert resolve_runner(FIXTURES / "agents" / "flat_good").detail_table_fixed is True
+    monkeypatch.setenv("FAKE_ADK_VERSION", "2.15.1")
     monkeypatch.setenv("FAKE_TABULATE", "0.9.0")
     monkeypatch.setenv("FAKE_DETAIL_FIX", "1")
     runner = resolve_runner(FIXTURES / "agents" / "flat_good")
@@ -182,7 +189,7 @@ def test_tabulate_is_old(version, old):
 def test_gates():
     assert TABULATE_FIXED == "0.10"
     assert DETAIL_TABLE_EVERY_RUN_SINCE == "2.10.0"
-    assert DETAIL_TABLE_FIX_AFTER == "2.15.2"
+    assert DETAIL_TABLE_FIX_SINCE == "2.16.0"
 
 
 # -- ENV016 severities ------------------------------------------------------------------------
@@ -205,7 +212,7 @@ def test_warn_on_2_10_through_2_15_1_with_a_pytest_suite(version):
         "pip install 'tabulate>=0.10' (0.10.0 was released 2026-03-04) in the runner's environment: "
         "`/p/.venv/bin/python -m pip install 'tabulate>=0.10'`, or pass "
         "`print_detailed_results=False` to `AgentEvaluator.evaluate` / `evaluate_eval_set` "
-        "until the runner has main's `0cbbe7ca4`"
+        "until the runner is 2.16.0 (`0cbbe7ca4`)"
     )
     assert finding["source"] == ENV016_SOURCE
 
@@ -236,7 +243,8 @@ def test_info_on_2_9(running):
         _runner(tabulate=None),
         _runner(fixed=True),
         _runner(version="main"),
-        _runner(version="2.15.2"),
+        _runner(version="2.16.0"),
+        _runner(version="2.16.1"),
         _runner(version="2.16.0.dev1"),
         _runner(verified=False),
         _runner(kind="uv"),
@@ -248,7 +256,8 @@ def test_info_on_2_9(running):
         "no-tabulate",
         "fix-present",
         "main",
-        "2.15.2",
+        "2.16.0",
+        "2.16.1",
         "dev",
         "unprobed",
         "uv",
@@ -282,8 +291,10 @@ def test_no_runner_argv_drops_the_command():
 @pytest.fixture
 def fake_env(monkeypatch):
     monkeypatch.setenv("ADK_PYTHON", str(FAKE))
-    for name in ("FAKE_ADK_VERSION", "FAKE_TABULATE", "FAKE_DETAIL_FIX"):
+    for name in ("FAKE_TABULATE", "FAKE_DETAIL_FIX"):
         monkeypatch.delenv(name, raising=False)
+    # ENV016 fires only before 2.16.0; the fake's default (2.16.0) has the fix.
+    monkeypatch.setenv("FAKE_ADK_VERSION", "2.15.1")
     return monkeypatch
 
 
@@ -323,6 +334,15 @@ def test_discovery_info_on_2_9(fake_env):
 def test_discovery_silent(fake_env, env):
     for key, value in env.items():
         fake_env.setenv(key, value)
+    assert _env016("recipes_good") == []
+
+
+@pytest.mark.parametrize("fix", ["", "0"], ids=["fake-default", "no-marker"])
+def test_discovery_silent_on_2_16_0(fake_env, fix):
+    fake_env.setenv("FAKE_TABULATE", "0.9.0")
+    fake_env.setenv("FAKE_ADK_VERSION", "2.16.0")
+    if fix:
+        fake_env.setenv("FAKE_DETAIL_FIX", fix)
     assert _env016("recipes_good") == []
 
 

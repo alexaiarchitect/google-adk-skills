@@ -56,7 +56,7 @@ def main(argv: list[str] | None = None) -> int:
         "--adk-version",
         help=(
             "the ADK version these evals will run on; without it the "
-            "version-specific checks assume the 2.15 target"
+            "version-specific checks assume the 2.16 target"
         ),
     )
     parser.add_argument("--format", choices=("json", "md"), default="md")

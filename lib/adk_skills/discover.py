@@ -52,6 +52,7 @@ from .tools_ast import (
     stale_marker_findings,
     thought_grading_findings,
     tool_resolver,
+    workflow_retry_findings,
 )
 
 ALL_FOCUS = ("layout", "env", "agent", "evalsets", "configs", "results", "coverage", "ci")
@@ -627,6 +628,7 @@ class Discovery:
             )
             report.extend(agent_tool_memory_findings(self.facts, adk_version=self.adk_version))
             report.extend(parallel_worker_findings(self.facts, adk_version=self.adk_version))
+            report.extend(workflow_retry_findings(self.facts, adk_version=self.adk_version))
             report.extend(
                 enum_tool_arg_findings(
                     self.facts,

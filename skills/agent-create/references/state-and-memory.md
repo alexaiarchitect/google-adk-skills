@@ -164,7 +164,7 @@ cases that share it, or nothing is there to recall.
 
 `save_artifact` / `load_artifact`, versioned per session, scoped by app name like
 everything else. `load_artifacts` brings them into context.
-Main after 2.15.1 (`a7a1f24f5`) changes two details. Images from one
+2.16.0 (`90c839560`) changes two details. Images from one
 `BuiltInCodeExecutor` response that would share a name are saved as separate
 artifacts (`chart.png`, `chart_1.png`, ...) instead of versions of one
 (`3b4c72e99`), so a case that loads a chart by version number can differ. And
@@ -190,7 +190,7 @@ Sources: `adk-python: apps/_configs.py`, `sessions/`, `memory/`,
 the `KeyError`), `cli/dev_server.py` (`initial_state.json`, `3c8c63e`, in
 `v2.13.0`), `tools/tool_context.py`, `evaluation/eval_case.py`, at `12c7bed76`;
 `adk-docs: docs/sessions/state.md`, `docs/sessions/memory.md`,
-`docs/artifacts/index.md`; artifact names and display names: `flows/llm_flows/extensions/_code_execution.py` (`3b4c72e99`), `artifacts/gcs_artifact_service.py` and `integrations/fsspec/_fsspec_artifact_service.py` (`6700fc9cc`) at main `a7a1f24f5`, neither in `v2.15.1`. The compiled-view framing behind the context section
+`docs/artifacts/index.md`; artifact names and display names: `flows/llm_flows/extensions/_code_execution.py` (`3b4c72e99`), `artifacts/gcs_artifact_service.py` and `integrations/fsspec/_fsspec_artifact_service.py` (`6700fc9cc`) at main `a7a1f24f5`, both in 2.16.0, neither in `v2.15.1`. The compiled-view framing behind the context section
 is from Hangfei Lin, "Architecting efficient context-aware multi-agent framework
 for production", Google Developers Blog, 2025-12-04,
 https://developers.googleblog.com/architecting-efficient-context-aware-multi-agent-framework-for-production/.

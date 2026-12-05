@@ -89,7 +89,7 @@ def test_check_env_is_ready_with_vertex_configured(run_script, tmp_agent, fixtur
         result = run_script("skills/adk/scripts/check_env.py", agent, "--json")
         payload = json.loads(result.stdout)
         assert payload["ready"] is True
-        assert payload["runner"]["adk_version"] == f"{ADK_TARGET}.1"
+        assert payload["runner"]["adk_version"] == f"{ADK_TARGET}.0"
         assert result.returncode == 0
     finally:
         os.environ.pop("ADK_PYTHON", None)

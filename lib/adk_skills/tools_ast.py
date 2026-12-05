@@ -2341,6 +2341,14 @@ def resolve_tool(facts: ModuleFacts, name: str) -> ToolBinding:
 
     if name in facts.opaque_tools:
         return ToolBinding(name=name, status="opaque", reason=facts.opaque_tools[name])
+    # ADK gives an LlmAgent with `sub_agents` (and its LlmAgent children) the
+    # `transfer_to_agent` tool itself; the eval trajectory keeps the call.
+    if name == "transfer_to_agent" and any(
+        agent.call in LLM_AGENT_CALLS and agent.sub_agents for agent in facts.agents
+    ):
+        return ToolBinding(
+            name=name, status="opaque", reason="added by ADK for an agent with `sub_agents`"
+        )
 
     bound = facts.bound_tool_names
     spec = facts.tools.get(name)
@@ -3749,7 +3757,7 @@ def agent_tool_memory_findings(
     `load_memory` / `preload_memory` in the wrapped agent (or anywhere in its
     sub-agent tree) search an empty store. 2.14.0 (4e0ac64e3) passes the
     parent's memory service down. Warn on a runner through 2.13.0; info from
-    2.14.0, on an unparsable version, or unprobed (the 2.15 target).
+    2.14.0, on an unparsable version, or unprobed (the 2.16 target).
     """
     by_var = {a.var: a for a in facts.agents if a.var}
     by_name: dict[str, AgentSpec] = {}
@@ -3771,7 +3779,7 @@ def agent_tool_memory_findings(
     runner = (
         f"runner {adk_version}"
         if adk_version is not None
-        else "runner not probed, so written for the 2.15 target"
+        else "runner not probed, so written for the 2.16 target"
     )
 
     findings: list[Finding] = []
@@ -3863,9 +3871,9 @@ def parallel_worker_findings(
     and later (`5e4f0e18c`) add it with `ge=1`, and only together with
     `parallel_worker=True`. `@node(...)` / `Node(...)` accept the kwarg since
     2.4.0 (`199d95481`) and are not agents here, so they are never flagged.
-    An unprobed runner is the 2.15 target, which has the field, so it takes the
+    An unprobed runner is the 2.16 target, which has the field, so it takes the
     newer branch (as the 2.14.0 fixes did when the target moved to 2.14); main's
-    version.py reads 2.15.1 too.
+    version.py reads 2.16.0 too.
     """
     newer = runner_at_least(adk_version, "2.15.0", unprobed=True)
 
@@ -3926,7 +3934,7 @@ def parallel_worker_findings(
                 area="agent",
                 message=(
                     f"{who}: {'; '.join(problems)} (ValidationError at construction on ADK "
-                    f"2.15.0 and later, `{PARALLEL_WORKERS_COMMIT}`; runner {adk_version or 'not probed, so written for the 2.15 target'})"
+                    f"2.15.0 and later, `{PARALLEL_WORKERS_COMMIT}`; runner {adk_version or 'not probed, so written for the 2.16 target'})"
                 ),
                 path=agent.file,
                 locator=locator,
@@ -3938,6 +3946,238 @@ def parallel_worker_findings(
             )
         )
     return findings
+
+
+# -- AGT091: a frozen `Workflow.retry_config` (2.16.0) ---------------------------------
+
+_SRC_WORKFLOW_RETRY = (
+    "adk-python f04b5fe42 (2.16.0): workflow/_workflow.py (retry_config Field(frozen=True))"
+)
+#: The 2.16.0 commit that freezes `Workflow.retry_config`.
+WORKFLOW_RETRY_FROZEN_COMMIT = "f04b5fe42"
+WORKFLOW_RETRY_FROZEN_SINCE = "2.16.0"
+WORKFLOW_RETRY_FIX = (
+    "pass it at construction, `Workflow(..., retry_config=RetryConfig(...))`, or wrap: "
+    '`node(workflow, retry_config=...)` / `workflow.model_copy(update={"retry_config": ...})`; '
+    "from 2.16.0 a static child without its own `retry_config` inherits it and is retried in "
+    "place, and a child's own `retry_config` replaces the workflow's for that child (no "
+    "fallback to a whole-workflow retry)"
+)
+
+
+def _redeclares_retry_config(node: ast.ClassDef) -> bool:
+    """`retry_config: X = ...` / `retry_config = ...` in the class body: an own,
+    unfrozen field (2.16.0 accepts assignments to it)."""
+    for item in node.body:
+        if isinstance(item, ast.AnnAssign):
+            targets = [item.target]
+        elif isinstance(item, ast.Assign):
+            targets = list(item.targets)
+        else:
+            continue
+        if any(isinstance(t, ast.Name) and t.id == "retry_config" for t in targets):
+            return True
+    return False
+
+
+def _workflow_classes(trees: dict[str, ast.Module]) -> dict[str, ast.ClassDef]:
+    """Project classes that inherit `Workflow` (directly, as `x.Workflow`, or through
+    another project class) and keep its frozen `retry_config`."""
+    classes: dict[str, list[ast.ClassDef]] = {}
+    for tree in trees.values():
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ClassDef):
+                classes.setdefault(node.name, []).append(node)
+    frozen: dict[str, ast.ClassDef] = {}
+    unfrozen: set[str] = set()
+    changed = True
+    while changed:
+        changed = False
+        for name, defs in classes.items():
+            if name in frozen or name in unfrozen or len(defs) != 1:
+                continue
+            node = defs[0]
+            bases = {_name_of(base) for base in node.bases}
+            if "Workflow" in bases or bases & set(frozen):
+                if _redeclares_retry_config(node):
+                    unfrozen.add(name)
+                else:
+                    frozen[name] = node
+                changed = True
+            elif bases & unfrozen:
+                unfrozen.add(name)
+                changed = True
+    return frozen
+
+
+def _retry_config_writes(node: ast.AST) -> list[tuple[ast.AST, ast.expr]]:
+    """`<receiver>.retry_config = ...` and `setattr(<receiver>, "retry_config", ...)`
+    under `node`, as (statement or call, receiver)."""
+    writes: list[tuple[ast.AST, ast.expr]] = []
+    for sub in ast.walk(node):
+        targets: list[ast.expr] = []
+        if isinstance(sub, ast.Assign):
+            targets = list(sub.targets)
+        elif isinstance(sub, (ast.AnnAssign, ast.AugAssign)):
+            targets = [sub.target]
+        for target in targets:
+            for leaf in ast.walk(target) if isinstance(target, ast.Tuple) else [target]:
+                if isinstance(leaf, ast.Attribute) and leaf.attr == "retry_config":
+                    writes.append((sub, leaf.value))
+        if (
+            isinstance(sub, ast.Call)
+            and isinstance(sub.func, ast.Name)
+            and sub.func.id == "setattr"
+            and len(sub.args) >= 2
+            and isinstance(sub.args[1], ast.Constant)
+            and sub.args[1].value == "retry_config"
+        ):
+            writes.append((sub, sub.args[0]))
+    return writes
+
+
+def workflow_retry_findings(facts: ModuleFacts, *, adk_version: str | None = None) -> list[Finding]:
+    """AGT091: `retry_config` assigned to a Workflow after it is built.
+
+    2.16.0 (`f04b5fe42`) declares `Workflow.retry_config` with
+    `Field(frozen=True)`: `wf.retry_config = X` (any X, None too),
+    `setattr(wf, "retry_config", X)` or `self.retry_config = X` in a `Workflow`
+    subclass (in `model_post_init` that is at construction, so the module fails
+    to import) raise `ValidationError ... Field is frozen`. 2.15.1 and earlier
+    accept them. Error from 2.16.0, on an unparsable runner or unprobed (the
+    2.16 target); info on a probed 2.15.1 or earlier. Never: the constructor
+    kwarg, `node(wf, retry_config=...)`, `model_copy(update=...)`,
+    `object.__setattr__`, a receiver not known to be a Workflow, or a subclass
+    that redeclares `retry_config` as its own (unfrozen) field.
+    """
+    if not any(name.startswith("google.adk") for name in facts.imports):
+        return []
+    trees = _parse_files(facts.files)
+    if not trees:
+        return []
+    subclasses = _workflow_classes(trees)
+    workflow_calls = {"Workflow", *subclasses}
+    frozen_now = runner_at_least(adk_version, WORKFLOW_RETRY_FROZEN_SINCE, unprobed=True)
+    runner = adk_version or "not probed, so written for the 2.16 target"
+
+    # name -> per-file bindings: (call or None for anything else, Workflow name or None)
+    def bindings(tree: ast.Module) -> dict[str, list[tuple[str | None, str | None]]]:
+        found: dict[str, list[tuple[str | None, str | None]]] = {}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assign):
+                targets, value = node.targets, node.value
+            elif isinstance(node, ast.AnnAssign) and node.value is not None:
+                targets, value = [node.target], node.value
+            else:
+                continue
+            call = _name_of(value) if isinstance(value, ast.Call) else None
+            label = None
+            if call in workflow_calls and isinstance(value, ast.Call):
+                for kw in value.keywords:
+                    if kw.arg == "name" and isinstance(kw.value, ast.Constant):
+                        label = str(kw.value.value)
+            for target in targets:
+                if isinstance(target, ast.Name):
+                    found.setdefault(target.id, []).append(
+                        (call if call in workflow_calls else None, label)
+                    )
+        return found
+
+    per_file = {file: bindings(tree) for file, tree in trees.items()}
+    project: dict[str, list[tuple[str | None, str | None]]] = {}
+    for found in per_file.values():
+        for name, binds in found.items():
+            project.setdefault(name, []).extend(binds)
+
+    def receiver_of(file: str, name: str) -> tuple[str, str | None] | None:
+        binds = per_file[file].get(name) or project.get(name) or []
+        if not binds or any(call is None for call, _ in binds):
+            return None
+        call, label = binds[0]
+        return call or "Workflow", label
+
+    def finding(file: str, line: int, who: str, where: str, *, post_init: bool) -> Finding:
+        if frozen_now:
+            message = (
+                f"{who}: `retry_config` is assigned after the Workflow is built ({where}); "
+                f"from ADK 2.16.0 (`{WORKFLOW_RETRY_FROZEN_COMMIT}`) `Workflow.retry_config` "
+                "is frozen and this raises `pydantic.ValidationError: ... Field is frozen "
+                f"[type=frozen_field]`"
+            )
+            if post_init:
+                message += " at construction, so the agent module fails to load"
+            message += f" (runner {runner})"
+            severity = "error"
+        else:
+            message = (
+                f"{who}: `retry_config` is assigned after construction ({where}); ADK "
+                f"{adk_version} accepts it, 2.16.0 (`{WORKFLOW_RETRY_FROZEN_COMMIT}`) raises "
+                "`ValidationError ... Field is frozen` there, so this breaks on upgrade"
+            )
+            severity = "info"
+        return Finding(
+            id="AGT091",
+            severity=severity,
+            area="agent",
+            message=message,
+            path=file,
+            locator=f"line {line}",
+            fix=WORKFLOW_RETRY_FIX,
+            source=_SRC_WORKFLOW_RETRY,
+        )
+
+    findings: list[Finding] = []
+    seen: set[tuple[str, int]] = set()
+    for file, tree in trees.items():
+        # Inside a frozen Workflow subclass: `self.retry_config = ...`.
+        inside: set[int] = set()
+        for cls in ast.walk(tree):
+            if not isinstance(cls, ast.ClassDef) or subclasses.get(cls.name) is not cls:
+                continue
+            for method in cls.body:
+                if not isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    continue
+                self_name = method.args.args[0].arg if method.args.args else "self"
+                for stmt, receiver in _retry_config_writes(method):
+                    inside.add(id(stmt))
+                    if not (isinstance(receiver, ast.Name) and receiver.id == self_name):
+                        continue
+                    key = (file, stmt.lineno)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    post_init = method.name == "model_post_init"
+                    findings.append(
+                        finding(
+                            file,
+                            stmt.lineno,
+                            f"class {cls.name}({', '.join(_unparse(b) or '?' for b in cls.bases)})",
+                            f"`{self_name}.retry_config` in `{cls.name}.{method.name}`",
+                            post_init=post_init,
+                        )
+                    )
+        # A name bound to `Workflow(...)` / `Sub(...)`.
+        for stmt, receiver in _retry_config_writes(tree):
+            if id(stmt) in inside or not isinstance(receiver, ast.Name):
+                continue
+            bound = receiver_of(file, receiver.id)
+            if bound is None:
+                continue
+            key = (file, stmt.lineno)
+            if key in seen:
+                continue
+            seen.add(key)
+            call, label = bound
+            who = f"{call} {label!r}" if label else f"{call}({receiver.id})"
+            form = (
+                f'`setattr({receiver.id}, "retry_config", ...)`'
+                if isinstance(stmt, ast.Call)
+                else f"`{receiver.id}.retry_config = ...`"
+            )
+            findings.append(
+                finding(file, stmt.lineno, who, f"{form} at line {stmt.lineno}", post_init=False)
+            )
+    return sorted(findings, key=lambda f: (f.path or "", int((f.locator or "line 0").split()[-1])))
 
 
 _SRC_STREAMING = (
@@ -4541,7 +4781,7 @@ def enum_tool_arg_findings(
     runner = (
         f"runner {adk_version}"
         if adk_version is not None
-        else "runner not probed, so written for the 2.15 target"
+        else "runner not probed, so written for the 2.16 target"
     )
     findings: list[Finding] = []
     for tool in tools:
@@ -4698,7 +4938,7 @@ def thought_grading_findings(
     and later (`dd7161f7a`) skip them. `configs` are the project's eval
     configs (LoadedConfig objects or config dicts); None means they were not
     looked for, an empty list that there are none. Warn through 2.14.1; info
-    from 2.15.0, on an unparsable runner, or unprobed (the 2.15 target has the
+    from 2.15.0, on an unparsable runner, or unprobed (the 2.16 target has the
     fix); info naming the metrics when the project has no eval config.
     """
     trees = _parse_files(facts.files)
@@ -4727,7 +4967,7 @@ def thought_grading_findings(
     runner = (
         f"runner {adk_version}"
         if adk_version is not None
-        else "runner not probed, so written for the 2.15 target"
+        else "runner not probed, so written for the 2.16 target"
     )
     unaffected = (
         "`response_match_score` (skips thoughts from 2.14.0) and the Vertex "
@@ -4976,7 +5216,7 @@ def mcp_prompt_argument_findings(
 
     2.9.2 through 2.14.1 list the prompt and fill every declared argument from
     `context.state`, so nothing fires there. From 2.15.0 (`889ddd313`), on an
-    unparsable version or unprobed (the 2.15 target) the provider sends no
+    unparsable version or unprobed (the 2.16 target) the provider sends no
     arguments unless `arguments=` is passed, and ADK raises nothing: whether a
     prompt that declares arguments fails or renders without them is the MCP
     server's call. A `**kwargs` splat may carry `arguments`, so it is left
@@ -5088,14 +5328,14 @@ def claude_sampling_findings(
     anthropic 1.0 and later (a fresh install gets 2.x) no longer accept:
     every request raises `TypeError` (measured on 2.9.2, 2.14.1 and 2.15.0 with
     anthropic 1.17.0, 2.0.0 and 2.14.0) -> error. 2.15.1 (`debf43da4`), main
-    and an unprobed runner (the `==2.15.*` pin installs 2.15.1) drop them with
+    and an unprobed runner (the `==2.16.*` pin installs 2.16.0) drop them with
     a UserWarning on API version 2026-10-21 or later, else send them through
     `extra_body` -> warn. With thinking or effort on in the same config every
     version already drops them -> info. A wrapper or config this extractor
     cannot read is left alone.
     """
     fixed = runner_at_least(adk_version, CLAUDE_SAMPLING_SINCE, unprobed=True)
-    runner = f"runner {adk_version}" if adk_version else "unprobed: the 2.15 target"
+    runner = f"runner {adk_version}" if adk_version else "unprobed: the 2.16 target"
     findings: list[Finding] = []
     for agent in facts.agents:
         if agent.call not in LLM_AGENT_CALLS or not agent.gcc_sampling:

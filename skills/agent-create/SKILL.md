@@ -134,9 +134,11 @@ graph read `nodeInfo.path` in traces; a node may set its output once.
   every release through 2.14.1 refuses it at construction (`AGT085`); `parallel_worker=True`
   alone is fine, and `@node(parallel_worker=True, max_parallel_workers=N)` caps a
   function node since 2.4.0.
-- **Target ADK 2.15 (`google-adk[eval]>=2.15,<3`).** On 2.13.0 an `AgentTool`'s
+- **Target ADK 2.16 (`google-adk[eval]>=2.16,<3`).** On 2.13.0 an `AgentTool`'s
   `load_memory` searches a fresh, empty store (`AGT082`); 2.14.0 shares the
-  parent's ([context-engineering.md](references/context-engineering.md)).
+  parent's ([context-engineering.md](references/context-engineering.md)). From
+  2.16.0 `Workflow.retry_config` is frozen: pass it to `Workflow(...)`, never
+  assign it afterwards (`AGT091`, [workflow-graphs.md](references/workflow-graphs.md)).
 - **An `Enum`-typed tool parameter receives the member from 2.14.0.** Compare
   with `Category.TRAVEL` or `.value`, or use `enum.StrEnum`; `== "travel"` is
   always false (`AGT086`, [eval-ready-architecture.md](references/eval-ready-architecture.md)).

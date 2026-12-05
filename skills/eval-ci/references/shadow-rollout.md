@@ -66,7 +66,8 @@ Two layers, and it is worth being clear which one is the gate:
    URL=$(gcloud run services describe claims-agent --region "$REGION" --format json \
          | python3 -c 'import json,sys; print([t["url"] for t in json.load(sys.stdin)["status"]["traffic"] if t.get("tag")==sys.argv[1]][0])' "sha-$SHA")
    TOKEN=$(gcloud auth print-identity-token)
-   curl -sf -X POST "$URL/apps/app/users/ci/sessions/smoke-$SHA" -H "Authorization: Bearer $TOKEN"
+   curl -sf -X POST "$URL/apps/app/users/ci/sessions" -H "Authorization: Bearer $TOKEN" \
+     -H 'Content-Type: application/json' -d '{"sessionId":"smoke-'"$SHA"'"}'
    curl -sf -X POST "$URL/run" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
      -d '{"appName":"app","userId":"ci","sessionId":"smoke-'"$SHA"'",
           "newMessage":{"role":"user","parts":[{"text":"Submit claim EXP-1042 for 42.50 EUR, cost centre CC-310"}]}}' \
@@ -101,7 +102,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install "google-adk[eval]==2.15.*"
+      - run: pip install "google-adk[eval]==2.16.*"
       - uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ vars.WIF_PROVIDER }}
@@ -152,8 +153,10 @@ rollout on top of a suite with no refusal case evaluates nothing that matters.
 
 Sources: `adk-python: cli/cli_tools_click.py` (`adk deploy cloud_run`, the `--`
 pass-through), `cli/deployers/_cloud_run_deployer.py` (the ADK-managed flags it
-refuses), `cli/api_server.py` (`RunAgentRequest`, `/run`, the session route),
-read on the installed 2.11.0 wheel; this plugin's `run_evals.py` (exit codes).
+refuses), `cli/api_server.py` (`RunAgentRequest`, `/run`, the session route: `POST
+.../sessions` with a `CreateSessionRequest` body, the `.../sessions/{session_id}`
+form `@deprecated`), read on the installed 2.11.0 wheel; `adk-docs:
+docs/runtime/api-server.md` (`eb9da402e`, the body form); this plugin's `run_evals.py` (exit codes).
 Google Cloud: `gcloud run deploy --no-traffic --tag` and `gcloud run services
 update-traffic --to-tags` (Cloud Run docs, "Rollbacks, gradual rollouts, and
 traffic migration"). The deploy-versus-release split, the SHA-tagged

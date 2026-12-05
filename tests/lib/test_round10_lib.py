@@ -99,7 +99,7 @@ def test_fixture_is_info_from_2150_and_unprobed(version):
         validate_evalset(load_evalset(PER_INVOCATION), adk_version=version).findings, "EVS121"
     )
     assert finding.severity == "info"
-    assert (version or "written for the 2.15 target") in finding.message
+    assert (version or "written for the 2.16 target") in finding.message
 
 
 def test_identical_lists_are_silent(tmp_path):

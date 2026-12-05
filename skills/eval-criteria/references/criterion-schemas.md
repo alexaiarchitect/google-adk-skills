@@ -81,7 +81,7 @@ against each criterion class's real field set.
 | Field | Default | Notes |
 |---|---|---|
 | `judge_model` | `gemini-2.5-flash` | always set this. This plugin's policy treats that id as retiring and the reviewer warns on it; the source is `adk-recipes: AGENTS.md`, not ADK, which still ships it as the default |
-| `num_samples` | 5 | judge calls per invocation, majority vote. 3 is a good balance; 1 lets one unlucky sample decide. Raising it is also a stability probe: a verdict that moves means an ambiguous rubric |
+| `num_samples` | 5 | judge calls per invocation, majority vote. 3 is a good balance; 1 lets one unlucky sample decide. Raising it is also a stability probe: a verdict that moves means an ambiguous rubric. Through 2.15.1 `final_response_match_v2` discards a sample whose label is capitalised or several words, so the vote runs over fewer samples than configured (`CFG080`, `metric-catalog.md`) |
 | `parallelism_limit` | 1 | concurrent judge calls inside one metric. Not the top-level `parallelism` key (eval cases at once, 2.14.0+, below) |
 
 Vertex-served metrics (`safety_v1`, `response_evaluation_score`, `multi_turn_*`)
@@ -234,5 +234,6 @@ the 2.13.0 drop measured on 2.9.2 and 2.13.0; `PassKMultiRunCriterion` on main
 `adk-python: docs/guides/evaluation/eval_config/index.md` at `efc7717bf` (pass@k and
 pass^k, "ignore these keys for now");
 `adk-docs: docs/evaluate/criteria.md`, `docs/evaluate/custom_metrics.md`.
+Judge-label parsing: `evaluation/final_response_match_v2.py` (`f9c5331fb`, in 2.16.0), measured on the 2.15.1 and 2.16.0 wheels.
 The `gemini-2.5-flash` judgement is this plugin's policy, from
 `adk-recipes: AGENTS.md`.

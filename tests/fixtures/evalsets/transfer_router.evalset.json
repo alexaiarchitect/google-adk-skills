@@ -1,0 +1,120 @@
+{
+  "eval_set_id": "transfer_router",
+  "name": "transfer_router",
+  "eval_cases": [
+    {
+      "eval_id": "happy_transfer_paired",
+      "conversation": [
+        {
+          "invocation_id": "inv_1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Where is order 42?"
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Order 42 has shipped."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "transfer_to_agent",
+                "args": {
+                  "agent_name": "billing"
+                }
+              },
+              {
+                "name": "lookup_order",
+                "args": {
+                  "order_id": "42"
+                }
+              }
+            ],
+            "tool_responses": [
+              {
+                "name": "transfer_to_agent",
+                "response": {}
+              },
+              {
+                "name": "lookup_order",
+                "response": {
+                  "status": "success",
+                  "order_id": "42"
+                }
+              }
+            ],
+            "intermediate_responses": []
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "transfer_router",
+        "user_id": "user_1",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "edge_transfer_response_missing",
+      "conversation": [
+        {
+          "invocation_id": "inv_2",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Where is order 42?"
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Order 42 has shipped."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "transfer_to_agent",
+                "args": {
+                  "agent_name": "billing"
+                }
+              },
+              {
+                "name": "lookup_order",
+                "args": {
+                  "order_id": "42"
+                }
+              }
+            ],
+            "tool_responses": [
+              {
+                "name": "lookup_order",
+                "response": {
+                  "status": "success",
+                  "order_id": "42"
+                }
+              }
+            ],
+            "intermediate_responses": []
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "transfer_router",
+        "user_id": "user_1",
+        "state": {}
+      }
+    }
+  ]
+}

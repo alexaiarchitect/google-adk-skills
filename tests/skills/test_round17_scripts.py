@@ -18,13 +18,14 @@ KEYS = {"id", "severity", "area", "message", "path", "fix", "source"}
 def fake(fixtures, monkeypatch):
     monkeypatch.setenv("ADK_PYTHON", str(fixtures / "bin" / "fake_adk.py"))
     for name in (
-        "FAKE_ADK_VERSION",
         "FAKE_TABULATE",
         "FAKE_DETAIL_FIX",
         "FAKE_ADK_PYTEST_TABULATE_CRASH",
         "FAKE_ADK_PYTEST_RETURNCODE",
     ):
         monkeypatch.delenv(name, raising=False)
+    # ENV016 fires only before 2.16.0; the fake's default (2.16.0) has the fix.
+    monkeypatch.setenv("FAKE_ADK_VERSION", "2.15.1")
     return monkeypatch
 
 
@@ -43,8 +44,25 @@ def _env016(result):
         ("recipes_good", {"FAKE_TABULATE": "0.10.0"}, []),
         ("recipes_good", {"FAKE_TABULATE": ""}, []),
         ("recipes_good", {"FAKE_TABULATE": "0.9.0", "FAKE_ADK_VERSION": "main"}, []),
+        ("recipes_good", {"FAKE_TABULATE": "0.9.0", "FAKE_ADK_VERSION": "2.16.0"}, []),
+        (
+            "recipes_good",
+            {"FAKE_TABULATE": "0.9.0", "FAKE_ADK_VERSION": "2.16.0", "FAKE_DETAIL_FIX": "0"},
+            [],
+        ),
     ],
-    ids=["warn", "fix", "2.9.2-info", "no-pytest-info", "default", "0.10", "absent", "main"],
+    ids=[
+        "warn",
+        "fix",
+        "2.9.2-info",
+        "no-pytest-info",
+        "default",
+        "0.10",
+        "absent",
+        "main",
+        "2.16.0",
+        "2.16.0-no-marker",
+    ],
 )
 def test_discover_env016_matrix(run_script, agent_dir, fake, agent, env, expected):
     for key, value in env.items():
@@ -150,6 +168,6 @@ def test_test_eval_template_keeps_the_table_and_names_tabulate(plugin_root, temp
 def test_recipes_dependencies_pin_tabulate(plugin_root):
     base = plugin_root / "skills/agent-create/assets/templates/recipes"
     assert '"tabulate>=0.10",' in (base / "pyproject.toml.tmpl").read_text(encoding="utf-8")
-    assert '"google-adk[eval]>=2.15,<3" "tabulate>=0.10" pytest' in (
+    assert '"google-adk[eval]>=2.16,<3" "tabulate>=0.10" pytest' in (
         base / "README.md.tmpl"
     ).read_text(encoding="utf-8")

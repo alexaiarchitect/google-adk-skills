@@ -207,7 +207,10 @@ METRIC_CATALOG: dict[str, MetricSpec] = {
         ci_tier="nightly",
         extra_fields=("judge_model_options",),
         when=(
-            "Use instead of response_match_score when the wording is free but the meaning is fixed."
+            "Use instead of response_match_score when the wording is free but the meaning is fixed. "
+            'Through ADK 2.15.1 a judge label that is capitalised or several words ("Valid", '
+            '"partially valid") is discarded as not found; 2.16.0 (`f9c5331fb`) reads it '
+            "(validate_config.py reports CFG080 on an older runner)."
         ),
     ),
     "rubric_based_final_response_quality_v1": _spec(

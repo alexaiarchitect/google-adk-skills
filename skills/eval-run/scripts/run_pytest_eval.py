@@ -32,7 +32,7 @@ ENV016: with tabulate older than 0.10 in the runner, `AgentEvaluator`'s detail
 table (`print_detailed_results=True`, the default) raises `TypeError: NoneType
 takes no arguments` after scoring on ADK 2.10.0-2.15.1, so the suite reports
 that instead of its pass/fail. The runner probe reports tabulate, and this
-script warns before the run (main `0cbbe7ca4` fixes it).
+script warns before the run (2.16.0, `0cbbe7ca4`, fixes it).
 
 Exit code is pytest's own, except 2 when the environment cannot run it.
 """

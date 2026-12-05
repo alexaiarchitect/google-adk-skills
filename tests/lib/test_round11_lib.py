@@ -35,7 +35,7 @@ def _ids(findings, fid):
 
 
 def test_the_target_is_2_14():
-    assert ADK_TARGET == "2.15"
+    assert ADK_TARGET == "2.16"
 
 
 @pytest.mark.parametrize(
@@ -583,7 +583,7 @@ def test_agt085_and_evs121_still_apply_to_2_14_0():
 def test_cfg077_unprobed_is_the_2_14_target(fixtures, name, fid):
     report = validate_config(load_config(fixtures / "eval_configs" / name))
     [finding] = _ids(report.findings, fid)
-    assert finding.severity == "info" and "written for the 2.15 target" in finding.message
+    assert finding.severity == "info" and "written for the 2.16 target" in finding.message
 
 
 # -- every other fixture stays clean ----------------------------------------------

@@ -28,8 +28,10 @@ Behaviour is driven by environment variables:
                                                                  reports (default 0.10.0;
                                                                  empty = not installed)
     FAKE_DETAIL_FIX                                              `1` when the probe should
-                                                                 report main's `0cbbe7ca4`
-                                                                 (default 0, ENV016)
+                                                                 report the `0cbbe7ca4` fix
+                                                                 (default: 1 from 2.16.0 or
+                                                                 an unparsable version, else
+                                                                 0; ENV016)
     FAKE_ADK_SILENT_TURN                                         `eval` dies the way 2.9.2-
                                                                  2.13.0 do when a turn yields
                                                                  no event: the ValueError,
@@ -57,7 +59,15 @@ from pathlib import Path
 
 #: The release the plugin targets. `FAKE_ADK_VERSION=2.9.2` makes this stand-in
 #: an older runner, which is how the 2.9-vs-2.10+ behaviour is tested.
-VERSION = os.environ.get("FAKE_ADK_VERSION", "2.15.1")
+VERSION = os.environ.get("FAKE_ADK_VERSION", "2.16.0")
+
+
+def _default_detail_fix() -> str:
+    """`1` when VERSION carries `0cbbe7ca4` (2.16.0 and later, or `main`)."""
+    if not re.match(r"^\d+\.\d+(?:\.\d+)?$", VERSION.strip()):
+        return "1"
+    parts = tuple(int(x) for x in VERSION.strip().split("."))
+    return "1" if parts >= (2, 16, 0) else "0"
 
 
 def _probe(code: str, args: list[str]) -> int:
@@ -66,11 +76,11 @@ def _probe(code: str, args: list[str]) -> int:
     if "google.adk" in code:
         print(VERSION)
         # The runner probe (lib/adk_skills/env.py `_RUNNER_PROBE`) also asks
-        # for tabulate and main's `0cbbe7ca4` detail-table fix (ENV016).
+        # for tabulate and the 2.16.0 `0cbbe7ca4` detail-table fix (ENV016).
         if "tabulate=" in code:
             print("tabulate=" + os.environ.get("FAKE_TABULATE", "0.10.0"))
         if "detail_fix=" in code:
-            print("detail_fix=" + os.environ.get("FAKE_DETAIL_FIX", "0"))
+            print("detail_fix=" + os.environ.get("FAKE_DETAIL_FIX", _default_detail_fix()))
         return 0
     exec(compile(code, "<fake-adk>", "exec"), {"__name__": "__main__"})
     return 0

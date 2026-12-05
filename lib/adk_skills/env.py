@@ -291,8 +291,8 @@ class RunnerSpec:
     #: PYTHONPATH shadow counts); None when it is not installed or the runner
     #: was not probed (ENV016).
     tabulate_version: str | None = None
-    #: Whether the runner's `evaluation/agent_evaluator.py` carries main's
-    #: `0cbbe7ca4` detail-table fix; None when unknown (ENV016).
+    #: Whether the runner's `evaluation/agent_evaluator.py` carries the
+    #: `0cbbe7ca4` detail-table fix (2.16.0); None when unknown (ENV016).
     detail_table_fixed: bool | None = None
 
     @property
@@ -314,7 +314,7 @@ class RunnerSpec:
 
 #: One interpreter start answers three questions: the ADK version (first
 #: line, what every caller of `_has_adk` reads), the installed `tabulate` and
-#: whether `AgentEvaluator._print_details` has main's `0cbbe7ca4` fix (ENV016).
+#: whether `AgentEvaluator._print_details` has the 2.16.0 `0cbbe7ca4` fix (ENV016).
 #: The two extra lines are best effort: a missing tabulate or an unreadable
 #: source file prints an empty value, never an error.
 _RUNNER_PROBE = "\n".join(
@@ -513,7 +513,7 @@ def _version_tuple(version: str) -> tuple[int, ...]:
 
 
 def version_is_supported(version: str | None) -> bool:
-    """This plugin targets ADK 2.x: 2.9 through 2.15 are all supported."""
+    """This plugin targets ADK 2.x: 2.9 through 2.16 are all supported."""
     if not version:
         return False
     return version.split(".", 1)[0] == ADK_TARGET.split(".", 1)[0]
@@ -559,16 +559,16 @@ def runner_at_least(version: str | None, minimum: str, *, unprobed: bool) -> boo
 TABULATE_FIXED = "0.10"
 #: `AgentEvaluator` has threshold-less efficiency metrics on every run from here.
 DETAIL_TABLE_EVERY_RUN_SINCE = "2.10.0"
-#: The first release that could carry main's `0cbbe7ca4`; anything newer (or an
-#: unparsable `main`) counts as fixed when the source marker is unknown.
-DETAIL_TABLE_FIX_AFTER = "2.15.2"
+#: The first release with `0cbbe7ca4` (2.16.0, 2026-12-03); it or anything newer
+#: (or an unparsable `main`) counts as fixed when the source marker is unknown.
+DETAIL_TABLE_FIX_SINCE = "2.16.0"
 ENV016_FIX = (
     "pip install 'tabulate>=0.10' (0.10.0 was released 2026-03-04) in the runner's environment{cmd}, "
     "or pass `print_detailed_results=False` to `AgentEvaluator.evaluate` / "
-    "`evaluate_eval_set` until the runner has main's `0cbbe7ca4`"
+    "`evaluate_eval_set` until the runner is 2.16.0 (`0cbbe7ca4`)"
 )
 ENV016_SOURCE = (
-    "adk-python `0cbbe7ca4` (main after 2.15.1): evaluation/agent_evaluator.py "
+    "adk-python `0cbbe7ca4` (2.16.0): evaluation/agent_evaluator.py "
     "(`_print_details`, `maxcolwidths=25`); tabulate 0.9.0"
 )
 _ENV016_EFFECT = (
@@ -614,9 +614,7 @@ def detail_table_crash_finding(
     version = runner.adk_version
     if not version or not tabulate_is_old(runner.tabulate_version):
         return None
-    if runner.detail_table_fixed or runner_at_least(
-        version, DETAIL_TABLE_FIX_AFTER, unprobed=False
-    ):
+    if runner.detail_table_fixed or runner_at_least(version, DETAIL_TABLE_FIX_SINCE, unprobed=True):
         return None
     every_run = runner_at_least(version, DETAIL_TABLE_EVERY_RUN_SINCE, unprobed=False)
     head = f"tabulate {runner.tabulate_version} in the runner's environment (ADK {version}): "

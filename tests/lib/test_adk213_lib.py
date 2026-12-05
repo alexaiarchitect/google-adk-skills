@@ -10,22 +10,22 @@ from adk_skills import ADK_TARGET
 from adk_skills.env import ADK_REQUIREMENT, pinned_adk_version, version_at_least
 
 
-def test_the_target_release_is_2_15():
-    assert ADK_TARGET == "2.15"
-    assert ADK_REQUIREMENT == "google-adk[eval]==2.15.*"
+def test_the_target_release_is_2_16():
+    assert ADK_TARGET == "2.16"
+    assert ADK_REQUIREMENT == "google-adk[eval]==2.16.*"
 
 
 def test_the_fake_runner_reports_the_target(fixtures):
     text = (fixtures / "bin" / "fake_adk.py").read_text()
-    assert '"FAKE_ADK_VERSION", "2.15.1"' in text
+    assert '"FAKE_ADK_VERSION", "2.16.0"' in text
 
 
 def test_the_recipes_scaffold_pins_the_target(plugin_root):
     recipes = plugin_root / "skills/agent-create/assets/templates/recipes"
     for name in ("pyproject.toml.tmpl", "README.md.tmpl"):
         text = (recipes / name).read_text()
-        assert "google-adk[eval]>=2.15,<3" in text
-        assert pinned_adk_version(text) == "2.15"
+        assert "google-adk[eval]>=2.16,<3" in text
+        assert pinned_adk_version(text) == "2.16"
 
 
 @pytest.mark.parametrize(

@@ -14,11 +14,29 @@ tree it came from.
     Licensed under the Apache License, Version 2.0
     https://github.com/google/adk-python
 
-Snapshot (sync of 2026-12-01): release **2.15.1** (no newer tag) and `main` at
+Snapshot (sync of 2026-12-05): release **2.16.0** (released 2026-12-03; tag
+`v2.16.0` = `90c839560`, 75 commits after `v2.15.1`, forked from `main` at
+`5697bbd80`) and `main` at `b454d287d` (2026-12-04), 12 commits after the fork,
+none in the tag; `main`'s `version.py` reads 2.16.0. `git merge-base
+--is-ancestor <sha> v2.16.0` succeeds for every sha the pages labelled "main after
+2.15.1" (`0cbbe7ca4`, `a4929329c`, `9f0ed1f83`, `cd867daa9`, `3b4c72e99`,
+`6700fc9cc`, `e35763142`, `1c384506e`, `9c22a89fe`, `5523aa733`, `163bfc068`,
+`50961696a`, `6686413c2`, `740eacc9d`, `b4ae4fb8d`, `bee78e7ce`, `e3dbdc172`,
+`f04b5fe42`, `f578fcd2d`), so the pages now label them "New in 2.16.0
+(`90c839560`)", with the new 2.16.0 facts `f9c5331fb` (judge labels in
+`final_response_match_v2`, `CFG080`), `a60ed1b24` (the `response_match_score`
+tokeniser), `8fe561f57` (BigQuery eval SQL pairs `transfer_to_agent` with an
+empty response), `8f4e747` (`GroundingPlugin` fact scopes), `17c4a10af` (live
+callbacks get copies) and the frozen `Workflow.retry_config` of `f04b5fe42`
+(`AGT091`). Main-only facts are labelled "main after 2.16.0 (`b454d287d`)":
+`84e103b79`, `b20736916`, `b454d287d` (workflow resume), `d7a9a0a39`
+(`BaseEnvironment.release()`), `416c5e03f` (Gemini 4 Live), `62dc17e1d` (MCP mTLS
+skipped for non-HTTPS). Measured against the 2.16.0 wheel (google-genai 2.34.0,
+and 3.7.0 overlaid), the 2.15.1 wheel and that main checkout. Before that (sync
+of 2026-12-01): release **2.15.1** and `main` at
 `a7a1f24f5` (2026-12-01), 15 commits after `bee78e7ce`; `main`'s `version.py`
-still reads 2.15.1. Every sha the pages label main-only, including those of the
-previous snapshot, is still in no tag (`git tag --contains` empty). The new
-main-only facts, labelled "main after 2.15.1 (`a7a1f24f5`)": `0cbbe7ca4` (the
+then read 2.15.1. The main-only facts of that
+snapshot, then labelled "main after 2.15.1 (`a7a1f24f5`)": `0cbbe7ca4` (the
 `AgentEvaluator` detail table with tabulate older than 0.10, `ENV016`),
 `a4929329c` (the bounded, creator-scoped A2A task store), `9f0ed1f83`
 (token-threshold compaction reads the first hop's prompt count), `cd867daa9`
@@ -86,7 +104,14 @@ references. No source files are redistributed.
     Licensed under the Apache License, Version 2.0
     https://github.com/google/adk-docs
 
-Snapshot: `8ea6400b7` (2026-12-01 sync; four commits since `d03361c70`: the
+Snapshot: `1fb25c4db` (2026-12-05 sync; 13 commits since `8ea6400b7`: the
+2.16.0 API, REST and CLI references (`--update_if_exists`, `cli-reference.md`),
+`runtime/api-server.md` creating a session with a `POST .../sessions` body
+instead of the deprecated `.../sessions/{id}` path (`eb9da402e`,
+`shadow-rollout.md`), the Visual Builder page marked deprecated (`1fb25c4db`,
+`environment.md`), a LangChain tool page, a "Get user choice" page, the Eventarc
+experimental note removed, and Kotlin and Java pages; previously `8ea6400b7`
+(2026-12-01 sync), four commits since `d03361c70`: the
 2.15.1 API and CLI references regenerated (version strings only), a VirusTotal
 MCP integration page, `555f23458`, cited in `app-and-plugins.md` for
 `tool_filter` scoping, and Kotlin 1.7.0; previously `d03361c70` (2026-11-28 sync),
@@ -146,7 +171,12 @@ Used as a source for the condensed reference pages, including
     Licensed under the Apache License, Version 2.0
     https://github.com/google/adk-recipes
 
-Snapshot: `c003b3c4` (2026-12-01 sync; one commit since `252a57c4`:
+Snapshot: `14e4d8e3` (2026-12-05 sync; two commits since `c003b3c4`:
+`ambient-quality-agent` now classifies a metric result whose rubric verdicts are
+all undecided and that has no score as errored, not passed (its own reading of
+Vertex eval SDK results; the 13 `EVAL.yaml` assertion types are unchanged), and
+an SSRF fix in `high-volume-document-analyzer`; neither changes a page);
+previously `c003b3c4` (2026-12-01 sync), one commit since `252a57c4`:
 `core/python/ambient-quality-agent` v0.5.0, `google-adk>=2.13.0`, still without
 evalsets, with its own GCS-backed A2A task store; `layouts.md`); previously
 `252a57c4` (2026-11-28 sync), two CI-only commits since `9472726a7`,
@@ -194,7 +224,7 @@ file is redistributed or derived from.
 
 ## Background reading
 
-Forty-two Google-authored articles (one co-written with CopilotKit) informed the context-caching,
+Forty-three Google-authored articles (one co-written with CopilotKit) informed the context-caching,
 eval-engineering, shadow-rollout, merge-gates, behavioural-tests, skills,
 context-engineering, layouts, improvement-loop, user-simulation, case-taxonomy,
 state-and-memory, workflows, maturity, rubric-authoring, live-agents,
@@ -445,6 +475,17 @@ their `Sources:` footers, and quote no more than a short phrase.
   re-checked on 2.9.2 and 2.15.1 (actual invocations need
   `get_all_tool_responses`); paraphrased, no phrase quoted, no code or figures
   reproduced).
+- Kevin Islas, "Catch token misuse with Agent Anomaly Detection", Google
+  Developers Blog, 2026-12-03 —
+  https://developers.googleblog.com/catch-token-misuse-with-agent-anomaly-detection/
+  (`behavioral-tests.md`, `app-and-plugins.md`, `evidence.md`,
+  `metric-catalog.md`; sessions that drain tokens without an error, why a flat
+  per-user or per-session cap also stops heavy legitimate work, the three runaway
+  shapes (spikes, summaries of the agent's own summaries, loops), a cheap
+  statistical pass before a model review of flagged sessions, findings with
+  severity, probability, explanation and fixes, and a callback that polls for
+  findings and stops a session; about the Agent Anomaly Detection detector, no
+  ADK API; paraphrased, no phrase quoted, no figures reproduced).
 
 ## Not included
 
@@ -457,4 +498,4 @@ every reference page, template and fixture here is original work. The course is
 credited as background reading only. (Snapshot consulted for the background
 reading credit only: `17924c4`, unchanged at the 2026-10-17, 2026-10-24,
 2026-10-29, 2026-11-02, 2026-11-04, 2026-11-05, 2026-11-08, 2026-11-10, 2026-11-14 and 2026-11-17 syncs;
-not opened at the 2026-11-21, 2026-11-28 and 2026-12-01 syncs, where its head was still `17924c4`.)
+not opened at the 2026-11-21, 2026-11-28, 2026-12-01 and 2026-12-05 syncs, where its head was still `17924c4`.)

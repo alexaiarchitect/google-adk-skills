@@ -8,7 +8,7 @@ AGT003 for `http_options.base_url`, AGT084 for Gemini 4 ids, and
 `multi_run_case_summaries` in result files (`287c0b0e6`).
 
 Round 15: 2.15.0 shipped every one of those gates, so the marker is "2.15.0",
-an unprobed runner (the 2.15 target) takes the fixed branch, and any 2.14.x
+an unprobed runner (the 2.16 target) takes the fixed branch, and any 2.14.x
 patch (2.14.2 included; "2.14.9" below) is a release that still lacks them."""
 
 import json
@@ -175,7 +175,7 @@ def test_evs123_is_info_on_a_newer_runner(version):
     findings = _ids(validate_evalset(load_evalset(NO_ARGS), adk_version=version).findings, "EVS123")
     assert [f.severity for f in findings] == ["info", "info"]
     assert all(
-        (version or "written for the 2.15 target") in f.message
+        (version or "written for the 2.16 target") in f.message
         and "2.15.0 and later (`6e448cf59`) score a missing `args`" in f.message
         for f in findings
     )

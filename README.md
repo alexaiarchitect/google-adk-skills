@@ -1,7 +1,7 @@
 # `adk` — Claude Code skills for Google ADK agents and evaluations
 
 Eleven skills for building, reviewing and evaluating Google Agent Development Kit
-(Python) agents. Checked against **ADK 2.15** (2.15.1); 2.9 compatible. Python is where
+(Python) agents. Checked against **ADK 2.16** (2.16.0); 2.9 compatible. Python is where
 ADK's evaluation tooling lives, so these skills apply even when the production
 service is written in Go, Java, TypeScript or Kotlin: the evals stay in Python.
 
@@ -139,8 +139,7 @@ argument matcher; the Gemini API defaults to `v1beta`; a model that refuses
 explicit caching warns once and is not retried; the Visual Agent Builder is
 removed. One new check: `AGT089` (info), an `McpInstructionProvider` without
 `arguments=`, which from 2.15.0 sends the prompt no arguments instead of filling
-them from session state. Without a probed runner the checks now assume 2.15; pass
-`--adk-version 2.14.1` for a project still on 2.14.x.
+them from session state.
 
 **New in 2.15.1 (2026-11-24, `4798b7fe4`).** Four fixes. Claude sampling
 settings no longer break every call: 2.15.0 and older pass `temperature`,
@@ -157,25 +156,39 @@ that saved streamed `RemoteA2aAgent` output without `last_chunk` is reverted
 (2.15.0 only), and an Apigee tool call whose arguments are not a JSON object is
 dropped and reported as `MALFORMED_FUNCTION_CALL`. No eval or CLI change.
 
-**Main after 2.15.1 (`a7a1f24f5`).** A `GroundingPlugin` checks each final text
-answer against fixed facts and attaches citations (2.15.1 ships only its
-client); a failed workflow child is retried in place under `Workflow.retry_config`;
-a grid-search optimizer returns the Pareto front over quality, tokens and
-latency; `AutoTracingPlugin` drops more credential-named arguments from spans;
-`adk deploy agent_engine --update_if_exists` updates a runtime by display name.
-Since 2026-11-28 main also bounds the default A2A task store and serves a task
-only to the user who created it, counts only the first hop of a continued Gemini
-response toward token-threshold compaction, and renders the pytest detail table's
-empty cells instead of crashing on them.
-A main build also reports 2.15.1, so pass `--adk-version main` for one.
+**New in 2.16.0 (2026-12-03, `90c839560`).** Everything the pages tracked as
+main after 2.15.1 shipped. A `GroundingPlugin` (experimental) checks each final
+text answer against fixed facts and attaches citations; a failed workflow child
+is retried in place under `Workflow.retry_config`, a child's own policy replaces
+the workflow's, and the field is frozen, so assigning it after construction
+raises a pydantic `ValidationError` (`AGT091`: error on 2.16, info on 2.15.1 and
+older as "breaks on upgrade"); a grid-search optimizer returns the Pareto front
+over quality, tokens and latency; `AutoTracingPlugin` drops more credential-named
+arguments from spans; `adk deploy agent_engine --update_if_exists` updates a
+runtime by display name; the default A2A task store is bounded and serves a task
+only to the user who created it; token-threshold compaction counts only the
+first hop of a continued Gemini response; the pytest detail table renders empty
+cells instead of crashing on them; google-genai 3.x is allowed (the `[eval]`
+extra still resolves 2.34). For evals: `final_response_match_v2` reads
+capitalised and multi-word judge labels, which through 2.15.1 were discarded as
+not found, so one "valid" among four "Invalid" samples passed (`CFG080`, info on
+a probed 2.15.1 or older), and `response_match_score` tokenises Thai, Lao, Khmer
+and Myanmar text with digits instead of gluing them together. Without a probed
+runner the checks now assume 2.16; pass `--adk-version 2.15.1` for a project
+still on 2.15.x.
+
+**Main after 2.16.0 (`b454d287d`).** Workflow resume no longer replays a failed
+attempt's result, `BaseEnvironment.release()` frees an environment, Gemini 4 Live
+models take the Gemini 3 Live path, and MCP skips mTLS for non-HTTPS URLs. A main
+build also reports 2.16.0, so pass `--adk-version main` for one.
 
 **One check for the pytest path: `ENV016`.** With tabulate older than 0.10 in
 the runner's environment (a 0.9.x pin or lock), `AgentEvaluator`'s detail table,
 on by default, raises `TypeError: NoneType takes no arguments` after scoring on
 every run of 2.10.0-2.15.1, so a pytest eval reports that instead of its
 verdict and writes no CSV. Discovery and `run_pytest_eval.py` warn when the
-project has a pytest eval file (info otherwise), `check_env.py` notes it; the fix is `tabulate>=0.10` or
-`print_detailed_results=False`. `adk eval` is not affected.
+project has a pytest eval file (info otherwise), `check_env.py` notes it; the fix is `tabulate>=0.10`,
+`print_detailed_results=False` or ADK 2.16.0. `adk eval` is not affected.
 
 **Two quiet costs the review names.** Two skills on one agent described in
 mostly the same words (`AGT083`): the model picks a skill from its name and
@@ -197,13 +210,13 @@ Anything that actually runs ADK resolves an interpreter in this order:
 1. `$ADK_PYTHON`
 2. a virtualenv at or above the agent
 3. the interpreter owning an `adk` on `PATH`
-4. `uv run --with "google-adk[eval]==2.15.*"`
+4. `uv run --with "google-adk[eval]==2.16.*"`
 
 ```bash
 # either
 brew install uv
 # or
-python3 -m venv .venv && .venv/bin/pip install "google-adk[eval]==2.15.*"
+python3 -m venv .venv && .venv/bin/pip install "google-adk[eval]==2.16.*"
 export ADK_PYTHON=.venv/bin/python
 ```
 
@@ -236,8 +249,8 @@ added in the 2.13 sync, the next five in the sync with main after 2.13.0, the
 next three in the sync with main through 2026-11-02, the next four in the sync
 with main through 2026-11-04, the next two in the sync with main through
 2026-11-05, the next one in the 2.14 sync, the next two in the 2.14.1 sync, the next two
-in the 2.15 sync, the next one, covering two articles, in the 2.15.1 sync, the last two,
-covering two articles, in the sync with main through 2026-12-01):
+in the 2.15 sync, the next one, covering two articles, in the 2.15.1 sync, the next two,
+covering two articles, in the sync with main through 2026-12-01, the last one in the 2.16 sync):
 
 | Page | Covers |
 |---|---|
@@ -271,6 +284,7 @@ covering two articles, in the sync with main through 2026-12-01):
 | `skills/agent-create/references/app-and-plugins.md` | the gateway layer outside the agent process: a default check that each tool call matches what the user asked, dry-run verdicts in the logs before enforcement, one registered identity per agent instead of a shared key, `ModelArmorPlugin` as the in-process counterpart (also `agent-review` `review-checklist.md`, `eval-create` `behavioral-tests.md`) |
 | `skills/eval-criteria/references/custom-metrics.md` | a custom metric over what a query tool returned: results read with `get_all_tool_responses` (actual invocations have no `.tool_responses`), aliases, column order and precision normalised, numeric-looking ids kept as strings, row order only for a ranking, optional extra columns; `ignore_args` on the trajectory beside it (`metric-catalog.md`) |
 | `skills/eval-create/references/trap-mocks.md` | fixtures for data agents: several distinct rows so a wrong query cannot match, seeded synthetic data with recomputable answer keys, decoy queries for common mistakes, questions about invented metrics as hallucination cases; seeded generation in `eval-simulation` `environment-simulation.md`, ranking configurations by trend in `eval-analyze` `improvement-loop.md` |
+| `skills/eval-create/references/behavioral-tests.md` | runaway token use: spike, self-summary and loop cases graded on per-case model calls, tool calls and tokens, with a heavy legitimate twin a flat cap would fail; token-misuse findings replayed as cases (`agent-debug` `evidence.md`), a callback that ends a flagged session (`agent-create` `app-and-plugins.md`), efficiency metrics read against each case's own budget (`eval-criteria` `metric-catalog.md`) |
 
 The `adk-recipes` three-layer layout and its plugin-skill `EVAL.yaml` format are
 in `skills/adk/references/layouts.md` and `skills/eval-create/references/managing-evalsets.md`.
@@ -331,7 +345,7 @@ checked.
 The context-caching, eval-engineering, shadow-rollout, merge-gates,
 behavioural-tests, skills, context-engineering, layouts, improvement-loop,
 user-simulation, case-taxonomy, state-and-memory, workflows, maturity,
-rubric-authoring, live-agents, workflow-graphs, app-and-plugins, eval-ready-architecture, model-policy, review-checklist, environment, environment-simulation, custom-metrics, trap-mocks, evidence and reliability pages draw on
+rubric-authoring, live-agents, workflow-graphs, app-and-plugins, eval-ready-architecture, model-policy, review-checklist, environment, environment-simulation, custom-metrics, metric-catalog, trap-mocks, evidence and reliability pages draw on
 Google-authored articles (on context caching in agent harnesses, continuous
 evaluation, eval-driven development at Firebase, moving past the vibe check,
 harness engineering, building ADK agents with skills, context-aware multi-agent
@@ -347,8 +361,8 @@ an agent skill optimizer, agent distraction by stale code comments, a hands-on
 guide to agent anomaly detection, sizing node pools for agent sessions,
 anomaly detection for agents on other clouds, semantic governance policies,
 intent-hijacking checks at the gateway, agent identity and gateways across
-Workspace and Google Cloud, a data simulator for testing data agents, and custom
-metrics for NL2SQL agents),
+Workspace and Google Cloud, a data simulator for testing data agents, custom
+metrics for NL2SQL agents, and catching token misuse with anomaly detection),
 paraphrased and cited by title and URL; the list is in `THIRD_PARTY_NOTICES.md`.
 
 The evaluation practices described here — trajectory over final answer, the case

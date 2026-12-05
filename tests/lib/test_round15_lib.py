@@ -64,9 +64,9 @@ def _agent(tmp_path, body):
 # -- the target move ------------------------------------------------------------------
 
 
-def test_the_target_is_2_15():
-    assert ADK_TARGET == "2.15"
-    assert ADK_REQUIREMENT == "google-adk[eval]==2.15.*"
+def test_the_target_is_2_16():
+    assert ADK_TARGET == "2.16"
+    assert ADK_REQUIREMENT == "google-adk[eval]==2.16.*"
     assert version_is_supported("2.15.0") and version_is_supported("2.15.1")
 
 
@@ -130,7 +130,7 @@ def test_the_former_marker_is_a_2_14_patch():
     assert _matrix(FORMER_MARKER) == _matrix("2.14.1") == _matrix("2.14.0")
 
 
-def test_unprobed_is_the_2_15_target():
+def test_unprobed_is_the_2_16_target():
     assert _matrix(None) == _matrix("2.15.0") == _matrix("2.15.1") == _matrix("main")
 
 

@@ -1,7 +1,7 @@
 """Scripts for sync round 15 (ADK 2.15.0): AGT089 in lint_agent.py and
 discover.py, CFG078's informational message in validate_config.py, the
 EVAL.yaml types and threshold in validate_eval_yaml.py (adk-recipes
-`9472726a7`), the 2.15 target in check_env.py / metric_info.py, and the
+`9472726a7`), the 2.16 target in check_env.py / metric_info.py, and the
 --print-detailed-results note in run_evals.py."""
 
 import json
@@ -68,9 +68,9 @@ def test_discover_reports_agt089_unprobed(run_script, agent_dir):
     assert [f["severity"] for f in _by_id(result, "AGT089")] == ["info"]
 
 
-def test_lint_help_names_agt089_and_2_15(run_script):
+def test_lint_help_names_agt089_and_2_16(run_script):
     text = " ".join(run_script(LINT, "--help").stdout.split())
-    for needle in ("AGT089", "McpInstructionProvider", "889ddd313", "2.15 target", "2.15.0"):
+    for needle in ("AGT089", "McpInstructionProvider", "889ddd313", "2.16 target", "2.15.0"):
         assert needle in text, needle
 
 
@@ -187,18 +187,18 @@ def test_help_lists_the_thirteen_types(run_script):
         assert needle in text, needle
 
 
-# -- the 2.15 target in other scripts ------------------------------------------------------
+# -- the 2.16 target in other scripts ------------------------------------------------------
 
 
 def test_metric_info_tool_parameter_match(run_script):
     text = run_script(METRIC_INFO, "tool_parameter_match").stdout
     assert "**ADK 2.15.0 and later.** No release through 2.14.1 registers it" in text
-    assert "google-adk[eval]==2.15.*" in text
+    assert "google-adk[eval]==2.16.*" in text
     payload = json.loads(run_script(METRIC_INFO, "tool_parameter_match", "--json").stdout)
     assert payload["since"] == "2.15.0"
 
 
-def test_check_env_older_major_names_the_2_15_target(
+def test_check_env_older_major_names_the_2_16_target(
     run_script, agent_dir, fixtures, monkeypatch, tmp_path
 ):
     monkeypatch.setenv("ADK_PYTHON", str(fixtures / "bin" / "fake_adk.py"))
@@ -206,4 +206,4 @@ def test_check_env_older_major_names_the_2_15_target(
     project = tmp_path / "flat_good"
     shutil.copytree(agent_dir("flat_good"), project)
     result = run_script(CHECK_ENV, project, "--json")
-    assert "these skills target 2.15 (2.x)" in result.stdout
+    assert "these skills target 2.16 (2.x)" in result.stdout

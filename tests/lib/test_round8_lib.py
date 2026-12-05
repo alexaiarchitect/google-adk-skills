@@ -44,7 +44,7 @@ def test_parallelism_is_an_info_from_2_14(version):
     [finding], _ = _cfg077({"criteria": CRITERIA, "parallelism": 8}, version)
     assert finding.severity == "info"
     assert "from ADK 2.14.0" in finding.message
-    assert (f"runner {version}" if version else "written for the 2.15 target") in finding.message
+    assert (f"runner {version}" if version else "written for the 2.16 target") in finding.message
 
 
 @pytest.mark.parametrize(

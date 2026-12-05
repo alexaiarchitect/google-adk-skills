@@ -24,10 +24,13 @@ release before 2.15.0 registers it: the metric reads NOT_EVALUATED); from
 2.15.0 (also `main`, or unprobed) a `match_type`, matcher `type` or `tolerance`
 that `ToolParameterMatchCriterion` rejects is an error (an unknown `type` is an
 info when the agent project calls `register_arg_matcher`), and IN_ORDER, the
-default, is an info.
+default, is an info. `final_response_match_v2` on a probed or given runner
+through 2.15.1 (CFG080, info) discards judge samples whose label is capitalised
+or several words ("Valid", "partially valid"); 2.16.0 (`f9c5331fb`) reads them,
+and `main` or an unprobed runner stays silent.
 
 Without a probed runner or `--adk-version`, version-aware findings (CFG071,
-CFG072, CFG076, CFG077, CFG078, CFG079) are written for the 2.15 target.
+CFG072, CFG076, CFG077, CFG078, CFG079) are written for the 2.16 target.
 
     validate_config.py <config.json> [--agent-dir DIR] [--adk-version V]
                        [--num-runs N] [--format json|md]
@@ -121,13 +124,14 @@ def main(argv: list[str] | None = None) -> int:
         else None
     )
 
-    # Which ADK will run this config decides six findings only: CFG071 (the
+    # Which ADK will run this config decides seven findings only: CFG071 (the
     # four efficiency metrics exist from 2.10 on), CFG072 (multi_run_config is
     # read from 2.14.0), CFG076 (the multi-turn trajectory judge crashes on
     # built-in tools through 2.13.0), CFG077 (the `parallelism` key is read from
     # 2.14.0), CFG078 (pass-k criteria exist from 2.15.0) and CFG079
-    # (`tool_parameter_match`, 2.15.0 and later). An unprobed runner is taken to
-    # be the 2.15 target.
+    # (`tool_parameter_match`, 2.15.0 and later), CFG080 (judge labels
+    # `final_response_match_v2` discards through 2.15.1). An unprobed runner is
+    # taken to be the 2.16 target.
     adk_version = args.adk_version
     if adk_version is None and not args.no_probe:
         runner = resolve_runner(agent_dir or layout.agent_dir, layout.project_root)

@@ -90,7 +90,7 @@ def test_validate_config_num_runs_beats_the_config(run_script, fixtures):
 
 def test_validate_config_help_lists_the_version_aware_ids(run_script):
     text = " ".join(run_script(VALIDATE, "--help").stdout.split())
-    for needle in ("CFG078", "CFG077", "CFG076", "--num-runs", "--adk-version", "2.15 target"):
+    for needle in ("CFG078", "CFG077", "CFG076", "--num-runs", "--adk-version", "2.16 target"):
         assert needle in text, needle
 
 
@@ -163,7 +163,7 @@ def test_lint_agt088(run_script, agent_dir, version):
 def test_lint_help_lists_the_new_ids(run_script):
     text = " ".join(run_script(LINT, "--help").stdout.split())
     assert "Fourteen dimensions:" in text
-    for needle in ("AGT086", "AGT087", "AGT088", "include_thoughts=True", "StrEnum", "2.15 target"):
+    for needle in ("AGT086", "AGT087", "AGT088", "include_thoughts=True", "StrEnum", "2.16 target"):
         assert needle in text, needle
 
 
@@ -171,7 +171,7 @@ def test_lint_help_lists_the_new_ids(run_script):
     "name, fid, severities",
     [
         ("enum_tool_args", "AGT086", ["error", "info"]),
-        ("thinking_judged", "AGT087", ["info"]),  # unprobed: the 2.15 target has dd7161f7a
+        ("thinking_judged", "AGT087", ["info"]),  # unprobed: the 2.16 target has dd7161f7a
         ("stale_markers", "AGT088", ["info", "info", "info"]),
     ],
 )

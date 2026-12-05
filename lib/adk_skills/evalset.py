@@ -802,8 +802,8 @@ DROPPED_CLIENT_CALLS = ("adk_request_confirmation", "adk_request_credential")
 CLIENT_CALLS_FIX = "825a3747e"
 NONE_ARGS_FIX = "6e448cf59"
 #: The first release that carries `6e448cf59` and `825a3747e`. 2.14.1 does not
-#: (it ships only `87e53990a`). Main's version.py reads 2.15.1, and an
-#: unprobed runner is the 2.15 target, so both take the fixed branch
+#: (it ships only `87e53990a`). Main's version.py reads 2.16.0, and an
+#: unprobed runner is the 2.16 target, so both take the fixed branch
 #: (`unprobed=True`, the way the 2.14.0 fixes moved with the 2.14 target).
 TRAJECTORY_FIXES_SINCE = "2.15.0"
 _SRC_NONE_ARGS = (
@@ -833,7 +833,7 @@ def _runner_words(adk_version: str | None) -> str:
     return (
         f"runner {adk_version}"
         if adk_version is not None
-        else "runner not probed, so written for the 2.15 target"
+        else "runner not probed, so written for the 2.16 target"
     )
 
 
@@ -946,7 +946,7 @@ def _check_confirmation_calls(
     through 2.14.1 and is ignored after. (b) An invocation that expects a
     confirmation-gated tool without the framework call is a warning through
     2.14.1 when the built-in metric scores it with EXACT, else an info
-    (2.15.0 and later, unparsable or unprobed: the 2.15 target).
+    (2.15.0 and later, unparsable or unprobed: the 2.16 target).
     """
     gated = set(confirmation_tools or ())
     for turn, invocation in enumerate(iter_invocations(case)):
@@ -1411,7 +1411,7 @@ def _check_invocation_rubrics(
         lost = sorted(lists[first] - lists[last])
         from .env import runner_at_least  # local import: keeps this module light
 
-        # Broken through 2.14.1, fixed in 2.15.0. Unprobed is the 2.15 target,
+        # Broken through 2.14.1, fixed in 2.15.0. Unprobed is the 2.16 target,
         # so it takes the fixed branch (as the 2.14.0 fixes did under the 2.14
         # target); an unparsable version (`main`) is taken as newer too.
         newer = runner_at_least(adk_version, "2.15.0", unprobed=True)
@@ -1428,7 +1428,7 @@ def _check_invocation_rubrics(
                 "evalset",
                 f"invocations carry different {rubric_type} rubric lists{detail}: 2.15.0 and "
                 f"later (`{PER_INVOCATION_RUBRICS_FIX}`) score each invocation against its "
-                f"own list (runner {adk_version or 'not probed, so written for the 2.15 target'}); "
+                f"own list (runner {adk_version or 'not probed, so written for the 2.16 target'}); "
                 "2.14.1 and earlier drop an earlier turn's verdicts",
                 path=path,
                 locator=locator,

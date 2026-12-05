@@ -101,9 +101,9 @@ _SRC_MULTI_RUN = "adk-python v2.14.0: evaluation/eval_config.py (MultiRunConfig)
 #: it the value is only reported).
 PASS_K_METHODS = ("pass_at_k", "pass_hat_k")
 PASS_K_COMMIT = "5c7a8297e"
-#: The first release with pass-k criteria. Main's `version.py` reads 2.15.1 as
+#: The first release with pass-k criteria. Main's `version.py` reads 2.16.0 as
 #: well, so a git-main runner takes the same branch. An unprobed runner is the
-#: 2.15 target and has them too (`unprobed=True` at every gate, the way the
+#: 2.16 target and has them too (`unprobed=True` at every gate, the way the
 #: 2.14.0 gates moved when the target became 2.14).
 PASS_K_SINCE = "2.15.0"
 _SRC_PASS_K = (
@@ -115,8 +115,8 @@ _SRC_PASS_K = (
 #: A metric 2.15.0 and later register (04ba41209): argument-level partial
 #: credit for expected tool calls. Every release through 2.14.1 accepts the
 #: config and then logs `tool_parameter_match not found in registry.`, so the
-#: metric reads NOT_EVALUATED. Unprobed (the 2.15 target) and a git-main
-#: runner (version.py reads 2.15.1) take the 2.15.0 branch, as for pass-k.
+#: metric reads NOT_EVALUATED. Unprobed (the 2.16 target) and a git-main
+#: runner (version.py reads 2.16.0) take the 2.15.0 branch, as for pass-k.
 TOOL_PARAMETER_MATCH = "tool_parameter_match"
 TOOL_PARAMETER_MATCH_COMMIT = "04ba41209"
 TOOL_PARAMETER_MATCH_SINCE = "2.15.0"
@@ -374,11 +374,13 @@ def validate_config(
     `adk_version` is the version of the runner that will execute this config,
     when one was probed. It changes severities and wording only: the note about
     the always-on efficiency metrics, CFG072, CFG076 and CFG077 (warn through
-    2.13.0, info from 2.14.0 or unprobed: the 2.15 target) and CFG078 (pass-k
+    2.13.0, info from 2.14.0 or unprobed: the 2.16 target) and CFG078 (pass-k
     criteria: ignored through 2.13.0, an error on 2.14.0 and 2.14.1, checked
     against `k` from 2.15.0 or unprobed) and CFG079 (`tool_parameter_match`: an
     error on every release through 2.14.1, checked against
-    `ToolParameterMatchCriterion` from 2.15.0 or unprobed). `agent_dir` is also searched
+    `ToolParameterMatchCriterion` from 2.15.0 or unprobed) and CFG080
+    (`final_response_match_v2`: info on a probed or given 2.15.1 or earlier,
+    where capitalised or multi-word judge labels are discarded). `agent_dir` is also searched
     for a `register_arg_matcher` call (CFG079). `num_runs` is the run count the runner is
     told on the command line (`adk eval --num_runs`), which beats
     `multi_run_config.num_runs`.
@@ -543,6 +545,7 @@ def validate_config(
     _check_trajectory_judge_builtins(
         criteria, report, path, builtin_tools=builtin_tools, adk_version=adk_version
     )
+    _check_judge_labels(criteria, report, path, adk_version=adk_version)
 
     _validate_custom_metrics(custom_metrics, criteria, report, path, agent_dir=agent_dir)
 
@@ -736,7 +739,7 @@ def _check_trajectory_judge_builtins(
     that None while it builds its prompt and raises before scoring. 2.14.0
     (`047815043`) lists such tools as `- <name> (built-in)`. Warn on a runner
     through 2.13.0; info from 2.14.0, on an unparsable version, or unprobed (the
-    2.15 target).
+    2.16 target).
     """
     if MULTI_TURN_TRAJECTORY_METRIC not in criteria or not builtin_tools:
         return
@@ -745,7 +748,7 @@ def _check_trajectory_judge_builtins(
         runner = (
             f"runner {adk_version}"
             if adk_version is not None
-            else "runner not probed, so written for the 2.15 target"
+            else "runner not probed, so written for the 2.16 target"
         )
         report.add(
             "CFG076",
@@ -783,6 +786,53 @@ def _check_trajectory_judge_builtins(
     )
 
 
+#: 2.16.0 (`f9c5331fb`) reads capitalised and multi-word judge labels in
+#: `final_response_match_v2`; through 2.15.1 they parse as not found.
+JUDGE_LABELS_COMMIT = "f9c5331fb"
+JUDGE_LABELS_SINCE = "2.16.0"
+_SRC_JUDGE_LABELS = (
+    "adk-python f9c5331fb (2.16.0): evaluation/final_response_match_v2.py (_parse_critique)"
+)
+
+
+def _check_judge_labels(
+    criteria: dict[str, Any], report: GapReport, path: str, *, adk_version: str | None
+) -> None:
+    """CFG080: `final_response_match_v2` on a probed or given runner through 2.15.1.
+
+    Through 2.15.1 `_parse_critique` stops the label at whitespace and compares it
+    case-sensitively, so "Valid", "Invalid", "True" or "partially valid" read as
+    NOT_FOUND: the sample is dropped from the majority vote, an invocation with
+    no readable sample is NOT_EVALUATED, and so is a metric with none. Info only;
+    silent from 2.16.0, on an unparsable runner (`main`) and unprobed (the 2.16
+    target).
+    """
+    if "final_response_match_v2" not in criteria or adk_version is None:
+        return
+    version = str(adk_version).strip()
+    if not version_is_parsable(version) or version_at_least(version, JUDGE_LABELS_SINCE):
+        return
+    report.add(
+        "CFG080",
+        "info",
+        "config",
+        f"final_response_match_v2 on ADK {version}: a judge sample whose label is "
+        'capitalised ("Valid", "Invalid", "True") or several words ("partially valid") '
+        "is read as not found and discarded: the majority vote counts only the other "
+        'samples (one "valid" among four "Invalid" passes), an invocation with no '
+        "readable sample is NOT_EVALUATED and left out of the score, and a metric with "
+        f"none is NOT_EVALUATED; 2.16.0 (`{JUDGE_LABELS_COMMIT}`) reads these labels",
+        path=path,
+        locator="criteria.final_response_match_v2",
+        fix=(
+            "upgrade the runner to 2.16.0; until then read per-invocation NOT_EVALUATED "
+            "entries in the result file before trusting the score, and keep "
+            "judge_model_options.num_samples odd"
+        ),
+        source=_SRC_JUDGE_LABELS,
+    )
+
+
 def _parallelism_value(value: Any) -> tuple[int | None, str | None]:
     """What 2.14.0's `Field(ge=1)` makes of `value` in a JSON config (lax mode):
     the integer it reads, or the pydantic message it fails with."""
@@ -814,7 +864,7 @@ def _check_parallelism(
     ignore it, so the mistake surfaces only on the upgrade. A valid value is a
     warning on a runner through 2.13.0, because the cases still run 4 at a
     time, and an info from 2.14.0, on an unparsable version or unprobed (the
-    2.15 target).
+    2.16 target).
     """
     if value is None:
         return
@@ -840,7 +890,7 @@ def _check_parallelism(
         runner = (
             f"runner {adk_version}"
             if adk_version is not None
-            else "runner not probed, so written for the 2.15 target"
+            else "runner not probed, so written for the 2.16 target"
         )
         report.add(
             "CFG077",
@@ -1790,7 +1840,7 @@ def _check_pass_k_criteria(
     Through 2.13.0 the whole `multi_run_config` is dropped (warn: ignored). On
     2.14.0 and 2.14.1 `MultiRunCriterion` forbids `k` and knows no such method,
     so the whole config fails to load (error). From 2.15.0, on an unparsable
-    version, or unprobed (the 2.15 target; `5c7a8297e`): `k` missing or below 1 is an error,
+    version, or unprobed (the 2.16 target; `5c7a8297e`): `k` missing or below 1 is an error,
     `k` above the effective run count stops `adk eval` before inference (error),
     and an entry without `threshold` is only reported (info).
     """
@@ -2070,7 +2120,7 @@ def _check_tool_parameter_match(
             path=path,
             locator=locator,
             fix=(
-                "upgrade to 2.15.0 (`google-adk[eval]==2.15.*`), or on 2.14.1 and earlier "
+                "upgrade to 2.15.0 or later (`google-adk[eval]==2.16.*`), or on 2.14.1 and earlier "
                 "grade arguments with `tool_trajectory_avg_score` (all or nothing per call; "
                 "keep `ignore_args` off)"
             ),

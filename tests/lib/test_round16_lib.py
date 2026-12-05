@@ -1,7 +1,7 @@
 """Rules for sync round 16 (ADK 2.15.1, tag `4798b7fe4`, released 2026-11-24).
 
-2.15.1 is 2.15.0 plus four fixes. The target stays 2.15 (`==2.15.*` installs
-2.15.1), so an unprobed runner takes the 2.15.1 branch. New: AGT090, Claude
+2.15.1 is 2.15.0 plus four fixes. The target was 2.15 then (`==2.15.*` installed
+2.15.1; 2.16 since round 18), so an unprobed runner takes the 2.15.1 branch. New: AGT090, Claude
 sampling settings (`temperature` / `top_p` / `top_k`) in an agent's
 `generate_content_config` (`debf43da4`, main `1c384506e`,
 `models/anthropic_llm.py`): error on 2.15.0 and older, where anthropic 1.0+
@@ -55,8 +55,8 @@ def _findings(fixture, version):
 # -- the gate ---------------------------------------------------------------------------
 
 
-def test_the_target_stays_2_15_and_the_gate_is_2_15_1():
-    assert ADK_TARGET == "2.15"
+def test_the_target_is_2_16_and_the_gate_is_2_15_1():
+    assert ADK_TARGET == "2.16"
     assert CLAUDE_SAMPLING_SINCE == "2.15.1"
 
 
@@ -109,7 +109,7 @@ def test_agt090_error_on_2_15_0_and_older(version):
     [
         ("2.15.1", "runner 2.15.1"),
         ("main", "runner main"),
-        (None, "unprobed: the 2.15 target"),
+        (None, "unprobed: the 2.16 target"),
     ],
 )
 def test_agt090_warn_on_2_15_1_main_and_unprobed(version, runner):

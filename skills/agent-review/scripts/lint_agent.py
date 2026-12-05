@@ -27,7 +27,12 @@ Fourteen dimensions:
 3. agent configuration — the kwargs that raise at construction, including
    `max_parallel_workers=` on an LlmAgent/Agent (AGT085: error through 2.14.1,
    where the field does not exist; from 2.15.0, on `main` or unprobed, an error
-   only for a value below 1 or a missing `parallel_worker=True`)
+   only for a value below 1 or a missing `parallel_worker=True`);
+   `retry_config` assigned to a `Workflow` after it is built (`wf.retry_config =
+   ...`, `setattr`, or `self.retry_config = ...` in a `Workflow` subclass,
+   e.g. in `model_post_init`) (AGT091: error from 2.16.0, on `main` or
+   unprobed, where the field is frozen and pydantic raises `ValidationError`,
+   `f04b5fe42`; info on 2.15.1 or earlier, where it works until the upgrade)
 4. tool contracts — docstrings, type hints, return shapes, raising versus
    returning; an Enum-annotated parameter used as a string (AGT086: compared
    with a string literal, looked up in a string-keyed dict, matched against
@@ -78,8 +83,8 @@ Report only. It never edits.
 
     lint_agent.py <agent-dir> [--format json|md] [--strict] [--adk-version V]
 
-Version-aware ids: AGT074, AGT082, AGT085, AGT086, AGT087, AGT089, AGT090.
-Without `--adk-version` the review is written for the 2.15 target.
+Version-aware ids: AGT074, AGT082, AGT085, AGT086, AGT087, AGT089, AGT090, AGT091.
+Without `--adk-version` the review is written for the 2.16 target.
 
 Exit codes: 0 clean, 1 findings, 2 no agent found.
 """
@@ -113,6 +118,7 @@ from adk_skills.tools_ast import (
     state_placeholder_findings,
     streaming_tool_findings,
     thought_grading_findings,
+    workflow_retry_findings,
 )
 
 
@@ -148,11 +154,12 @@ def main(argv: list[str] | None = None) -> int:
             "2.13.0, 2.14.1, 2.15.0, 2.15.1, main); AGT074 then says when SkillLifecycleConfig "
             "does not exist yet, 2.13.0 or earlier turns AGT082 into a warning "
             "and AGT086 into an info, and 2.15.0 or later (or main, or no "
-            "version: the 2.15 target) relaxes AGT085, turns AGT087 into an "
+            "version: the 2.16 target) relaxes AGT085, turns AGT087 into an "
             "info and enables AGT089; 2.14.1 or earlier keeps AGT085's error "
             "and AGT087's warning and silences AGT089; AGT090 is an error "
             "on 2.15.0 or earlier and a warning from 2.15.1 (or main, or "
-            "no version)"
+            "no version); AGT091 is an error from 2.16.0 (or main, or no "
+            "version) and an info on 2.15.1 or earlier"
         ),
     )
     args = parser.parse_args(argv)
@@ -272,6 +279,8 @@ def main(argv: list[str] | None = None) -> int:
 
     # 3. agent configuration: max_parallel_workers is not an LlmAgent field through 2.14.1
     report.extend(parallel_worker_findings(facts, adk_version=args.adk_version))
+    # 3. agent configuration: Workflow.retry_config is frozen from 2.16.0
+    report.extend(workflow_retry_findings(facts, adk_version=args.adk_version))
     # 4. tool contracts: Enum-annotated parameters arrive as members from 2.14.0
     report.extend(
         enum_tool_arg_findings(

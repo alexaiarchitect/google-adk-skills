@@ -57,7 +57,7 @@ def describe(name: str) -> str:
                 "**ADK 2.15.0 and later.** No release through 2.14.1 registers it: "
                 "`adk eval` logs `" + spec.name + " not found in registry.` and the metric reads "
                 "NOT_EVALUATED (validate_config.py reports CFG079). Upgrade the runner to "
-                "2.15.0 (`google-adk[eval]==2.15.*`).",
+                "2.15.0 or later (`google-adk[eval]==2.16.*`).",
                 "",
             ]
         )

@@ -23,7 +23,7 @@ FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 GOOD = FIXTURES / "eval_configs/tool_parameter_match.json"
 BAD = FIXTURES / "eval_configs/tool_parameter_match_bad.json"
 # Any 2.14.x patch ("2.14.9"; 2.14.2 is no marker any more) lacks the metric. An
-# unprobed runner is the 2.15 target, which registers it.
+# unprobed runner is the 2.16 target, which registers it.
 RELEASES = ["2.9.2", "2.13.0", "2.14.0", "2.14", "2.14.1", "2.14.9"]
 NEWER = ["2.15.0", "2.15.1", "main", "2.16.0.dev1", None]
 

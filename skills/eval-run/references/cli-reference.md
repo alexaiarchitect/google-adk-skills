@@ -98,7 +98,10 @@ See `/adk:eval-analyze` `result-schema.md` for the result-file shapes. **`run_ev
 - **Dev-server eval endpoints** answer 500 naming a missing eval manager instead of failing obscurely (`bd4389766`). The Visual Agent Builder routes are gone (`/adk:adk` `environment.md`).
 
 2.15.1 changes nothing in `evaluation/` or `cli/` (`git diff v2.15.0 v2.15.1` is empty there); the
-same fixture prints the same table on both.
+same fixture prints the same table on both. 2.16.0 leaves `adk eval --help` unchanged; in
+`evaluation/` it reads capitalised judge labels in `final_response_match_v2` (`CFG080`) and
+splits Thai, Lao, Khmer and Myanmar words from digits in `response_match_score`
+(`/adk:eval-criteria` `metric-catalog.md`), so either score can move on upgrade.
 
 ### Troubleshooting: a traceback and no summary
 
@@ -131,8 +134,8 @@ needs 2.14.0, above).
 
 `adk deploy cloud_run --with_cloud_run_sandbox` (present since 2.12.0; only the
 docs entry is new) enables the Cloud Run sandbox for code execution, off by
-default (`gcloud beta run deploy --sandbox-launcher`). Main after 2.15.1
-(`a7a1f24f5`, `84cb0742b`) adds `adk deploy agent_engine --update_if_exists`: with no
+default (`gcloud beta run deploy --sandbox-launcher`). 2.16.0
+(`84cb0742b`) adds `adk deploy agent_engine --update_if_exists`: with no
 `--agent_engine_id`, it updates the one Agent Runtime with the same display name in
 place, fails when several share it, and may not be combined with `--agent_engine_id`;
 without it a duplicate display name only warns and a new instance is created. Deployment is outside
@@ -177,7 +180,7 @@ failing case and as 1 on 2.13.0 (`c2ff634`, in `v2.13.0`); `initial_state.json` 
 `adk create my-agent` were run on the 2.14.0 wheel (`file://` and `--parallelism`
 refusals measured on 2.13.0; `cli/_cli_generate_agent_card.py`, `cli/cli_create.py`,
 `cli/utils/agent_loader.py`, `evaluation/evaluation_generator.py`; the silent-turn
-`ValueError` measured on 2.9.2 and 2.13.0); the "New in 2.15.0" items read at main `efc7717bf`, all in tag `v2.15.0` (`802db43ab`); 2.15.1: `git diff v2.15.0 v2.15.1 -- src/google/adk/evaluation src/google/adk/cli` empty, `adk eval` output compared on both wheels; `--update_if_exists`: `cli/cli_tools_click.py` and `cli/cli_deploy.py` at main `bee78e7ce` (`84cb0742b`);
+`ValueError` measured on 2.9.2 and 2.13.0); the "New in 2.15.0" items read at main `efc7717bf`, all in tag `v2.15.0` (`802db43ab`); 2.15.1: `git diff v2.15.0 v2.15.1 -- src/google/adk/evaluation src/google/adk/cli` empty, `adk eval` output compared on both wheels; `--update_if_exists`: `cli/cli_tools_click.py` and `cli/cli_deploy.py` at main `bee78e7ce` (`84cb0742b`), in the 2.16.0 `adk deploy agent_engine --help` only; 2.16.0: `adk eval --help` identical to 2.15.1;
 `adk-docs: docs/deploy/cloud-run.md` (`cc53b6c14`), `docs/api-reference/cli/` (`2af9bb10d`). Neighbours: "Powering the
 Agent Development Lifecycle with any framework, from ADK to LangChain and beyond"
 (https://developers.googleblog.com/powering-the-agent-development-lifecycle-with-any-framework-from-adk-to-langchain-and-beyond/),
