@@ -32,7 +32,12 @@ Fourteen dimensions:
    ...`, `setattr`, or `self.retry_config = ...` in a `Workflow` subclass,
    e.g. in `model_post_init`) (AGT091: error from 2.16.0, on `main` or
    unprobed, where the field is frozen and pydantic raises `ValidationError`,
-   `f04b5fe42`; info on 2.15.1 or earlier, where it works until the upgrade)
+   `f04b5fe42`; info on 2.15.1 or earlier, where it works until the upgrade);
+   a graph handed to a `Workflow` (`graph=`, `model_copy(update={"graph":
+   ...})`) without `validate_graph()` (AGT093: through 2.16.0 or unprobed a
+   warning when the workflow is nested in another one, which then gets None
+   instead of its output, else an info; on `main`, `2fbd38dfb`, an info about
+   the validation)
 4. tool contracts — docstrings, type hints, return shapes, raising versus
    returning; an Enum-annotated parameter used as a string (AGT086: compared
    with a string literal, looked up in a string-keyed dict, matched against
@@ -47,10 +52,21 @@ Fourteen dimensions:
    a cached prefix that changes per request (AGT060), a large uncached
    instruction (AGT061), an out-of-range ContextCacheConfig (AGT062), caching
    with eval cases that each make one model request (AGT063), a cached prefix
-   too small to engage (AGT067), private plugin imports (AGT065)
+   too small to engage (AGT067), private plugin imports (AGT065); a plugin
+   order that silently skips callbacks (AGT092, through 2.16.0 or unprobed;
+   nothing on `main`, `372c89a1a`): `MultimodalToolResultsPlugin` before a
+   plugin with `after_tool_callback`, or with an agent that sets its own (warn;
+   info when the later plugin cannot be read), `SaveFilesAsArtifactsPlugin`
+   before a plugin with `on_user_message_callback` (info: only without an
+   artifact service)
 7. ADK 2.x drift — deprecated workflow shells, `global_instruction`, YAML config
 8. environment — backend configured, model id available
-9. eval readiness — does the instruction have branches a case can cover
+9. eval readiness — does the instruction have branches a case can cover; an
+   `EvalSetResultsManager` subclass whose `save_eval_set_result` takes neither
+   `multi_run_case_summaries` nor `**kwargs` (AGT094: error on 2.15.0-2.16.0 or
+   unprobed, where a multi-run eval ends in `TypeError` after its last run;
+   info on `main`, `0d3e18583`; nothing before 2.15.0). This one reads every
+   Python file of the project, `tests/` included, not only the agent package
 10. blocking calls — synchronous work that freezes the event loop
 11. skills — what a `SkillToolset` registers (inline `models.Skill`,
     `load_skill_from_dir`, `load_skills_from_dir`): frontmatter ADK rejects
@@ -83,7 +99,8 @@ Report only. It never edits.
 
     lint_agent.py <agent-dir> [--format json|md] [--strict] [--adk-version V]
 
-Version-aware ids: AGT074, AGT082, AGT085, AGT086, AGT087, AGT089, AGT090, AGT091.
+Version-aware ids: AGT074, AGT082, AGT085, AGT086, AGT087, AGT089, AGT090, AGT091,
+AGT092, AGT093, AGT094. A two-part version is its `.0` release (2.16 = 2.16.0).
 Without `--adk-version` the review is written for the 2.16 target.
 
 Exit codes: 0 clean, 1 findings, 2 no agent found.
@@ -101,7 +118,7 @@ from adk_skills.coverage import branch_count, extract_sop_rules
 from adk_skills.env import classify_model_id, detect_backend, dotenv_flag, dotenv_value
 from adk_skills.eval_config import load_config
 from adk_skills.evalset import load_evalset
-from adk_skills.layout import detect_layout
+from adk_skills.layout import detect_layout, project_python_files
 from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport
 from adk_skills.tools_ast import (
     LLM_AGENT_CALLS,
@@ -110,14 +127,17 @@ from adk_skills.tools_ast import (
     claude_sampling_findings,
     compaction_suite_findings,
     enum_tool_arg_findings,
+    eval_results_manager_findings,
     extract_module,
     mcp_prompt_argument_findings,
     parallel_worker_findings,
+    plugin_order_findings,
     skill_lifecycle_findings,
     stale_marker_findings,
     state_placeholder_findings,
     streaming_tool_findings,
     thought_grading_findings,
+    workflow_graph_findings,
     workflow_retry_findings,
 )
 
@@ -159,7 +179,9 @@ def main(argv: list[str] | None = None) -> int:
             "and AGT087's warning and silences AGT089; AGT090 is an error "
             "on 2.15.0 or earlier and a warning from 2.15.1 (or main, or "
             "no version); AGT091 is an error from 2.16.0 (or main, or no "
-            "version) and an info on 2.15.1 or earlier"
+            "version) and an info on 2.15.1 or earlier; AGT092, AGT093 and "
+            "AGT094 describe 2.16.0 bugs fixed on main: main silences AGT092 and "
+            "turns AGT093 and AGT094 into an info, and AGT094 starts at 2.15.0"
         ),
     )
     args = parser.parse_args(argv)
@@ -281,6 +303,14 @@ def main(argv: list[str] | None = None) -> int:
     report.extend(parallel_worker_findings(facts, adk_version=args.adk_version))
     # 3. agent configuration: Workflow.retry_config is frozen from 2.16.0
     report.extend(workflow_retry_findings(facts, adk_version=args.adk_version))
+    # 3. agent configuration: Workflow(graph=...) is never validated through 2.16.0
+    report.extend(workflow_graph_findings(facts, adk_version=args.adk_version))
+    # 6. App wiring: a plugin that ends the callback chain through 2.16.0
+    report.extend(plugin_order_findings(facts, adk_version=args.adk_version))
+    # 9. eval readiness: three-argument results managers (in tests/ as a rule)
+    report.extend(
+        eval_results_manager_findings(project_python_files(layout), adk_version=args.adk_version)
+    )
     # 4. tool contracts: Enum-annotated parameters arrive as members from 2.14.0
     report.extend(
         enum_tool_arg_findings(

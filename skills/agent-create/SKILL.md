@@ -139,6 +139,9 @@ graph read `nodeInfo.path` in traces; a node may set its output once.
   parent's ([context-engineering.md](references/context-engineering.md)). From
   2.16.0 `Workflow.retry_config` is frozen: pass it to `Workflow(...)`, never
   assign it afterwards (`AGT091`, [workflow-graphs.md](references/workflow-graphs.md)).
+  Build a `Workflow` with `edges=`, not `graph=` (`AGT093`), and list
+  `MultimodalToolResultsPlugin` after every other plugin (`AGT092`,
+  [app-and-plugins.md](references/app-and-plugins.md)).
 - **An `Enum`-typed tool parameter receives the member from 2.14.0.** Compare
   with `Category.TRAVEL` or `.value`, or use `enum.StrEnum`; `== "travel"` is
   always false (`AGT086`, [eval-ready-architecture.md](references/eval-ready-architecture.md)).

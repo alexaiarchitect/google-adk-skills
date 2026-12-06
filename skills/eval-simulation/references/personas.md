@@ -125,6 +125,18 @@ Pick them from the failures you actually fear:
 | the agent loses context | states a constraint once, early |
 | the agent cannot recover | changes their mind mid-conversation |
 | the agent over-explains | wants one-line answers |
+| the agent keeps pushing a plan the user has dropped | starts keen, then answers late and briefly without saying why |
+
+The last row needs a user who changes, and a persona does not: it is fixed text
+applied to every turn of one scenario. Google's health-coach team (Jitprasert et
+al., below; not an ADK project) keeps the changing part, how tired or busy the
+person is, in code and hands the simulating model a short note on it each day, so
+that what the user does agrees with the data the agent sees. In ADK the same split
+is a constant `user_persona` and a `conversation_plan` you write per day, from one
+small script that also writes the matching tool fixtures. Leave the reason out of
+anything the agent can read: whether it notices and eases off is what you are
+grading. A model playing a person still contradicts itself now and then, so keep
+violation rubrics on these personas and read the simulator's score first.
 
 Two or three well-chosen personas beat a catalogue. Each one multiplies your
 scenario count and your judge cost.
@@ -141,4 +153,6 @@ the cross product.
 Sources: `adk-python: evaluation/simulation/user_simulator_personas.py`
 (`UserBehavior.violation_rubrics` docstring), `evaluation/simulation/pre_built_personas.py`
 (the `NOVICE` rubrics quoted above), `evaluation/eval_case.py` (`ConversationScenario.user_persona`);
-`adk-docs: docs/evaluate/user-sim.md` ("Custom personas").
+`adk-docs: docs/evaluate/user-sim.md` ("Custom personas"). Personas whose state
+changes over weeks: Akekawit Jitprasert et al., "Longitudinal simulations for evaluating AI health agents", Google Developers Blog, 2026-12-07, https://developers.googleblog.com/evaluating-personal-ai-agents-with-longitudinal-simulation/
+(no ADK content; paraphrased, no phrase quoted, no figures reproduced).

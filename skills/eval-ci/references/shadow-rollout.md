@@ -81,6 +81,13 @@ Two layers, and it is worth being clear which one is the gate:
    article does exactly that, with requests run in parallel under a semaphore.
    It is real work, outside what this plugin automates.
 
+   **Test the refusal too.** If other systems call the agent, send the same request
+   once with an identity that has no grant on it and fail the release on anything
+   but a refusal (401 or 403). In a Gemini Enterprise app that identity is a caller
+   allowed on the project and on one agent, aimed at another Restricted agent (Sood
+   and Agrawal, below); a pass there usually means someone gave it a broad project
+   role, which skips the per-agent check.
+
 `gcloud run deploy` also prints the tagged URL; check the two agree the first
 time you wire this up.
 
@@ -165,3 +172,5 @@ inference client are paraphrased from Vlad Kolesnikov, "From 'vibe checks' to
 continuous evaluation: engineering reliable AI agents", Google Cloud blog,
 2026-02-28,
 https://cloud.google.com/blog/topics/developers-practitioners/from-vibe-checks-to-continuous-evaluation-engineering-reliable-ai-agents.
+The refused caller: Madhav Sood and Neeraj Agrawal, "Securing machine-to-machine access to Gemini Enterprise agents", Google Developers Blog, 2026-12-08, https://developers.googleblog.com/securing-machine-to-machine-access-to-gemini-enterprise-agents/
+(paraphrased, no phrase quoted, no code or figures reproduced).

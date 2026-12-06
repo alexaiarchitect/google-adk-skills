@@ -35,7 +35,7 @@ app = App(
 |---|---|---|---|
 | `cache_intervals` | 10 | 1–100 | invocations that may reuse one cache before it is refreshed |
 | `ttl_seconds` | 1800 | > 0 | lifetime of the cache |
-| `min_tokens` | 0 | ≥ 0 | skip caching unless the **previous** request's prompt had at least this many tokens |
+| `min_tokens` | 0 | ≥ 0 | skip caching unless the **previous** request's prompt had at least this many tokens. Through 2.16.0 a Gemini answer continued over several hops counts its prompt once per hop, so a short prompt can pass the bar and the cache call can fail with a 400; main after 2.16.0 (`edf3caa80`, `4f9780792`) uses the first hop's count, except after a persistent session store reloads the session |
 | `create_http_options` | none | — | `HttpOptions` for the cache-create call, e.g. a timeout; on timeout the request proceeds uncached |
 
 The model is `extra="forbid"`: a misspelt field raises at construction (identical on 2.9.2, 2.11.0 and 2.12.0).
@@ -240,7 +240,7 @@ previous-request token count), `telemetry/_token_usage.py` and
 experimental-telemetry switches), `utils/cache_performance_analyzer.py`,
 `evaluation/eval_metrics.py` (`TokenUsageDetails`),
 `contributing/samples/context_management/cache_analysis` and `static_instruction`;
-read on installed 2.9.2 and 2.11.0 wheels. `adk-docs: docs/context/caching.md`. In 2.15.0 (measured at main `13b6ae89c`, confirmed in tag `802db43ab`; `43e959ee4` in `models/gemini_context_cache_manager.py` read there): the `cached_content` seed (`3256db08c`, `agents/context_cache_config.py`, `agents/llm_agent.py`, `models/gemini_context_cache_manager.py`) and `DYNAMIC_INSTRUCTION_ROUTING` (`c6586f19a`; `features/_feature_registry.py`, `flows/llm_flows/prompt/_dynamic_instructions.py`), the latter also on 2.6.0, 2.9.2, 2.13.0 and 2.14.1; its 2.15.1 gate (`347dca6b2`, main `9c22a89fe`: `_dynamic_instructions._routes_into_contents`, `_supports_dynamic_instruction_routing` in `models/google_llm.py`, `models/lite_llm.py`, `models/_fallback_model.py`; transient contents in `models/llm_request.py`, `models/anthropic_llm.py`) probed on tag `v2.15.1` and 2.15.0.
+read on installed 2.9.2 and 2.11.0 wheels. `adk-docs: docs/context/caching.md`. In 2.15.0 (measured at main `13b6ae89c`, confirmed in tag `802db43ab`; `43e959ee4` in `models/gemini_context_cache_manager.py` read there): the `cached_content` seed (`3256db08c`, `agents/context_cache_config.py`, `agents/llm_agent.py`, `models/gemini_context_cache_manager.py`) and `DYNAMIC_INSTRUCTION_ROUTING` (`c6586f19a`; `features/_feature_registry.py`, `flows/llm_flows/prompt/_dynamic_instructions.py`), the latter also on 2.6.0, 2.9.2, 2.13.0 and 2.14.1; its 2.15.1 gate (`347dca6b2`, main `9c22a89fe`: `_dynamic_instructions._routes_into_contents`, `_supports_dynamic_instruction_routing` in `models/google_llm.py`, `models/lite_llm.py`, `models/_fallback_model.py`; transient contents in `models/llm_request.py`, `models/anthropic_llm.py`) probed on tag `v2.15.1` and 2.15.0. Multi-hop sizing: `flows/llm_flows/context/_cache.py` at main `edf3caa80` (`4f9780792`, read only).
 The decision framework, the prefix-ordering rule, the 0.25x / 1.0x billing shape
 and the three measured scenarios are from Balaji Subramaniam, "How to slash token
 costs with context caching in agent harnesses", Google Cloud on Medium,

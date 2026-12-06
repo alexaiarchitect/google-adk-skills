@@ -64,7 +64,7 @@ are at `${CLAUDE_SKILL_DIR}/../<skill>/scripts/`.
 | 3 | agent configuration | sampling kwargs passed directly; `generate_content_config` carrying tools, system_instruction, response_schema or `http_options.base_url` (`AGT003`); `max_parallel_workers=` on an `LlmAgent` (`AGT085`) |
 | 4 | tool contracts | no docstring, no `Args:`, untyped parameters, raising instead of returning, no `status`; an `Enum` parameter used as a string (`AGT086`) |
 | 5 | state | `session.state[...] = ...` on a service-fetched session; an instruction `{key}` nothing writes or seeds (`AGT080`) |
-| 6 | App wiring | no `App`, so plugins, caching and resumability cannot reach a run |
+| 6 | App wiring | no `App`, so plugins, caching and resumability cannot reach a run; a plugin order that skips later callbacks (`AGT092`) |
 | 7 | 2.x drift | `SequentialAgent` / `ParallelAgent` / `LoopAgent`, `global_instruction`, YAML config agents |
 | 8 | environment | no backend configured; missing project or location |
 | 9 | eval readiness | an instruction with no branch, so there is nothing to test |
@@ -118,6 +118,12 @@ are at `${CLAUDE_SKILL_DIR}/../<skill>/scripts/`.
   `retry_config` assigned to a built `Workflow` (or in its `model_post_init`),
   an error from 2.16.0 (frozen field, pydantic `ValidationError`), info on
   2.15.1 or older; pass it to the constructor, `node(wf, retry_config=)` or `model_copy(update=)`.
+- **Three bugs still live in 2.16.0, fixed only on main.** `AGT092`: a bundled plugin
+  listed before others ends the plugin chain, so list it last. `AGT093`:
+  `Workflow(graph=...)` nested in another workflow hands on `None`; use `edges=`.
+  `AGT094` (error): a custom `EvalSetResultsManager` without
+  `multi_run_case_summaries` fails a multi-run eval after the last run. The
+  first raises nothing, and the second only when the next node types its input.
 - **Two infos that read like style notes and are not.** `AGT083`: the model
   picks a skill from its name and description alone, so two descriptions in the
   same words let the broader skill take the other's requests; suggest rewording
@@ -149,7 +155,7 @@ The 1.x-to-2.x drift table lives in the router skill:
 
 | Command | Does | Exit codes |
 |---|---|---|
-| `scripts/lint_agent.py <agent-dir> [--strict] [--no-backend] [--adk-version V] [--json]` | the static review, fourteen dimensions (streaming tools: `AGT081`, warn on a text model, info on a live one whose evals lack `live_model_config`); `--adk-version` stands in for the resolved runner in version-gated checks (`AGT066`, `AGT074`, `AGT082`, `AGT085`, `AGT086`, `AGT087`, `AGT089`, `AGT090`, `AGT091`; without it the review is written for the 2.16 target, and `main` stands for a git-main build) | 0 clean, 1 findings, 2 no agent |
+| `scripts/lint_agent.py <agent-dir> [--strict] [--no-backend] [--adk-version V] [--json]` | the static review, fourteen dimensions (streaming tools: `AGT081`, warn on a text model, info on a live one whose evals lack `live_model_config`); `--adk-version` stands in for the resolved runner in version-gated checks (`AGT066`, `AGT074`, `AGT082`, `AGT085`, `AGT086`, `AGT087`, `AGT089`, `AGT090`, `AGT091`, `AGT092`, `AGT093`, `AGT094`; without it the review is written for the 2.16 target, and `main` stands for a git-main build) | 0 clean, 1 findings, 2 no agent |
 | `scripts/load_agent.py <agent-dir> [--json]` | imports it the way ADK does | 0 loaded, 1 did not load, 2 no runner |
 
 ## Completion checklist

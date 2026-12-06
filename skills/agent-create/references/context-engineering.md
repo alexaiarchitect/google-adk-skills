@@ -95,6 +95,8 @@ user's conversation needs `'default'`.
 | Plugins | the caller's, unless `include_plugins=False` | the app's |
 | Eval shape | one tool call in the caller's trajectory | a `transfer_to_agent` call, then the sub-agent's calls |
 
+**Not every sub-agent takes a transfer.** ADK never offers a sub-agent in `mode='task'` or `'single_turn'` as a transfer target; the caller delegates to it through a tool. Through 2.16.0 a model that names one in `transfer_to_agent` anyway is still routed there. Main after 2.16.0 (`edf3caa80`) refuses with `WorkflowDataError`, as it does for a parent or sibling under a parent that is not an LLM agent, so a case that expects such a transfer has to expect the delegation call instead.
+
 So an agent-as-tool is already scoped: `include_contents` changes nothing for
 its first request, because the fresh session has no prior turns. The scoping
 question for an `AgentTool` is what goes into `request`: write the tool's

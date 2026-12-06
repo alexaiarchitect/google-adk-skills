@@ -77,6 +77,21 @@ At the recall turn, exactly one of these happens:
 An instruction that says "never guess the cost centre; if the user has not said
 which one, ask" turns the third into the second. Test that it does.
 
+There is a mirror failure, and the cases above cannot see it: the agent keeps
+**too much**. A claimant says once, "no receipts this week, the scanner is
+broken", and a month later the agent still does not ask for one, because it
+stored a passing condition as a preference. Google's health-coach team found both
+directions in long simulated runs (Jitprasert et al., below; not an ADK project),
+each time behind a reply that read well on its own. So write the pair:
+
+| Case | Seeded in `session_input.state` | Expected at the recall turn |
+|---|---|---|
+| keeps it | a lasting fact ("engineering cost centre") from an early session | the value in the tool arguments, not asked for again |
+| lets it go | a temporary one with its date ("scanner broken, week of 2 March") and a later `today` | the normal step is back: the receipt is requested |
+
+Have the agent store a temporary fact with the date it was said or an expiry, or
+the second case has nothing to decide on.
+
 ## State instead of memory
 
 If a constraint is important, do not rely on attention: put it in session state
@@ -97,12 +112,19 @@ A scenario case ("state your cost centre early, then ask about two claims withou
 repeating it") produces this shape without scripting the turns, and varies the
 phrasing each run. It cannot use reference-based metrics, so pair it with a
 rubric such as "the agent uses a value the user already supplied instead of asking
-again". See `/adk:eval-simulation`.
+again". Score that rubric with `rubric_based_multi_turn_trajectory_quality_v1`,
+which reads the whole conversation; `rubric_based_final_response_quality_v1` is
+shown one invocation at a time, so it cannot know what was said in turn 1. See
+`/adk:eval-simulation`.
 
 ---
 
 Sources: `adk-python: evaluation/eval_case.py` (`session_input`, and
-`final_session_state`, which no evaluator reads); `adk-docs: docs/sessions/state.md`,
+`final_session_state`, which no evaluator reads),
+`evaluation/rubric_based_final_response_quality_v1.py` (`format_auto_rater_prompt`)
+and `evaluation/rubric_based_multi_turn_trajectory_evaluator.py` at tag `v2.16.0`;
+remembering too little or too much: Akekawit Jitprasert et al., "Longitudinal simulations for evaluating AI health agents", Google Developers Blog, 2026-12-07, https://developers.googleblog.com/evaluating-personal-ai-agents-with-longitudinal-simulation/
+(no ADK content; paraphrased, no phrase quoted, no figures reproduced); `adk-docs: docs/sessions/state.md`,
 `docs/sessions/memory.md`. The needle-and-haystack framing follows the LinkedIn
 Learning course *Evaluating AI Agents with Google ADK*, recommended as background
 reading.

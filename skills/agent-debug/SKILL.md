@@ -116,7 +116,8 @@ all, so read the script's output rather than matching by eye.
   the argument's description in the docstring.
 - right arguments, wrong sequence → **prompt layer**: add the ordering rule.
 - a tool that should have been called never is → **prompt layer**: the
-  descriptions do not distinguish it.
+  descriptions do not distinguish it. For an MCP tool, check first that the model
+  was offered it (through 2.16.0 only the first page of the list is read).
 - everything looks right and the outcome is wrong → **cascade**: work backwards
   to the first divergence.
 
@@ -142,7 +143,7 @@ all, so read the script's output rather than matching by eye.
   that one green run before it did not. Both sets cost model calls, so say so
   and get the go-ahead before either.
 - **Every fix earns a regression case.** The repro that found it is the case that
-  keeps it fixed.
+  keeps it fixed, once it has been seen to fail on the agent without the fix.
 
 ## References
 

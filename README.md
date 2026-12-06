@@ -177,7 +177,18 @@ and Myanmar text with digits instead of gluing them together. Without a probed
 runner the checks now assume 2.16; pass `--adk-version 2.15.1` for a project
 still on 2.15.x.
 
-**Main after 2.16.0 (`b454d287d`).** Workflow resume no longer replays a failed
+**Main after 2.16.0 (`edf3caa80`, unreleased).** Four fixes are for bugs you can
+hit on 2.16.0 today: an MCP server's tool list is read past its first page (later
+tools are missing without an error on 2.16.0); two bundled plugins stop ending the
+plugin chain when they have nothing to do; `Workflow(graph=...)` is validated like
+`edges=`, instead of handing the next node `None` when nested; and a custom
+`EvalSetResultsManager` with the old three arguments keeps working when a case runs
+more than once. Three are checks now, for code on 2.16.0: `AGT092` (plugin order,
+warn or info), `AGT093` (`graph=`, warn when nested) and `AGT094` (the results
+manager, error). Two changes break callers: file URIs arriving over A2A reach the
+model only under a `FileUriPolicy`, and an OAuth answer must carry the matching
+`state`. Live sessions can update their instruction and tools mid-call. From the
+earlier main sync (`b454d287d`): workflow resume no longer replays a failed
 attempt's result, `BaseEnvironment.release()` frees an environment, Gemini 4 Live
 models take the Gemini 3 Live path, and MCP skips mTLS for non-HTTPS URLs. A main
 build also reports 2.16.0, so pass `--adk-version main` for one.
@@ -250,7 +261,8 @@ next three in the sync with main through 2026-11-02, the next four in the sync
 with main through 2026-11-04, the next two in the sync with main through
 2026-11-05, the next one in the 2.14 sync, the next two in the 2.14.1 sync, the next two
 in the 2.15 sync, the next one, covering two articles, in the 2.15.1 sync, the next two,
-covering two articles, in the sync with main through 2026-12-01, the last one in the 2.16 sync):
+covering two articles, in the sync with main through 2026-12-01, the next one in the 2.16 sync, the last four,
+covering three articles, in the sync with main through 2026-12-08):
 
 | Page | Covers |
 |---|---|
@@ -285,6 +297,10 @@ covering two articles, in the sync with main through 2026-12-01, the last one in
 | `skills/eval-criteria/references/custom-metrics.md` | a custom metric over what a query tool returned: results read with `get_all_tool_responses` (actual invocations have no `.tool_responses`), aliases, column order and precision normalised, numeric-looking ids kept as strings, row order only for a ranking, optional extra columns; `ignore_args` on the trajectory beside it (`metric-catalog.md`) |
 | `skills/eval-create/references/trap-mocks.md` | fixtures for data agents: several distinct rows so a wrong query cannot match, seeded synthetic data with recomputable answer keys, decoy queries for common mistakes, questions about invented metrics as hallucination cases; seeded generation in `eval-simulation` `environment-simulation.md`, ranking configurations by trend in `eval-analyze` `improvement-loop.md` |
 | `skills/eval-create/references/behavioral-tests.md` | runaway token use: spike, self-summary and loop cases graded on per-case model calls, tool calls and tokens, with a heavy legitimate twin a flat cap would fail; token-misuse findings replayed as cases (`agent-debug` `evidence.md`), a callback that ends a flagged session (`agent-create` `app-and-plugins.md`), efficiency metrics read against each case's own budget (`eval-criteria` `metric-catalog.md`) |
+| `skills/eval-simulation/references/user-simulation.md` | users who know more than they say: state the agent must infer, events on a timeline, runs that span days without a virtual clock, retrying from just before a late failure; a user whose state changes (`personas.md`); memory that keeps too little or too much (`eval-create` `memory-tests.md`) |
+| `skills/eval-analyze/references/calibration.md` | keeping the judge's evidence honest: product guides instead of one score, no hindsight, findings that point at a message and a tool call, claimed changes no tool made |
+| `skills/eval-ci/references/tiered-pipeline.md` | proving a new regression case: it must fail on the agent without the fix and pass with it; lessons approved by people and loaded by failure class (`eval-analyze` `improvement-loop.md`) |
+| `skills/agent-create/references/app-and-plugins.md` | background callers: two separate grants, no broad project roles, keyless identity; a release check that an ungranted caller is refused (`eval-ci` `shadow-rollout.md`) |
 
 The `adk-recipes` three-layer layout and its plugin-skill `EVAL.yaml` format are
 in `skills/adk/references/layouts.md` and `skills/eval-create/references/managing-evalsets.md`.
@@ -345,7 +361,7 @@ checked.
 The context-caching, eval-engineering, shadow-rollout, merge-gates,
 behavioural-tests, skills, context-engineering, layouts, improvement-loop,
 user-simulation, case-taxonomy, state-and-memory, workflows, maturity,
-rubric-authoring, live-agents, workflow-graphs, app-and-plugins, eval-ready-architecture, model-policy, review-checklist, environment, environment-simulation, custom-metrics, metric-catalog, trap-mocks, evidence and reliability pages draw on
+rubric-authoring, live-agents, workflow-graphs, app-and-plugins, eval-ready-architecture, model-policy, review-checklist, environment, environment-simulation, custom-metrics, metric-catalog, trap-mocks, evidence, reliability, calibration, personas, memory-tests, triage, tiered-pipeline and shadow-rollout pages draw on
 Google-authored articles (on context caching in agent harnesses, continuous
 evaluation, eval-driven development at Firebase, moving past the vibe check,
 harness engineering, building ADK agents with skills, context-aware multi-agent
@@ -362,7 +378,9 @@ guide to agent anomaly detection, sizing node pools for agent sessions,
 anomaly detection for agents on other clouds, semantic governance policies,
 intent-hijacking checks at the gateway, agent identity and gateways across
 Workspace and Google Cloud, a data simulator for testing data agents, custom
-metrics for NL2SQL agents, and catching token misuse with anomaly detection),
+metrics for NL2SQL agents, catching token misuse with anomaly detection,
+longitudinal simulations of a health coach, a bug-fixing agent that proves its
+patches, and machine-to-machine access to Gemini Enterprise agents),
 paraphrased and cited by title and URL; the list is in `THIRD_PARTY_NOTICES.md`.
 
 The evaluation practices described here — trajectory over final answer, the case

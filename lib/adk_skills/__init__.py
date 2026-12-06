@@ -27,7 +27,10 @@ ADK_TARGET = "2.16"
 # A gate for something 2.16.0 or earlier ships answers "newer" for an unprobed
 # runner, since the `==2.16.*` pin installs 2.16.0 (released 2026-12-03, tag
 # `90c839560`). Main after the fork also reports 2.16.0 in version.py, so a
-# main-only gate compares against "2.16.1".
+# main-only gate compares against "2.16.1". Three 2.16.0 bugs fixed there
+# (edf3caa80) are gated that way: the plugin order (`372c89a1a`, AGT092), an
+# unvalidated `Workflow(graph=)` (`2fbd38dfb`, AGT093) and the three-argument
+# results manager (`0d3e18583`, AGT094, from 2.15.0).
 ADK_MIN_SUPPORTED = "2.9"
 
 # Model policy (see skills/agent-review/references/model-policy.md).

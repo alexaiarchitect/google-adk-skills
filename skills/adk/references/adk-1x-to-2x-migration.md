@@ -86,7 +86,8 @@ Sources: `adk-python: agents/llm_agent.py`, `agents/base_agent.py`,
 `evaluation/eval_result.py`, `evaluation/agent_evaluator.py`,
 `evaluation/custom_metric_evaluator.py`, `evaluation/local_eval_sets_manager.py`,
 `evaluation/_efficiency_evaluators.py` (2.10.0),
-`cli/dev_server.py`, `CHANGELOG.md`; `adk-docs: docs/2.0/index.md`,
+`cli/dev_server.py`, `CHANGELOG.md`; `adk-docs: docs/2.0/index.md` (the Python part
+moved to `docs/2.0/adk-python.md` in `3f1056322`),
 `docs/sessions/state.md`, `docs/agents/config.md`. 2.13.0:
 `features/_feature_registry.py` (`AGENT_CONFIG` stable, `ea298d4`),
 `cli/utils/agent_loader.py` (`@experimental` on `_load_from_yaml_config`

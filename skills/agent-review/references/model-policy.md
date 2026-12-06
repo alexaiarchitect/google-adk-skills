@@ -81,6 +81,8 @@ and not the other can change behaviour between 2.14.1 and 2.15.0 without a code 
 pins `google-genai>=2.34,<3`; 2.16.0 (`163bfc068`) allows `<4`, but `google-adk[eval]==2.16.*` still
 resolves 2.34.x because the extra's `google-cloud-aiplatform` 2.11.0 caps google-genai below 3; only an
 install without the `eval` extra gets 3.x (the plugin suite and `adk eval --help` ran unchanged with 3.7.0).
+A `genai.Client` you build and pass in (`Gemini(client=...)`) keeps its own default: with google-genai 3.x that is `v1`, where caching,
+Live and preview models fail. Set `http_options=types.HttpOptions(api_version="v1beta")` on it; main after 2.16.0 (`edf3caa80`, `19e61f794`) sends `v1beta` per request when no version was chosen.
 
 ## Claude and sampling settings (`AGT090`)
 
@@ -243,4 +245,4 @@ Claude sampling: `models/anthropic_llm.py` (`_build_anthropic_kwargs`, `_client_
 patterns, probed on 2.9.2, 2.14.1, 2.15.0 and 2.15.1 with anthropic 0.78.0, 0.125.0, 1.17.0, 2.0.0 and
 2.14.0 against a closed local port; `adk-docs: docs/agents/models/anthropic.md` (thinking and effort only).
 Apigee: `models/apigee_llm.py`, `models/_malformed_function_calls.py` (`6a4ba6adf`, tag `v2.15.1`).
-Pins: `pyproject.toml` at tags `v2.15.1` and `v2.16.0` (`163bfc068`); `pip install "google-adk[eval]==2.16.0"` measured to resolve google-genai 2.34.0, and 3.7.0 tried on top of it. LiteLlm signed thinking: `models/lite_llm.py` at main `a7a1f24f5` (`cd867daa9`, in 2.16.0).
+Pins: `pyproject.toml` at tags `v2.15.1` and `v2.16.0` (`163bfc068`); `pip install "google-adk[eval]==2.16.0"` measured to resolve google-genai 2.34.0, and 3.7.0 tried on top of it. Caller-supplied clients: `models/google_llm.py` at tag `v2.16.0` and main `edf3caa80` (`19e61f794`; the v1 failures are upstream's account, not measured here). LiteLlm signed thinking: `models/lite_llm.py` at main `a7a1f24f5` (`cd867daa9`, in 2.16.0).

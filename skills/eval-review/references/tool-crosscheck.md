@@ -73,6 +73,13 @@ Imported tools, `AgentTool`s and MCP toolsets cannot be read statically, so thei
 calls are reported as unchecked (`EVS038`) rather than as errors. Review those
 where they are defined.
 
+For an MCP server, compare the expected names with what the agent is really
+offered, not with the server's documentation. Through 2.16.0 `McpToolset` reads
+only the first page of the server's tool list, so an expected call to a tool on
+a later page can never match and nothing reports why. Main after 2.16.0
+(`edf3caa80`, `f17b433b6`) reads every page. `tool_declarations` in a result
+file's `app_details` lists what the model had.
+
 The Google Apps toolsets are the common case (`CalendarToolset`, `GmailToolset`,
 `DocsToolset`, `SheetsToolset`, `SlidesToolset`, `YoutubeToolset` from
 `google.adk.tools.google_api_tool`, Python since 1.0.0). They are generated from
@@ -90,4 +97,6 @@ Sources: `adk-python: tools/function_tool.py`, `tools/tool_context.py`,
 `evaluation/trajectory_evaluator.py`, `flows/llm_flows/functions.py`;
 `adk-docs: docs/tools-custom/function-tools.md`,
 `docs/integrations/google-api-toolsets.md` (`222adf7ee`); `tools/google_api_tool/`
-read in the 2.13.0 wheel.
+read in the 2.13.0 wheel; `tools/mcp_tool/mcp_toolset.py` at tag `v2.16.0` and main
+`edf3caa80` (`f17b433b6`; paging measured on both with a fake two-page session);
+`evaluation/app_details.py`.

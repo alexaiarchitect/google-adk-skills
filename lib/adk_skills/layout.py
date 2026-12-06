@@ -723,6 +723,16 @@ def _fill_agent_dir(info: LayoutInfo, agent_dir: Path, entry: tuple[Path, str]) 
     )
 
 
+def project_python_files(info: LayoutInfo) -> list[str]:
+    """Every Python file of the project, not only the agent package: `tests/`,
+    eval helpers and scripts beside it too (AGT094). A flat agent directory is
+    its own project, so its parent's files are not read."""
+    files = set(info.python_files)
+    if info.project_root and info.style != "collection":
+        files.update(str(p) for p in _walk(Path(info.project_root)) if p.suffix == ".py")
+    return sorted(files)
+
+
 def _collect_workflow_files(info: LayoutInfo, agent_dir: Path) -> None:
     for py in agent_dir.rglob("*.py"):
         if set(py.parts) & SKIP_DIRS:

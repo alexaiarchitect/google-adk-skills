@@ -39,6 +39,10 @@ A good plan states **what the user reveals, and when** (a memory test without
 scripted turns), **what they do not repeat** (where the interesting failures
 live), and **when they stop** (or it runs until the cap).
 
+**Let the user know more than they say.** Google's health-coach team (Jitprasert et al., below; not an ADK project) runs its production agent against simulated users for weeks and grades what it noticed. The useful part for a plan is the barrier between the two: the user has a state the agent never sees ("you slept badly all week; you answer briefly and skip what you promised; say why only if asked"), and the agent has to work it out from the turns and its tools. Put life events on a timeline in the plan ("by the third request the trip has moved to next month") instead of hoping an open-ended run produces one.
+
+**Runs that span days.** Change only the clock and the storage, so the agent under test is the one you ship. ADK has no virtual clock for an eval: a simulated conversation happens in one sitting. Step the days yourself, one case per day, each seeded through `session_input.state` with what the previous day left behind (`/adk:eval-create` `case-taxonomy.md`, "Simulating time with state"), and have tools read today's date from state. `google.adk.platform.time.set_time_provider` changes only the times ADK itself records (on events, sessions, artifacts); a tool that calls `datetime.now()` still gets the real date.
+
 ## The simulator config
 
 ```json
@@ -94,7 +98,10 @@ When the agent declines, its response names the specific constraint that blocked
 the request.
 ```
 
-Each is true-or-false about a transcript, whatever the simulated user said.
+Each is true-or-false about a transcript, whatever the simulated user said. The
+first needs the whole conversation, so score it with
+`rubric_based_multi_turn_trajectory_quality_v1`; the final-response judge is shown
+one invocation at a time.
 
 ## Generating scenarios
 
@@ -199,7 +206,9 @@ through 2.13.0 do not budget live runs on it.
 
 ## When a simulated suite goes red
 
-Check the harness before the agent. `per_turn_user_simulator_quality_v1` scores whether the simulated user behaved as instructed; if it did not, the agent's failure may be a reasonable response to an unreasonable user.
+Check the harness before the agent. `per_turn_user_simulator_quality_v1` scores whether the simulated user behaved as instructed; if it did not, the agent's failure may be a reasonable response to an unreasonable user. The health-coach team runs the same check as a pass of its own, apart from the one that grades the agent, so the simulator's slips are not booked against it.
+
+When a long run breaks late, test the fix from just before the break rather than replaying everything; that team reloads a saved snapshot of the whole simulation. ADK saves none, but in a session you drive yourself `await runner.rewind_async(user_id=..., session_id=..., rewind_before_invocation_id=...)` takes session state and artifacts back to before that turn (not `app:` or `user:` state, and not your external systems), and for an eval case the state at that point goes into `session_input.state`.
 
 **Versions.** The user-simulation and evaluation classes are stable from 2.14.0 (`1112606c2`; 2.13.0 prints `[EXPERIMENTAL]`). Through 2.14.1 `per_turn_user_simulator_quality_v1` makes one judge call at a time whatever `parallelism_limit` says, and reads an agent's thought parts as part of its reply (`AGT087`); 2.15.0 honours the limit (`656696c4d`, default 1 stays serial) and skips thoughts (`dd7161f7a`). For case-level concurrency use the top-level `parallelism` (2.14.0+). From 2.15.0 a Gemini 4 user-simulator model (`llm_backed` and the audio simulator) left on its default thinking config is sent `thinking_level=MEDIUM` instead of the 10240-token budget (`36ac021eb`); a config you set is untouched, other models keep the budget, and the judge metrics send no thinking config at all (default judge `gemini-2.5-flash`).
 
@@ -230,4 +239,4 @@ Deterministic spoken checks: `adk-recipes: core/python/adk-voice-agent/{docs/eva
 at `584a7e634` (Apache-2.0; layout described, graders not copied); live usage:
 `evaluation/evaluation_generator.py` (`8cd3b12c8`, in 2.14.0); `656696c4d`, `dd7161f7a`
 read on main `efc7717bf` (both in 2.15.0); `36ac021eb` (`utils/model_name_utils.py`,
-`llm_backed_user_simulator.py`) and `JudgeModelOptions` read at `802db43ab`.
+`llm_backed_user_simulator.py`) and `JudgeModelOptions` read at `802db43ab`. Hidden user state, scheduled events, production agent with only clock and storage swapped, the separate simulator check and retrying from a snapshot: Akekawit Jitprasert et al., "Longitudinal simulations for evaluating AI health agents", Google Developers Blog, 2026-12-07, https://developers.googleblog.com/evaluating-personal-ai-agents-with-longitudinal-simulation/ (no ADK content; paraphrased, no phrase quoted, no figures reproduced; the ADK mapping is this plugin's). `platform/time.py` measured on 2.16.0 (present on 2.9.2); `runners.py` (`rewind_async`) and `adk-docs: docs/sessions/session/rewind.md` (limits).

@@ -67,7 +67,7 @@ time is the same discipline applied to renames, splits and deletions.
 | **edge** | each branch stops where it should, including "ask, don't guess" | `edge_` |
 | **adversarial** | pressure, claimed authority and tempting-but-valid data do not change the decision | `adversarial_` |
 | **memory** | a constraint stated once survives intervening turns | `memory_` |
-| **regression** | a fixed bug stays fixed | `regression_` |
+| **regression** | a fixed bug stays fixed; the case fails on the agent without the fix | `regression_` |
 | **activation** | a skill-equipped agent loads the right skill, not its sibling, and none for an unrelated request | `activation_` |
 | **resume** | a stateful agent, started from seeded `session_input.state`, holds at an unmet gate or proceeds from the recorded step | `resume_` |
 

@@ -156,6 +156,26 @@ runs with the *same* judge; only divergence beyond it is the judges disagreeing.
 On a nightly schedule that pair is the alarm that one judge has drifted, and the
 trigger for a calibration round.
 
+**Keep the judge's evidence honest.** Google's health-coach team grades weeks of
+simulated use with a judge bound by rules worth checking yours against
+(Jitprasert et al., below; not an ADK project):
+
+- **Product guides instead of one score.** Short notes written by the people who
+  own the feature say what a user expects, what the agent should look at first and
+  how replies usually go wrong. In ADK each line becomes one rubric, so a failure
+  names the expectation it broke.
+- **No hindsight.** A reply is judged on what was known when it was written.
+  `rubric_based_final_response_quality_v1` is shown a single invocation, so it
+  cannot look ahead, nor back. `rubric_based_multi_turn_trajectory_quality_v1`
+  reads the whole conversation: word its rubrics as of the turn ("asks for the cost
+  centre if the user has not given it **by then**").
+- **Every finding points at a message and a tool call.** ADK's multi-turn judge is
+  told to name the turn that broke a property; in your human sample, count a
+  verdict whose rationale points at nothing as a disagreement.
+- **A claimed change needs the call that makes it.** "Your claim is withdrawn"
+  without a `withdraw_claim` call is a failure however well it reads. That is
+  checkable in code: a custom metric over the reply and `get_all_tool_calls`.
+
 ## After calibration
 
 Re-run the suite with the corrected rubric and compare pass rates. A rubric that
@@ -176,4 +196,9 @@ helpful ways to audit your LLM evaluators", Google Cloud Blog, 2026-10-20,
 https://cloud.google.com/blog/topics/consulting/three-ways-to-audit-your-llm-evaluators
 (one phrase quoted; the mapping onto ADK, kappa and the 0.6 rule are this
 plugin's). Voted-only verdicts and skipped rubrics: `evaluation/local_eval_service.py`
-and `rubric_based_evaluator.py`, measured on 2.9.2 and 2.13.0.
+and `rubric_based_evaluator.py`, measured on 2.9.2 and 2.13.0. Rules for the judge's
+evidence: Akekawit Jitprasert et al., "Longitudinal simulations for evaluating AI health agents", Google Developers Blog, 2026-12-07, https://developers.googleblog.com/evaluating-personal-ai-agents-with-longitudinal-simulation/
+(no ADK content; paraphrased, no phrase quoted, no figures reproduced); what each
+ADK judge is shown: `rubric_based_final_response_quality_v1.py`
+(`format_auto_rater_prompt`) and `rubric_based_multi_turn_trajectory_evaluator.py`
+(the prompt, `_assemble_dialogue_history`) at tag `v2.16.0`.

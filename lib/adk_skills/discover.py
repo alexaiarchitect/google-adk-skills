@@ -31,7 +31,7 @@ from .env import (
 from .eval_config import LoadedConfig, load_config, validate_config
 from .eval_yaml import plugin_layer
 from .evalset import LoadedEvalSet, load_evalset, stats, validate_evalset
-from .layout import LayoutInfo, detect_layout
+from .layout import LayoutInfo, detect_layout, project_python_files
 from .metrics import DEFAULT_CRITERIA, cost_tier
 from .report import GapReport, Option
 from .results import find_result_files, latest_per_evalset, parse_result
@@ -45,13 +45,16 @@ from .tools_ast import (
     compaction_suite_findings,
     confirmation_gated_tools,
     enum_tool_arg_findings,
+    eval_results_manager_findings,
     extract_module,
     mcp_prompt_argument_findings,
     parallel_worker_findings,
+    plugin_order_findings,
     skill_lifecycle_findings,
     stale_marker_findings,
     thought_grading_findings,
     tool_resolver,
+    workflow_graph_findings,
     workflow_retry_findings,
 )
 
@@ -629,6 +632,13 @@ class Discovery:
             report.extend(agent_tool_memory_findings(self.facts, adk_version=self.adk_version))
             report.extend(parallel_worker_findings(self.facts, adk_version=self.adk_version))
             report.extend(workflow_retry_findings(self.facts, adk_version=self.adk_version))
+            report.extend(workflow_graph_findings(self.facts, adk_version=self.adk_version))
+            report.extend(plugin_order_findings(self.facts, adk_version=self.adk_version))
+            report.extend(
+                eval_results_manager_findings(
+                    project_python_files(self.layout), adk_version=self.adk_version
+                )
+            )
             report.extend(
                 enum_tool_arg_findings(
                     self.facts,

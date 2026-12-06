@@ -4180,6 +4180,730 @@ def workflow_retry_findings(facts: ModuleFacts, *, adk_version: str | None = Non
     return sorted(findings, key=lambda f: (f.path or "", int((f.locator or "line 0").split()[-1])))
 
 
+# -- shared by AGT092-AGT094: names, classes and callbacks across files ----------------
+
+#: The first version these three fixes can ship in. Main after 2.16.0 still reads
+#: "2.16.0" in version.py, so `2.16.0` means the release and `main` the fix.
+LIVE_2_16_BUGS_FIXED_SINCE = "2.16.1"
+
+
+class _Project:
+    """Parsed files plus the lookups AGT092-AGT094 share.
+
+    A name is followed only when its meaning is unambiguous: bound once in the
+    innermost function around it that binds it, else once at module level, else
+    imported and bound once at module level elsewhere in the project.
+    """
+
+    def __init__(self, trees: dict[str, ast.Module]):
+        self.trees = trees
+        self.imports: dict[str, dict[str, tuple[str, str]]] = {}
+        self.classes: dict[str, list[tuple[str, ast.ClassDef]]] = {}
+        self.functions: dict[str, list[tuple[str, ast.FunctionDef | ast.AsyncFunctionDef]]] = {}
+        self.bindings: dict[str, list[tuple[str, ast.expr]]] = {}
+        #: Functions per file, for the scope of a name.
+        self.scopes: dict[str, list[ast.FunctionDef | ast.AsyncFunctionDef]] = {}
+        for file, tree in trees.items():
+            imported = self.imports.setdefault(file, {})
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom):
+                    module = "." * node.level + (node.module or "")
+                    for alias in node.names:
+                        imported[alias.asname or alias.name] = (module, alias.name)
+                elif isinstance(node, ast.Import):
+                    for alias in node.names:
+                        local = alias.asname or alias.name.split(".")[0]
+                        imported[local] = (alias.name, "")
+                elif isinstance(node, ast.ClassDef):
+                    self.classes.setdefault(node.name, []).append((file, node))
+                elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    self.functions.setdefault(node.name, []).append((file, node))
+                    self.scopes.setdefault(file, []).append(node)
+                elif isinstance(node, ast.Assign):
+                    for target in node.targets:
+                        if isinstance(target, ast.Name):
+                            self.bindings.setdefault(target.id, []).append((file, node.value))
+                elif (
+                    isinstance(node, ast.AnnAssign)
+                    and node.value is not None
+                    and isinstance(node.target, ast.Name)
+                ):
+                    self.bindings.setdefault(node.target.id, []).append((file, node.value))
+
+    def enclosing(self, file: str, node: ast.AST) -> list[ast.FunctionDef | ast.AsyncFunctionDef]:
+        """The functions around a node, innermost first (not the node itself)."""
+        line = getattr(node, "lineno", 0)
+        around = [
+            scope
+            for scope in self.scopes.get(file, [])
+            if scope is not node and scope.lineno <= line <= (scope.end_lineno or scope.lineno)
+        ]
+        return sorted(around, key=lambda scope: scope.lineno, reverse=True)
+
+    def _one(self, index: dict[str, list[tuple[str, Any]]], file: str, name: ast.Name) -> Any:
+        """The one binding (or function) `name` refers to at its place, or None."""
+
+        def only(items: list[tuple[str, Any]]) -> Any:
+            return items[0] if len(items) == 1 else None
+
+        def scope_of(item: tuple[str, Any]) -> Any:
+            return next(iter(self.enclosing(*item)), None)
+
+        here = [item for item in index.get(name.id, []) if item[0] == file]
+        scoped = [(scope_of(item), item) for item in here]
+        for function in self.enclosing(file, name):
+            local = [item for scope, item in scoped if scope is function]
+            if local:
+                return only(local)
+            args = function.args
+            if name.id in {a.arg for a in (*args.posonlyargs, *args.args, *args.kwonlyargs)}:
+                return None  # a parameter: the caller decides
+        at_module = [item for scope, item in scoped if scope is None]
+        if at_module:
+            return only(at_module)
+        _, original = self.imports.get(file, {}).get(name.id, ("", ""))
+        elsewhere = [item for item in index.get(original, []) if item[0] != file]
+        return only([item for item in elsewhere if scope_of(item) is None]) if original else None
+
+    def symbol(self, file: str, node: ast.AST | None) -> tuple[str, str, Any]:
+        """What a class or function reference is: `("adk", name, None)`,
+        `("project", name, (file, ClassDef))` or `("unknown", name, None)`."""
+        name = _name_of(node) or ""
+        if not isinstance(node, (ast.Name, ast.Attribute)):
+            return "unknown", name, None
+        imported = self.imports.get(file, {})
+        module, original = imported.get(_dotted(node).split(".")[0], ("", ""))
+        if module.startswith("google.adk"):
+            return "adk", (original or name) if isinstance(node, ast.Name) else name, None
+        lookup = original or name if isinstance(node, ast.Name) else name
+        found = self.classes.get(lookup, [])
+        here = [item for item in found if item[0] == file]
+        if len(here or found) == 1:
+            return "project", lookup, (here or found)[0]
+        # Neither imported nor defined here (a star import): taken at its name,
+        # as the older rules do. Imported from anywhere else: not ADK's.
+        return ("unknown" if module or found else "adk"), name, None
+
+    def value(self, file: str, node: ast.AST | None) -> tuple[str, ast.AST | None]:
+        """Follow `NAME` to the expression bound to it, with the file it is in."""
+        seen: set[int] = set()
+        while isinstance(node, ast.Name) and id(node) not in seen:
+            seen.add(id(node))
+            bound = self._one(self.bindings, file, node)
+            if bound is None:
+                break
+            file, node = bound
+        return file, node
+
+    def function(self, file: str, node: ast.AST | None) -> Any:
+        """The project function a call's `func` names, as (file, def), or None."""
+        return self._one(self.functions, file, node) if isinstance(node, ast.Name) else None
+
+    def derives(
+        self, file: str, node: ast.AST, roots: Iterable[str], _seen: frozenset = frozenset()
+    ):
+        """The project classes between a reference and an ADK class in `roots`:
+        `[]` for the ADK class itself, None when it does not derive from one."""
+        kind, name, found = self.symbol(file, node)
+        if kind == "adk":
+            return [] if name in roots else None
+        if found is None or id(found[1]) in _seen:
+            return None
+        for base in found[1].bases:
+            chain = self.derives(found[0], base, roots, _seen | {id(found[1])})
+            if chain is not None:
+                return [found, *chain]
+        return None
+
+
+def _none_constant(node: ast.AST | None) -> bool:
+    return node is None or (isinstance(node, ast.Constant) and node.value is None)
+
+
+def _call_label(call: ast.Call, fallback: str) -> str:
+    name = _kwarg(call, "name") or _kwarg(call, "app_name")
+    literal = _literal(name)
+    return f"{fallback} {literal!r}" if isinstance(literal, str) else f"{fallback}(...)"
+
+
+# -- AGT092: a plugin that ends the callback chain (through 2.16.0) --------------------
+
+PLUGIN_CHAIN_COMMIT = "372c89a1a"
+MULTIMODAL_PLUGIN = "MultimodalToolResultsPlugin"
+SAVE_FILES_PLUGIN = "SaveFilesAsArtifactsPlugin"
+_SRC_PLUGIN_CHAIN = (
+    "adk-python v2.16.0: plugins/multimodal_tool_results_plugin.py, "
+    "plugins/save_files_as_artifacts_plugin.py, plugins/plugin_manager.py (_run_callbacks); "
+    "fixed by 372c89a1a (main after 2.16.0)"
+)
+#: ADK plugins that define the two affected callbacks, with the first release
+#: that does (read from 2.9.2 to 2.16.0 and main edf3caa80).
+ADK_PLUGIN_CALLBACKS: dict[str, dict[str, str]] = {
+    "after_tool_callback": {
+        "BigQueryAgentAnalyticsPlugin": "2.9",
+        "DebugLoggingPlugin": "2.9",
+        "LoggingPlugin": "2.9",
+        "ModelArmorPlugin": "2.12",
+        MULTIMODAL_PLUGIN: "2.9",
+        "ReflectAndRetryToolPlugin": "2.9",
+    },
+    "on_user_message_callback": {
+        "BigQueryAgentAnalyticsPlugin": "2.9",
+        "DebugLoggingPlugin": "2.9",
+        "LoggingPlugin": "2.9",
+        SAVE_FILES_PLUGIN: "2.9",
+    },
+}
+#: The other ADK plugins: known to define neither.
+ADK_PLUGINS_WITHOUT = frozenset(
+    {
+        "BasePlugin",
+        "AutoTracingPlugin",
+        "ContextFilterPlugin",
+        "EnsureRetryOptionsPlugin",
+        "EnvironmentSimulationPlugin",
+        "GlobalInstructionPlugin",
+        "GroundingPlugin",
+        "ReflectAndRetryModelPlugin",
+        "ToolCallIntegrityPlugin",
+    }
+)
+ADK_PLUGINS = ADK_PLUGINS_WITHOUT.union(*ADK_PLUGIN_CALLBACKS.values())
+MULTIMODAL_ORDER_FIX = f"list `{MULTIMODAL_PLUGIN}` last in `plugins=[...]`"
+MULTIMODAL_AGENT_FIX = (
+    "the agent's own `after_tool_callback` stays skipped wherever the plugin is listed: move "
+    f"that logic into a plugin listed before `{MULTIMODAL_PLUGIN}`, or list a subclass whose "
+    "`after_tool_callback` awaits `super()` and returns None when it got back the same `result` "
+    "object"
+)
+SAVE_FILES_FIX = (
+    f"list `{SAVE_FILES_PLUGIN}` last in `plugins=[...]`, or pass `artifact_service=` to the "
+    "`Runner` (without one the plugin saves nothing either)"
+)
+PLUGIN_LIST_CALLS = ("App", "Runner", "InMemoryRunner")
+
+
+def _callback_owner(
+    project: _Project,
+    file: str,
+    node: ast.AST | None,
+    callback: str,
+    adk_version: str | None,
+    _seen: frozenset = frozenset(),
+) -> str | None:
+    """The class whose `callback` a plugin class runs: an ADK plugin's name,
+    `project:<class>`, "" when it keeps BasePlugin's no-op, None when unreadable."""
+    kind, name, found = project.symbol(file, node)
+    if kind == "adk":
+        since = ADK_PLUGIN_CALLBACKS[callback].get(name)
+        if since is not None:
+            return name if runner_at_least(adk_version, since, unprobed=True) else ""
+        return "" if name in ADK_PLUGINS else None
+    if found is None or id(found[1]) in _seen:
+        return None
+    class_file, cls = found
+    for item in cls.body:
+        if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            names = {item.name}
+        elif isinstance(item, ast.Assign):
+            names = {t.id for t in item.targets if isinstance(t, ast.Name)}
+        else:
+            continue
+        if callback in names:
+            return f"project:{name}"
+    unreadable = False
+    for base in cls.bases:
+        owner = _callback_owner(project, class_file, base, callback, adk_version, _seen | {id(cls)})
+        if owner:
+            return owner
+        unreadable = unreadable or owner is None
+    return None if unreadable else ""
+
+
+def _agent_after_tool_callbacks(project: _Project) -> list[str]:
+    """`claims_agent (agent.py line 12)` for every LLM agent with its own
+    `after_tool_callback=` (not None or an empty list)."""
+    found: list[str] = []
+    for file, tree in project.trees.items():
+        for call in ast.walk(tree):
+            if not isinstance(call, ast.Call) or _name_of(call.func) not in LLM_AGENT_CALLS:
+                continue
+            _, value = project.value(file, _kwarg(call, "after_tool_callback"))
+            if _none_constant(value) or (
+                isinstance(value, (ast.List, ast.Tuple)) and not value.elts
+            ):
+                continue
+            name = _literal(_kwarg(call, "name"))
+            who = repr(name) if isinstance(name, str) else "an agent"
+            found.append(f"{who} ({Path(file).name} line {call.lineno})")
+    return found
+
+
+def plugin_order_findings(facts: ModuleFacts, *, adk_version: str | None = None) -> list[Finding]:
+    """AGT092: a bundled plugin that ends the callback chain with its own input.
+
+    Through 2.16.0 `MultimodalToolResultsPlugin.after_tool_callback` returns the
+    tool result itself when there is no `Part` to convert (every ordinary tool
+    result), and `SaveFilesAsArtifactsPlugin.on_user_message_callback` returns
+    the user message when the runner has no artifact service. `PluginManager`
+    stops at the first value that is not None, so the plugins listed after it
+    lose that callback, and for tool results so does the agent. `372c89a1a`
+    (main after 2.16.0) returns None on both paths.
+
+    Read from a literal `plugins=[...]` of App, Runner or InMemoryRunner (names
+    followed). Warn: a later plugin defines `after_tool_callback`, or an agent
+    in the project sets its own. Info: the only later plugins are classes that
+    cannot be read; `SaveFilesAsArtifactsPlugin` before a plugin that defines
+    `on_user_message_callback`, unless an artifact service is certain. Nothing
+    from 2.16.1, on an unparsable version (`main`), or when every later plugin
+    is known to leave the callback alone.
+    """
+    if runner_at_least(adk_version, LIVE_2_16_BUGS_FIXED_SINCE, unprobed=False):
+        return []
+    if not any(name.startswith("google.adk") for name in facts.imports):
+        return []
+    project = _Project(_parse_files(facts.files))
+    runner = adk_version or "not probed, so written for the 2.16 target"
+
+    sites: list[tuple[str, ast.Call, str]] = []
+    runners: list[tuple[str, ast.Call, str]] = []
+    for file, tree in project.trees.items():
+        for call in ast.walk(tree):
+            name = _name_of(call.func) if isinstance(call, ast.Call) else None
+            if name in PLUGIN_LIST_CALLS:
+                sites.append((file, call, name))
+                if name != "App":
+                    runners.append((file, call, name))
+
+    def has_artifacts(file: str, call: ast.Call, name: str) -> bool:
+        """This runner certainly has an artifact service."""
+        if name == "InMemoryRunner":
+            return True
+        return not _none_constant(project.value(file, _kwarg(call, "artifact_service"))[1])
+
+    agent_callbacks = _agent_after_tool_callbacks(project)
+    findings: list[Finding] = []
+    seen: set[int] = set()
+    for file, call, name in sites:
+        list_file, plugins = project.value(file, _kwarg(call, "plugins"))
+        if not isinstance(plugins, (ast.List, ast.Tuple)) or id(plugins) in seen:
+            continue
+        seen.add(id(plugins))
+        entries: list[tuple[ast.expr, str, str, ast.AST | None]] = []
+        for element in plugins.elts:
+            value_file, value = project.value(list_file, element)
+            func = value.func if isinstance(value, ast.Call) else None
+            label = _name_of(func) if func is not None else _unparse(element)
+            entries.append((element, label or "?", value_file, func))
+        who = _call_label(call, name)
+
+        def later(
+            index: int, callback: str, entries: list = entries
+        ) -> tuple[list[str], list[str]]:
+            """The plugins after `index` that define `callback`, and the unreadable ones."""
+            defined, unreadable = [], []
+            for _, label, value_file, func in entries[index + 1 :]:
+                owner = _callback_owner(project, value_file, func, callback, adk_version)
+                if owner:
+                    defined.append(f"`{label}`")
+                elif owner is None:
+                    unreadable.append(f"`{label}`")
+            return defined, unreadable
+
+        def add(
+            severity: str, element: ast.expr, message: str, fix: str, path: str = list_file
+        ) -> None:
+            findings.append(
+                Finding(
+                    id="AGT092",
+                    severity=severity,
+                    area="agent",
+                    message=f"{message}; `{PLUGIN_CHAIN_COMMIT}` (main after 2.16.0) fixes it "
+                    f"(runner {runner})",
+                    path=path,
+                    locator=f"line {element.lineno}",
+                    fix=fix,
+                    source=_SRC_PLUGIN_CHAIN,
+                )
+            )
+
+        done: set[str] = set()
+        for index, (element, label, value_file, func) in enumerate(entries):
+            if (
+                MULTIMODAL_PLUGIN not in done
+                and func is not None
+                and _callback_owner(project, value_file, func, "after_tool_callback", adk_version)
+                == MULTIMODAL_PLUGIN
+            ):
+                done.add(MULTIMODAL_PLUGIN)
+                defined, unreadable = later(index, "after_tool_callback")
+                if not (defined or unreadable or agent_callbacks):
+                    continue
+                skipped = []
+                if defined:
+                    skipped.append(f"`after_tool_callback` of {', '.join(defined)} (listed later)")
+                if agent_callbacks:
+                    skipped.append(
+                        f"the agent's own `after_tool_callback` ({', '.join(agent_callbacks)})"
+                    )
+                if unreadable:
+                    skipped.append(
+                        f"`after_tool_callback` of {', '.join(unreadable)} if it defines one "
+                        "(listed later, class not readable here)"
+                    )
+                fixes = [MULTIMODAL_ORDER_FIX] if defined or unreadable else []
+                if agent_callbacks:
+                    fixes.append(MULTIMODAL_AGENT_FIX)
+                add(
+                    "warn" if defined or agent_callbacks else "info",
+                    element,
+                    f"{who}: through ADK 2.16.0 `{label}` returns every ordinary tool result (no "
+                    "`Part` in it) instead of None, and the first value that is not None ends the "
+                    f"plugin chain. Skipped without an error: {'; '.join(skipped)}",
+                    "; ".join(fixes),
+                )
+            if (
+                SAVE_FILES_PLUGIN not in done
+                and func is not None
+                and _callback_owner(
+                    project, value_file, func, "on_user_message_callback", adk_version
+                )
+                == SAVE_FILES_PLUGIN
+            ):
+                done.add(SAVE_FILES_PLUGIN)
+                defined, _ = later(index, "on_user_message_callback")
+                used_by = runners if name == "App" else [(file, call, name)]
+                if not defined or (used_by and all(has_artifacts(*item) for item in used_by)):
+                    continue
+                add(
+                    "info",
+                    element,
+                    f"{who}: if the `Runner` has no artifact service, `{label}` returns the user "
+                    "message instead of None through ADK 2.16.0, which ends the plugin chain and "
+                    f"skips `on_user_message_callback` of {', '.join(defined)} (listed later). "
+                    "`InMemoryRunner`, `adk run`, `adk web` and `adk eval` always have one; a "
+                    "`Runner(...)` of your own has one only with `artifact_service=`",
+                    SAVE_FILES_FIX,
+                )
+    return findings
+
+
+# -- AGT093: `Workflow(graph=...)` is taken as given (through 2.16.0) ------------------
+
+WORKFLOW_GRAPH_COMMIT = "2fbd38dfb"
+_SRC_WORKFLOW_GRAPH = (
+    "adk-python v2.16.0: workflow/_workflow.py (model_post_init, model_copy, _finalize), "
+    "workflow/_graph.py (validate_graph); changed by 2fbd38dfb (main after 2.16.0)"
+)
+WORKFLOW_GRAPH_FIX = (
+    "pass `edges=[...]` instead: it is validated and its terminal nodes are computed on every "
+    "version. To keep the graph object, call `graph.validate_graph()` and then pass "
+    "`graph=graph`. Branches that each end in a node with output need a `JoinNode`"
+)
+
+
+def _graph_is_validated(project: _Project, file: str, node: ast.AST) -> bool:
+    """`validate_graph()` is called on it, or it is another workflow's `.graph`."""
+
+    def validates(tree: ast.AST, names: set[str] | None = None) -> bool:
+        return any(
+            isinstance(sub, ast.Call)
+            and isinstance(sub.func, ast.Attribute)
+            and sub.func.attr == "validate_graph"
+            and (names is None or _name_of(sub.func.value) in names)
+            for sub in ast.walk(tree)
+        )
+
+    value_file, value = project.value(file, node)
+    if isinstance(node, ast.Name) and value is not None:
+        # Where the graph is built: its function, or the whole module.
+        scope = next(iter(project.enclosing(value_file, value)), project.trees[value_file])
+        original = project.imports.get(file, {}).get(node.id, ("", ""))[1]
+        if validates(scope, {node.id, original}):
+            return True
+    if isinstance(value, ast.Attribute) and value.attr == "graph":
+        return True
+    if isinstance(value, ast.Call):
+        built = project.function(value_file, value.func)
+        return built is not None and validates(built[1])
+    return False
+
+
+def workflow_graph_findings(facts: ModuleFacts, *, adk_version: str | None = None) -> list[Finding]:
+    """AGT093: a graph handed to a `Workflow` directly.
+
+    Through 2.16.0 `Workflow(graph=g)` and `model_copy(update={"graph": g})`
+    skip `validate_graph()`, which is also what computes the terminal nodes. The
+    workflow runs, but as a node of another workflow (or through
+    `ctx.run_node`) it hands on None instead of its output. `2fbd38dfb` (main
+    after 2.16.0) validates the graph there, so an invalid one raises at
+    construction and several terminal nodes with output fail at run time.
+
+    Warn when the workflow is seen nested, through 2.16.0 or unprobed; info
+    otherwise, and on 2.16.1+/`main` (about the validation). Never: `edges=`,
+    `graph=None`, a graph on which the project calls `validate_graph()`, or
+    another workflow's `.graph`.
+    """
+    if not any(name.startswith("google.adk") for name in facts.imports):
+        return []
+    project = _Project(_parse_files(facts.files))
+    fixed = runner_at_least(adk_version, LIVE_2_16_BUGS_FIXED_SINCE, unprobed=False)
+    runner = adk_version or "not probed, so written for the 2.16 target"
+
+    def workflow_call(file: str, node: ast.AST | None) -> ast.Call | None:
+        """`Workflow(...)` or a project subclass that does not validate itself."""
+        if not isinstance(node, ast.Call):
+            return None
+        chain = project.derives(file, node.func, ("Workflow",))
+        if chain is None:
+            return None
+        for _, cls in chain:
+            if any(
+                isinstance(sub, ast.Attribute) and sub.attr == "validate_graph"
+                for sub in ast.walk(cls)
+            ):
+                return None
+        return node
+
+    def copy_source(file: str, node: ast.AST | None, depth: int = 0) -> ast.Call | None:
+        """The `Workflow(...)` behind `wf`, `Workflow(...)` or `wf.model_copy(...)`."""
+        file, node = project.value(file, node)
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "model_copy"
+            and depth < 5
+        ):
+            return copy_source(file, node.func.value, depth + 1)
+        return workflow_call(file, node)
+
+    def update_value(file: str, call: ast.Call, key: str) -> tuple[str, ast.AST | None]:
+        """The value `model_copy(update={key: ...})` or `update=dict(key=...)` sets."""
+        file, update = project.value(file, _kwarg(call, "update"))
+        if isinstance(update, ast.Dict):
+            for item, value in zip(update.keys, update.values, strict=True):
+                if isinstance(item, ast.Constant) and item.value == key:
+                    return file, value
+        elif isinstance(update, ast.Call) and _name_of(update.func) == "dict":
+            return file, _kwarg(update, key)
+        return file, None
+
+    # id(call) -> (file, call, label, how); and every expression that holds nodes.
+    sites: dict[int, tuple[str, ast.Call, str, str]] = {}
+    holders: list[tuple[str, ast.AST, str]] = []
+    for file, tree in project.trees.items():
+        for call in ast.walk(tree):
+            if not isinstance(call, ast.Call):
+                continue
+            how, graph_file, graph = "", file, None
+            label = ""
+            if workflow_call(file, call) is not None:
+                label = _call_label(call, _name_of(call.func) or "Workflow")
+                graph, how = _kwarg(call, "graph"), "`graph=`"
+                holders.extend((file, kw.value, label) for kw in call.keywords if kw.arg == "edges")
+            elif isinstance(call.func, ast.Attribute) and call.func.attr == "model_copy":
+                source = copy_source(file, call.func.value)
+                if source is None:
+                    continue
+                label = _call_label(source, _name_of(source.func) or "Workflow")
+                graph_file, graph = update_value(file, call, "graph")
+                how = '`model_copy(update={"graph": ...})`'
+            elif (
+                isinstance(call.func, ast.Attribute) and call.func.attr == "run_node" and call.args
+            ):
+                holders.append((file, call.args[0], "`run_node(...)`"))
+                continue
+            if graph is None:
+                continue
+            holders.append((graph_file, graph, label))
+            if _none_constant(project.value(graph_file, graph)[1]):
+                continue
+            if not _graph_is_validated(project, graph_file, graph):
+                sites[id(call)] = (file, call, label, how)
+    if not sites:
+        return []
+
+    nested: dict[int, str] = {}
+
+    def reach(file: str, expr: ast.AST, holder: str, seen: set[int]) -> None:
+        """Mark the sites an `edges=` / `graph=` / `run_node` expression contains."""
+        for node in ast.walk(expr):
+            if id(node) in sites:
+                nested.setdefault(id(node), holder)
+            elif isinstance(node, ast.Call):
+                built = project.function(file, node.func)
+                if built is None or id(built[1]) in seen:
+                    continue
+                seen.add(id(built[1]))
+                for sub in ast.walk(built[1]):
+                    if isinstance(sub, ast.Return) and sub.value is not None:
+                        reach(built[0], sub.value, holder, seen)
+            elif isinstance(node, ast.Name):
+                value_file, value = project.value(file, node)
+                if value is None or isinstance(value, ast.Name) or id(value) in seen:
+                    continue
+                seen.add(id(value))
+                if id(value) in sites:
+                    nested.setdefault(id(value), holder)
+                elif workflow_call(value_file, value) is None:
+                    reach(value_file, value, holder, seen)
+
+    for file, expr, holder in holders:
+        reach(file, expr, holder, set())
+
+    findings: list[Finding] = []
+    for key, (file, call, label, how) in sites.items():
+        holder = nested.get(key)
+        if fixed:
+            severity = "info"
+            message = (
+                f"{label}: {how} is validated like `edges=` from `{WORKFLOW_GRAPH_COMMIT}` (main "
+                "after 2.16.0): an unreachable node or an unconditional cycle raises when the "
+                "workflow is built, and more than one terminal node with output fails at run time "
+                "(`multiple terminal nodes produced output`). Through 2.16.0 neither was checked"
+            )
+        elif holder:
+            severity = "warn"
+            message = (
+                f"{label}: {how} is taken as given through ADK 2.16.0: never validated, and its "
+                f"terminal nodes are not computed, so nested in {holder} this workflow hands on "
+                "None instead of its output: the next node works on None, or fails its input "
+                "validation when it is typed; "
+                f"`{WORKFLOW_GRAPH_COMMIT}` (main after 2.16.0) validates it"
+            )
+        else:
+            severity = "info"
+            message = (
+                f"{label}: {how} is taken as given through ADK 2.16.0: never validated, and its "
+                "terminal nodes are not computed. On its own it runs; nested in another workflow "
+                f"it would hand on None. `{WORKFLOW_GRAPH_COMMIT}` (main after 2.16.0) validates "
+                "it, so an invalid graph then raises when the workflow is built, and more than "
+                "one terminal node with output fails at run time"
+            )
+        findings.append(
+            Finding(
+                id="AGT093",
+                severity=severity,
+                area="agent",
+                message=f"{message} (runner {runner})",
+                path=file,
+                locator=f"line {call.lineno}",
+                fix=WORKFLOW_GRAPH_FIX,
+                source=_SRC_WORKFLOW_GRAPH,
+            )
+        )
+    return findings
+
+
+# -- AGT094: a results manager without `multi_run_case_summaries` (2.15.0-2.16.0) ------
+
+RESULTS_MANAGER_COMMIT = "0d3e18583"
+RESULTS_MANAGER_SINCE = "2.15.0"
+RESULTS_MANAGERS = (
+    "EvalSetResultsManager",
+    "LocalEvalSetResultsManager",
+    "GcsEvalSetResultsManager",
+)
+_SRC_RESULTS_MANAGER = (
+    "adk-python v2.15.0-v2.16.0: evaluation/local_eval_service.py (evaluate), "
+    "evaluation/eval_set_results_manager.py; fixed by 0d3e18583 (main after 2.16.0)"
+)
+RESULTS_MANAGER_FIX = (
+    "add `multi_run_case_summaries=None` to `save_eval_set_result` (or accept `**kwargs`) and "
+    "store it; in a subclass of the local or GCS manager hand it to `super()` when it is not "
+    "None. Either signature also works on older releases"
+)
+
+
+def eval_results_manager_findings(
+    files: Iterable[str], *, adk_version: str | None = None
+) -> list[Finding]:
+    """AGT094: `save_eval_set_result` overridden with the three-argument signature.
+
+    From 2.15.0 `LocalEvalService.evaluate` passes `multi_run_case_summaries=`
+    whenever a case ran more than once (`AgentEvaluator` runs each twice by
+    default) or a `multi_run_config` is set, so such an override raises
+    TypeError after every run was paid for, and nothing is saved. `0d3e18583`
+    (main after 2.16.0) leaves the keyword out for it.
+
+    `files` is the whole project (:func:`adk_skills.layout.project_python_files`),
+    not the agent directory: these classes live in tests or eval helpers. Error
+    on 2.15.0-2.16.0 and unprobed, info on 2.16.1+/`main` (the summaries are
+    dropped), nothing before 2.15.0.
+    """
+    if not runner_at_least(adk_version, RESULTS_MANAGER_SINCE, unprobed=True):
+        return []
+    # Parsing a whole project is only worth it when the method is there at all.
+    files = list(files)
+    for file in files:
+        try:
+            if "save_eval_set_result" in Path(file).read_text(encoding="utf-8"):
+                break
+        except (OSError, UnicodeDecodeError):
+            continue
+    else:
+        return []
+    project = _Project(_parse_files(files))
+    fixed = runner_at_least(adk_version, LIVE_2_16_BUGS_FIXED_SINCE, unprobed=False)
+    runner = adk_version or "not probed, so written for the 2.16 target"
+
+    findings: list[Finding] = []
+    for file, tree in project.trees.items():
+        for cls in ast.walk(tree):
+            if not isinstance(cls, ast.ClassDef):
+                continue
+            method = next(
+                (
+                    item
+                    for item in cls.body
+                    if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
+                    and item.name == "save_eval_set_result"
+                ),
+                None,
+            )
+            if method is None or any(
+                _name_of(decorator) == "abstractmethod" for decorator in method.decorator_list
+            ):
+                continue
+            accepted = {arg.arg for arg in (*method.args.args, *method.args.kwonlyargs)}
+            if method.args.kwarg is not None or "multi_run_case_summaries" in accepted:
+                continue
+            if all(project.derives(file, base, RESULTS_MANAGERS) is None for base in cls.bases):
+                continue
+            bases = ", ".join(_unparse(base) or "?" for base in cls.bases)
+            who = f"class {cls.name}({bases}): `save_eval_set_result` takes neither "
+            who += "`multi_run_case_summaries` nor `**kwargs`"
+            if fixed:
+                severity = "info"
+                message = (
+                    f"{who}; from `{RESULTS_MANAGER_COMMIT}` (main after 2.16.0) it is called "
+                    "without them, so the results are saved and the per-case summaries of a "
+                    "multi-run eval are dropped. ADK 2.15.0-2.16.0 raise TypeError there"
+                )
+            else:
+                severity = "error"
+                message = (
+                    f"{who}; ADK 2.15.0-2.16.0 pass that keyword whenever a case ran more than "
+                    "once (`AgentEvaluator` defaults to `num_runs=2`) or a `multi_run_config` is "
+                    "set, so the eval ends in `TypeError: ... got an unexpected keyword argument "
+                    "'multi_run_case_summaries'` after every run was paid for, with nothing saved; "
+                    f"`{RESULTS_MANAGER_COMMIT}` (main after 2.16.0) fixes it"
+                )
+            findings.append(
+                Finding(
+                    id="AGT094",
+                    severity=severity,
+                    area="agent",
+                    message=f"{message} (runner {runner})",
+                    path=file,
+                    locator=f"line {method.lineno}",
+                    fix=RESULTS_MANAGER_FIX,
+                    source=_SRC_RESULTS_MANAGER,
+                )
+            )
+    return findings
+
+
 _SRC_STREAMING = (
     "adk-python: flows/llm_flows/tools/_agent_tools.py "
     "(mark_live_async_tools_non_blocking, run_live only); tools/function_tool.py "

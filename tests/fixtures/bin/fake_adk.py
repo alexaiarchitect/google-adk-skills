@@ -67,7 +67,7 @@ def _default_detail_fix() -> str:
     if not re.match(r"^\d+\.\d+(?:\.\d+)?$", VERSION.strip()):
         return "1"
     parts = tuple(int(x) for x in VERSION.strip().split("."))
-    return "1" if parts >= (2, 16, 0) else "0"
+    return "1" if parts >= (2, 16) else "0"
 
 
 def _probe(code: str, args: list[str]) -> int:

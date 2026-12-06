@@ -22,6 +22,26 @@ calls, seconds to run.
 **What it costs.** Nothing, which is why it can run on every push without anyone
 weighing it up.
 
+**Prove a new case before it gates.** A regression case added with a fix has to
+fail on the agent without the fix, or it guards nothing. Google's bug-fixing agent
+checks every patch in both directions (Jia, Liu and Jacobson, below); for an
+evalset, check out the old agent beside the new one and run the same case on both:
+
+```bash
+git worktree add ../before-fix origin/main
+python3 .../run_evals.py ../before-fix/app --evalset tests/eval/claims.evalset.json \
+    --config tests/eval/eval_config.json --cases regression_stale_amount \
+    --not-evaluated warn                                                   # must exit 1
+python3 .../run_evals.py app --evalset tests/eval/claims.evalset.json \
+    --config tests/eval/eval_config.json --cases regression_stale_amount   # must exit 0
+```
+
+Exit 1 is the proof, not exit 2 (the old agent did not run) or 3 (the case was
+never scored; without `--not-evaluated warn` that also reads as 1). Read the
+first divergence of the failing run too: it should be the bug, not a tool the old
+agent never had. When the bug shows only sometimes, repeat both sides (`--runs 5`).
+Once per new case, on the pull request that adds it, is enough.
+
 ## The scheduled tier
 
 **Metrics.** Everything that pays a model: rubric response quality, restraint
@@ -104,3 +124,5 @@ cost-tiering practice follows the LinkedIn Learning course *Evaluating AI Agents
 with Google ADK*, recommended as background reading. Merge rules: "Evaluating AI
 agents: moving past the vibe check", Google Developers Blog, 2026-10-15,
 https://developers.googleblog.com/evaluating-ai-agents-moving-past-the-vibe-check/.
+A regression case that fails without the fix: Bill Jia, Ting Liu and Daniel Jacobson, "Building a bug-fixing agent that proves its patches and gets better as it learns", Google Cloud Blog, 2026-12-08, https://cloud.google.com/blog/topics/systems/bugfixagent-uses-gemini-to-automate-patch-remediation-at-scale/
+(paraphrased, no phrase quoted, no figures reproduced).

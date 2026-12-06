@@ -11,7 +11,11 @@
 
 `app:` and `user:` are keyed on the app name, which is why an eval case whose
 `session_input.app_name` differs from production reads and writes a different
-scope.
+scope. `VertexAiSessionService(agent_engine_id=...)` is the exception: it drops
+`app_name`, so apps sharing one engine share sessions, `app:` state and each
+user's `user:` state. Main after 2.16.0 (`edf3caa80`, `678d88749`) logs a warning
+once when it sees a second app name; 2.16.0 says nothing. Give each app, and the
+eval runs, an engine of its own.
 
 **Session services in 2.14.0.** `VertexAiSessionService.create_session` accepts
 only `display_name`, `ttl`, `expire_time` and `labels` (camelCase too) as extra
@@ -34,6 +38,13 @@ counters and lists that many sessions update out of `app:`/`user:` state (a tabl
 your tool owns), and do not read a lost key in a concurrent load test as an agent
 bug. The adk-docs session page now scopes `DatabaseSessionService`'s two-tier
 locking (in-process plus database) to Python (`71d96088c`).
+
+**Stateful code executors (main after 2.16.0, `edf3caa80`, `91ee804d2`).** Through
+2.16.0 a stateful executor's execution id is the session id alone, or whatever id
+is already stored in state: two users whose sessions are both called `s1` get the
+same one (measured) and so the same runtime, variables included. Use unique
+session ids. Main derives the id from app, user and session, so after the upgrade
+an open session starts with a new runtime.
 
 ## Write through the framework
 
@@ -216,5 +227,5 @@ Concurrent `app:`/`user:` writes: `sessions/database_session_service.py` and
 `integrations/redis/` at main `175682204` (`6b2d45523`), in 2.15.0
 with `a0339b776` and `d09599e48`; adk-docs `docs/sessions/session/index.md` at `416a74dbd`
 (`71d96088c`: the two-tier locking described as Python-only). `sessions/vertex_ai_session_service.py` (the
-`ValueError` measured on 2.14.0, `968cd86`); Firestore payloads `0894c03` from the
+`ValueError` measured on 2.14.0, `968cd86`; one engine for every app name measured on 2.16.0 and main `edf3caa80`, `678d88749`); `flows/llm_flows/extensions/_code_execution.py` (`_get_or_set_execution_id`, both, `91ee804d2`); Firestore payloads `0894c03` from the
 2.14.0 CHANGELOG.

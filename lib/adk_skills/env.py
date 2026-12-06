@@ -512,6 +512,14 @@ def _version_tuple(version: str) -> tuple[int, ...]:
     return tuple(parts)
 
 
+def _release_key(version: str) -> tuple[int, ...]:
+    """`_version_tuple` padded to three components for comparisons, so a two-part
+    release equals its `.0`: `2.16` == `2.16.0`, `2.15` < `2.15.1`. A version
+    with no leading number stays empty, older than any release."""
+    parts = _version_tuple(version)
+    return parts + (0,) * (3 - len(parts)) if parts else parts
+
+
 def version_is_supported(version: str | None) -> bool:
     """This plugin targets ADK 2.x: 2.9 through 2.16 are all supported."""
     if not version:
@@ -524,11 +532,12 @@ def version_at_least(version: str | None, minimum: str = ADK_TARGET) -> bool:
 
     `"2.9.2"` is **older** than `"2.10.0"`, which a string comparison gets
     wrong, and that pair is exactly the one every 2.10-only behaviour turns on.
-    An unknown version is not assumed to be new enough.
+    `"2.16"` equals `"2.16.0"` (`pip` reads them as the same release). An
+    unknown version is not assumed to be new enough.
     """
     if not version:
         return False
-    return _version_tuple(version) >= _version_tuple(minimum)
+    return _release_key(version) >= _release_key(minimum)
 
 
 def version_is_parsable(version: str | None) -> bool:
@@ -587,8 +596,8 @@ def tabulate_is_old(version: str | None) -> bool:
     """A parsable tabulate version below 0.10 (`0.9`, `0.9.0`, `0.8.10`)."""
     if not version:
         return False
-    parsed = _version_tuple(version)
-    return bool(parsed) and parsed < _version_tuple(TABULATE_FIXED)
+    parsed = _release_key(version)
+    return bool(parsed) and parsed < _release_key(TABULATE_FIXED)
 
 
 def detail_table_crash_finding(

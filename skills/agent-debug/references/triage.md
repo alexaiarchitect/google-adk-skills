@@ -58,7 +58,13 @@ what a restraint rubric tests.
 
 **A tool that should have been called never is → prompt layer.**
 The descriptions do not distinguish the tools. Rewrite them around *when to call*
-rather than what they do.
+rather than what they do. First check that the model was offered the tool at all:
+`tool_declarations` in the result file's `app_details`, or
+`gen_ai.tool.definitions` on the `generate_content` span. Through 2.16.0
+`McpToolset` reads only the first page of an MCP server's tool list, so a tool on
+a later page is missing with no error, and no description fixes that; raise the
+server's page size or split it (main after 2.16.0, `edf3caa80`, `f17b433b6`, reads
+every page).
 
 **The trajectory looks right and the outcome is wrong → cascading error.**
 Work backwards to the first divergence. The fix belongs there, however far it is
@@ -82,13 +88,17 @@ workflow; then consider a stronger model **for that step only**.
 
 Four things, and skipping the last two is how the same bug comes back:
 
-1. **Add a regression case.** The repro that found it becomes the guard.
+1. **Add a regression case, and see it fail first.** The repro that found it
+   becomes the guard, but only if it fails on the agent without the fix: a case
+   that passes on both sides never touched the bug (`/adk:eval-ci`
+   `tiered-pipeline.md` has the commands).
 2. **Re-run pass@k.** Five runs, so you know the fix holds rather than that it
    held once.
 3. **Run the full suite.** A fix at the prompt layer routinely changes behaviour
    in a case nobody was looking at.
-4. **Write down the root cause.** Next time the shape appears, the note is worth
-   more than the fix was.
+4. **Write down the root cause**, filed under the failure shape rather than in one
+   long list. Next time the shape appears, the note is worth more than the fix
+   was, provided whoever debugs it reads only the notes for that shape.
 
 ## Quick reference
 
@@ -105,6 +115,9 @@ Four things, and skipping the last two is how the same bug comes back:
 
 ---
 
-Sources: this plugin. The three-layer triage and the decision tree follow the
+Sources: this plugin; `adk-python: tools/mcp_tool/mcp_toolset.py` at tag `v2.16.0`
+and main `edf3caa80` (`f17b433b6`). The case that must fail without the fix and
+notes kept per defect class: Bill Jia, Ting Liu and Daniel Jacobson, "Building a bug-fixing agent that proves its patches and gets better as it learns", Google Cloud Blog, 2026-12-08, https://cloud.google.com/blog/topics/systems/bugfixagent-uses-gemini-to-automate-patch-remediation-at-scale/
+(not an ADK post; paraphrased, no phrase quoted, no figures reproduced). The three-layer triage and the decision tree follow the
 LinkedIn Learning course *Evaluating AI Agents with Google ADK*, recommended as
 background reading.

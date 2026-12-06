@@ -14,7 +14,22 @@ tree it came from.
     Licensed under the Apache License, Version 2.0
     https://github.com/google/adk-python
 
-Snapshot (sync of 2026-12-05): release **2.16.0** (released 2026-12-03; tag
+Snapshot (sync of 2026-12-08): release **2.16.0** still, and `main` at
+`edf3caa80` (2026-12-08), 37 commits after `b454d287d` and 49 after the fork from
+which `v2.16.0` was cut, in no tag; `main`'s `version.py` reads 2.16.0. Main-only
+facts of this sync are labelled "main after 2.16.0 (`edf3caa80`)": `2fbd38dfb`
+(`Workflow(graph=)` validated), `372c89a1a` (two plugins return `None`),
+`f17b433b6` (MCP tool list paging), `624374a67` (prefixed framework names),
+`70ea6496b` (OAuth `state`, breaking), `cd370b4d6` and `c6e23e1e7` (A2A
+`FileUriPolicy`, denied by default, breaking), `0d3e18583` (three-argument results
+managers), `edf3caa80` (transfer eligibility), `11def2b3a` (live context updates),
+`4f9780792` (cache sizing), `19e61f794` (`v1beta` per request), `678d88749` (several
+app names on one engine), `91ee804d2` (stateful execution id), `5745c06fa` (blank
+path parameters), `d42044e59` (dates and decimals as node input) and `d95678cb3`
+(the API error of a rejected stream). Labels naming `b454d287d` stay: those commits
+are still unreleased. Measured against the 2.16.0 wheel and that main checkout, except that
+`11def2b3a`, `4f9780792`, `19e61f794`, `70ea6496b`, `edf3caa80`, `d42044e59` and
+`d95678cb3` were read, not run. Before that (sync of 2026-12-05): release **2.16.0** (released 2026-12-03; tag
 `v2.16.0` = `90c839560`, 75 commits after `v2.15.1`, forked from `main` at
 `5697bbd80`) and `main` at `b454d287d` (2026-12-04), 12 commits after the fork,
 none in the tag; `main`'s `version.py` reads 2.16.0. `git merge-base
@@ -104,7 +119,11 @@ references. No source files are redistributed.
     Licensed under the Apache License, Version 2.0
     https://github.com/google/adk-docs
 
-Snapshot: `1fb25c4db` (2026-12-05 sync; 13 commits since `8ea6400b7`: the
+Snapshot: `4beb68c9f` (2026-12-08 sync; 11 commits since `1fb25c4db`: new pages for
+the Cloud Run sandbox, the Load Web Page tool, CrewAI tools and LangGraph agents,
+`RemoteMcpServer` on the managed-agents page, the ADK 2.0 page split per language,
+and Kotlin 2.0.0; none changes a page here); previously `1fb25c4db`
+(2026-12-05 sync), 13 commits since `8ea6400b7`: the
 2.16.0 API, REST and CLI references (`--update_if_exists`, `cli-reference.md`),
 `runtime/api-server.md` creating a session with a `POST .../sessions` body
 instead of the deprecated `.../sessions/{id}` path (`eb9da402e`,
@@ -171,11 +190,12 @@ Used as a source for the condensed reference pages, including
     Licensed under the Apache License, Version 2.0
     https://github.com/google/adk-recipes
 
-Snapshot: `14e4d8e3` (2026-12-05 sync; two commits since `c003b3c4`:
+Snapshot: `abe4dabd` (2026-12-08 sync; one CI-only commit since `14e4d8e3`);
+previously `14e4d8e3` (2026-12-05 sync), two commits since `c003b3c4`:
 `ambient-quality-agent` now classifies a metric result whose rubric verdicts are
 all undecided and that has no score as errored, not passed (its own reading of
 Vertex eval SDK results; the 13 `EVAL.yaml` assertion types are unchanged), and
-an SSRF fix in `high-volume-document-analyzer`; neither changes a page);
+an SSRF fix in `high-volume-document-analyzer`; neither changes a page;
 previously `c003b3c4` (2026-12-01 sync), one commit since `252a57c4`:
 `core/python/ambient-quality-agent` v0.5.0, `google-adk>=2.13.0`, still without
 evalsets, with its own GCS-backed A2A task store; `layouts.md`); previously
@@ -224,12 +244,12 @@ file is redistributed or derived from.
 
 ## Background reading
 
-Forty-three Google-authored articles (one co-written with CopilotKit) informed the context-caching,
+Forty-six Google-authored articles (one co-written with CopilotKit) informed the context-caching,
 eval-engineering, shadow-rollout, merge-gates, behavioural-tests, skills,
 context-engineering, layouts, improvement-loop, user-simulation, case-taxonomy,
 state-and-memory, workflows, maturity, rubric-authoring, live-agents,
 workflow-graphs, app-and-plugins, eval-ready-architecture, model-policy, review-rule, review-checklist, calibration, custom-metric, trap-mock and CLI
-guidance, plus the environment, environment-simulation, evidence, reliability, diagnosis and tool-crosscheck notes. Nothing is reproduced from them: the references
+guidance, plus the environment, environment-simulation, evidence, reliability, diagnosis, tool-crosscheck, persona, memory-test, triage and tiered-pipeline notes. Nothing is reproduced from them: the references
 paraphrase their ideas in this plugin's own words, cite them by title and URL in
 their `Sources:` footers, and quote no more than a short phrase.
 
@@ -486,6 +506,35 @@ their `Sources:` footers, and quote no more than a short phrase.
   severity, probability, explanation and fixes, and a callback that polls for
   findings and stops a session; about the Agent Anomaly Detection detector, no
   ADK API; paraphrased, no phrase quoted, no figures reproduced).
+- Akekawit Jitprasert, Yojan Patel, Shubh Mondal, Alex Hartoto, Allen Shih,
+  Aadhiti Ghankota, Zach Newbery, Vikas Vikas, Joon Son, Misha Papkov, Kiryl
+  Zhautouski and Blanca Tebar, "Longitudinal simulations for evaluating AI health
+  agents", Google Developers Blog, 2026-12-07 —
+  https://developers.googleblog.com/evaluating-personal-ai-agents-with-longitudinal-simulation/
+  (`user-simulation.md`, `personas.md`, `memory-tests.md`, `calibration.md`; the
+  production agent with only clock and storage swapped, user state the agent must
+  infer, scheduled life events, retrying from just before a failure, a user whose
+  state changes, product guides instead of one score, no hindsight for the judge,
+  findings that cite a message and a tool call, claimed changes no tool made, a
+  separate check of the simulated user, memory that keeps too little or too much;
+  no ADK content, the ADK mapping is this plugin's; paraphrased, no phrase quoted,
+  no figures reproduced).
+- Bill Jia, Ting Liu and Daniel Jacobson, "Building a bug-fixing agent that proves
+  its patches and gets better as it learns", Google Cloud Blog, 2026-12-08 (the
+  blog's feed date; the page shows December 9) —
+  https://cloud.google.com/blog/topics/systems/bugfixagent-uses-gemini-to-automate-patch-remediation-at-scale/
+  (`improvement-loop.md`, `tiered-pipeline.md`, `triage.md`; a regression test that
+  must fail with the fix reverted, a critic in a clean context, lessons drafted by
+  a reflection step and approved by people, retrieved by defect class, rules kept
+  next to the code they govern; paraphrased, no phrase quoted, no figures
+  reproduced).
+- Madhav Sood and Neeraj Agrawal, "Securing machine-to-machine access to Gemini
+  Enterprise agents", Google Developers Blog, 2026-12-08 —
+  https://developers.googleblog.com/securing-machine-to-machine-access-to-gemini-enterprise-agents/
+  (`app-and-plugins.md`, `shadow-rollout.md`; two separate grants for a background
+  caller, broad project roles that bypass the per-agent restriction, keyless
+  identity, testing that an ungranted caller is refused; paraphrased, no phrase
+  quoted, no code or figures reproduced).
 
 ## Not included
 
@@ -498,4 +547,4 @@ every reference page, template and fixture here is original work. The course is
 credited as background reading only. (Snapshot consulted for the background
 reading credit only: `17924c4`, unchanged at the 2026-10-17, 2026-10-24,
 2026-10-29, 2026-11-02, 2026-11-04, 2026-11-05, 2026-11-08, 2026-11-10, 2026-11-14 and 2026-11-17 syncs;
-not opened at the 2026-11-21, 2026-11-28, 2026-12-01 and 2026-12-05 syncs, where its head was still `17924c4`.)
+not opened at the 2026-11-21, 2026-11-28, 2026-12-01, 2026-12-05 and 2026-12-08 syncs, where its head was still `17924c4`.)
