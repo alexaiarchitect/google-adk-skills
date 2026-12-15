@@ -13,6 +13,9 @@ at with confidence.
 
 Conversion preserves every query, expected tool call and reference answer. Ids
 come from the legacy `name` rather than a UUID, so the diff stays reviewable.
+`initial_session.events` are carried over as `session_input.events` and named in
+the notes: ADK 2.16.1 and older ignore them either way (the session starts
+empty, EVS126), main after 2.16.1 (`9101195ae`) seeds the session with them.
 
     migrate_legacy.py old.test.json [--out new.evalset.json] [--eval-set-id id]
                       [--app-name app] [--dry-run] [--force]
@@ -98,6 +101,19 @@ def main(argv: list[str] | None = None) -> int:
 
     summary = stats(migrated)
     summary["legacy_shape"] = loaded.legacy_shape
+    notes: list[str] = []
+    seeded = [
+        case["eval_id"]
+        for case in migrated["eval_cases"]
+        if case.get("session_input", {}).get("events")
+    ]
+    if seeded:
+        notes.append(
+            f"carried `initial_session.events` over as `session_input.events` for "
+            f"{', '.join(repr(name) for name in seeded)}: ADK 2.16.1 and older ignore them and "
+            "start the eval session empty (EVS126); main after 2.16.1 (`9101195ae`) seeds the "
+            "session with them"
+        )
     if loaded.is_flat_legacy:
         report.add(
             "EVS051",
@@ -121,6 +137,7 @@ def main(argv: list[str] | None = None) -> int:
                     "write_plan": plan.to_dict(),
                     "written": written,
                     "validation": report.to_dict(),
+                    "notes": notes,
                 },
                 indent=2,
             )
@@ -132,6 +149,8 @@ def main(argv: list[str] | None = None) -> int:
         )
         print()
         print(plan.to_md())
+        for note in notes:
+            print(f"note: {note}")
         if report.findings:
             print()
             print(report.to_md())

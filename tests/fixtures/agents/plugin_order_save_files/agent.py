@@ -1,6 +1,6 @@
 """Upload desk (fixture: SaveFilesAsArtifactsPlugin ahead of a logging plugin).
 
-`build_runner` gives the Runner no artifact service. Through ADK 2.16.0 the
+`build_runner` gives the Runner no artifact service. Through ADK 2.16.1 the
 plugin then returns the user message instead of None, so `LoggingPlugin` never
 logs it (AGT092 info; nothing on `main`, which has 372c89a1a).
 """

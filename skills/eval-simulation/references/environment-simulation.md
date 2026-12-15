@@ -9,15 +9,15 @@ agent does when a backend fails without arranging for a backend to fail.
 It is configured on the **agent** side, not in the eval config, because it changes
 what the tools return rather than how results are scored.
 
-Through 2.13.0 the whole feature is gated
-`@experimental(FeatureName.ENVIRONMENT_SIMULATION)` and prints `[EXPERIMENTAL]
-feature ENVIRONMENT_SIMULATION is enabled.`; 2.14.0 makes it stable
-(`799fc9459`, below). The shapes below were identical from 2.9.2 to 2.12.0; re-check them on an upgrade.
+Through 2.13.0 the feature is gated `@experimental(FeatureName.ENVIRONMENT_SIMULATION)`
+and prints `[EXPERIMENTAL] feature ENVIRONMENT_SIMULATION is enabled.`; 2.14.0 makes
+it stable (`799fc9459`, below). The shapes below held from 2.9.2 to 2.12.0.
 
 ## Where the classes live
 
 The `google.adk.tools.environment_simulation` package exports **only**
-`EnvironmentSimulationFactory`. Every config class is one level down:
+`EnvironmentSimulationFactory`; importing a config class from it raises
+`ImportError`. Every config class is one level down:
 
 ```python
 from google.adk.tools.environment_simulation import EnvironmentSimulationFactory
@@ -29,8 +29,6 @@ from google.adk.tools.environment_simulation.environment_simulation_config impor
     ToolSimulationConfig,
 )
 ```
-
-Importing the config classes from the package raises `ImportError`.
 
 ## Config shape
 
@@ -82,11 +80,15 @@ carry the number. The member *name* is rejected: *"Input should be 0, 1 or 2"*.
 | Value | Member | Meaning |
 |---|---|---|
 | `0` | `MOCK_STRATEGY_UNSPECIFIED` | no fallback mock |
-| `1` | `MOCK_STRATEGY_TOOL_SPEC` | an LLM invents a response from the tool's schema and the session's state store |
+| `1` | `MOCK_STRATEGY_TOOL_SPEC` | an LLM invents a response from the tool's schema and a state store the engine keeps (below) |
 | `2` | `MOCK_STRATEGY_TRACING` | **deprecated in ADK**; use `TOOL_SPEC` with `tracing=` input instead |
 
 Python code uses the member (`MockStrategy.MOCK_STRATEGY_TOOL_SPEC`); a generated
-`.json` uses `1`.
+`.json` uses `1`. Through 2.16.1 the `TOOL_SPEC` state store is one per engine, shared
+by every session, case and `num_runs` repetition through the same plugin, so state
+a mock invented in one case (an order it "created") is visible to the next; main
+after 2.16.1 (`526e379d3`) keeps one per app, user and session. On 2.16.1, rerun a
+case alone before trusting a result that may hang on another case's state.
 
 ## Constraints ADK enforces
 
@@ -102,8 +104,7 @@ A config that breaks any of these raises at validation, not at run time:
   `mock_strategy_type`.
 - `injected_latency_seconds <= 120`.
 
-Unknown keys are accepted and ignored, so a misspelled field silently does
-nothing — the same trap as eval criteria.
+Unknown keys are accepted and ignored, so a misspelled field does nothing.
 
 ## What happens on a call
 
@@ -118,10 +119,10 @@ The simulator sits in `before_tool_callback`, so it runs instead of the tool:
    returns `None`, so the real tool runs.
 4. Otherwise the strategy generates a response with the simulation model.
 
-**Cost note.** If *any* tool in the config has a non-`UNSPECIFIED` strategy, the
-first simulated call runs a tool-connection analysis over the agent's whole tool
-set with `simulation_model`, and every mocked call after that costs a model call.
-An injection-only config costs nothing.
+**Cost note.** If *any* tool has a non-`UNSPECIFIED` strategy, the first simulated
+call runs a tool-connection analysis over the whole tool set with
+`simulation_model`, and every mocked call after that costs a model call; an
+injection-only config costs nothing.
 
 ## How it attaches
 
@@ -246,4 +247,4 @@ Sources: `adk-python: tools/environment_simulation/` (`environment_simulation_{c
 STABLE, `TOOL_ARGS_MATCHER` EXPERIMENTAL default on; no module under `evaluation/`
 imports the matcher). The `gemini-2.5-flash` policy is this plugin's, sourced from `adk-recipes: AGENTS.md`, not from ADK —
 ADK still defaults `simulation_model` to it. `environment/_base_environment.py`
-and `tools/environment/_environment_toolset.py` read at main `efc7717bf` (`1bd22e34d`); `61efa3003` (`_environment_toolset.py`, `_utils.py`, `skill_toolset.py`) read at main `287c0b0e6`, the warning measured there; `d05e48203` (`working_dir`) and `691ecbeed` (`EnvironmentScope`, `tools/environment/_utils.py`) measured at main `13b6ae89c` and on 2.14.1, re-checked on the 2.15.0 wheel (`802db43ab`); the Gemini 4 thinking levels (`36ac021eb`, `utils/model_name_utils.py`, `environment_simulation_engine.py`; `fa7b20458`, `_semantic_arg_matcher.py`) read at `802db43ab`. Seeded data fixtures: Eva Sharma and Sunil Pedapudi, "Frontier and Center: Why your data agents need a 'wind tunnel'", Google Cloud Blog, 2026-11-21, https://cloud.google.com/blog/products/data-analytics/a-data-simulator-to-test-agents (no ADK content; paraphrased; no figures reproduced).
+and `tools/environment/_environment_toolset.py` read at main `efc7717bf` (`1bd22e34d`); `61efa3003` (`_environment_toolset.py`, `_utils.py`, `skill_toolset.py`) read at main `287c0b0e6`, the warning measured there; `d05e48203` (`working_dir`) and `691ecbeed` (`EnvironmentScope`, `tools/environment/_utils.py`) measured at main `13b6ae89c` and on 2.14.1, re-checked on the 2.15.0 wheel (`802db43ab`); the Gemini 4 thinking levels (`36ac021eb`, `utils/model_name_utils.py`, `environment_simulation_engine.py`; `fa7b20458`, `_semantic_arg_matcher.py`) read at `802db43ab`. Seeded data fixtures: Eva Sharma and Sunil Pedapudi, "Frontier and Center: Why your data agents need a 'wind tunnel'", Google Cloud Blog, 2026-11-21, https://cloud.google.com/blog/products/data-analytics/a-data-simulator-to-test-agents (no ADK content; paraphrased; no figures reproduced). Simulation state: `tools/environment_simulation/environment_simulation_engine.py` (`_state_store`) on 2.16.1 and main `ca937f769` (`526e379d3`, `_state_store_for`), a fake `TOOL_SPEC` strategy over sessions `s1` and `s2` measured on both.

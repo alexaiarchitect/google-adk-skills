@@ -58,6 +58,7 @@ import json
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -546,6 +547,8 @@ def validate_evalset(
                     "adk-python: evaluation/agent_evaluator.py (_get_eval_set_from_old_format)"
                 ),
             )
+        for index, case in enumerate(iter_cases(loaded.doc or {})):
+            _check_session_events(case, index, report, path, adk_version=adk_version, legacy=True)
         return report
 
     doc = loaded.doc
@@ -677,6 +680,8 @@ def validate_evalset(
         )
         if state_key_read is not None:
             _check_seeded_state(case, index, state_key_read, report, path)
+        _check_answer_key_state(case, index, report, path)
+        _check_session_events(case, index, report, path, adk_version=adk_version)
     _check_restraint_under_lenient_match(cases, trajectory_match_type, report, path)
     for index, case in enumerate(cases):
         if isinstance(case, dict):
@@ -802,7 +807,7 @@ DROPPED_CLIENT_CALLS = ("adk_request_confirmation", "adk_request_credential")
 CLIENT_CALLS_FIX = "825a3747e"
 NONE_ARGS_FIX = "6e448cf59"
 #: The first release that carries `6e448cf59` and `825a3747e`. 2.14.1 does not
-#: (it ships only `87e53990a`). Main's version.py reads 2.16.0, and an
+#: (it ships only `87e53990a`). Main's version.py reads 2.16.1, and an
 #: unprobed runner is the 2.16 target, so both take the fixed branch
 #: (`unprobed=True`, the way the 2.14.0 fixes moved with the 2.14 target).
 TRAJECTORY_FIXES_SINCE = "2.15.0"
@@ -1508,6 +1513,189 @@ def _check_drive_qualified(
     )
 
 
+#: EVS125: state key names that read like the answer key, as whole tokens
+#: (split on `_`, `-`, `.`, `:`, spaces and camelCase, any case). A prefix such as
+#: `expected` or `gold` counts only before an answer word, so `expected_delivery_date`
+#: and `gold_member` (ordinary inputs) do not match.
+ANSWER_KEY_PAIRS = (("ground", "truth"), ("answer", "key"))
+ANSWER_KEY_TOKENS = frozenset({"groundtruth", "answerkey"})
+ANSWER_KEY_PREFIXES = frozenset({"expected", "correct", "gold", "golden", "reference", "true"})
+ANSWER_WORDS = frozenset(
+    {
+        "answer",
+        "answers",
+        "output",
+        "outputs",
+        "response",
+        "responses",
+        "reply",
+        "result",
+        "results",
+        "label",
+        "labels",
+        "outcome",
+        "outcomes",
+        "verdict",
+        "decision",
+        "class",
+        "category",
+        "intent",
+        "route",
+        "trajectory",
+        "tool",
+        "tools",
+        "action",
+        "actions",
+    }
+)
+_KEY_TOKEN = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
+_SRC_ANSWER_KEY = (
+    "adk-python: evaluation/evaluation_generator.py (session_input.state seeds the eval "
+    "session); utils/instructions_utils.py ({key} placeholders); adk-docs: docs/sessions/state.md"
+)
+
+
+def answer_key_name(key: str) -> bool:
+    """Does a state key's name read like the expected answer (`ground_truth`,
+    `expected_answer`, `answer_key`, `correct_label`, `gold_output`)?"""
+    bare = key.split(":", 1)[1] if key.split(":", 1)[0] in ("app", "user", "temp") else key
+    tokens = [token.lower() for token in _KEY_TOKEN.findall(bare)]
+    if any(token in ANSWER_KEY_TOKENS for token in tokens):
+        return True
+    pairs = set(pairwise(tokens))
+    if any(pair in pairs for pair in ANSWER_KEY_PAIRS):
+        return True
+    return any(first in ANSWER_KEY_PREFIXES and second in ANSWER_WORDS for first, second in pairs)
+
+
+def _answer_keys(value: Any, prefix: str = "", depth: int = 0) -> list[str]:
+    """Answer-key names among a state dict's keys, nested dicts included."""
+    if not isinstance(value, dict) or depth > 3:
+        return []
+    found: list[str] = []
+    for key, inner in value.items():
+        dotted = f"{prefix}{key}"
+        if answer_key_name(str(key)):
+            found.append(dotted)
+        found.extend(_answer_keys(inner, f"{dotted}.", depth + 1))
+    return found
+
+
+def _check_answer_key_state(case: dict[str, Any], index: int, report: GapReport, path: str) -> None:
+    """EVS125 (heuristic, info): `session_input.state` seeds keys named like the
+    answer. The agent reads session state (tools, callbacks, `{key}`
+    placeholders), so the case can pass by reading the answer."""
+    session_input = case.get("session_input")
+    state = session_input.get("state") if isinstance(session_input, dict) else None
+    keys = _answer_keys(state)
+    if not keys:
+        return
+    eval_id = case.get("eval_id")
+    locator = f"eval_cases[{index}]" + (f" ({eval_id})" if isinstance(eval_id, str) else "")
+    report.add(
+        "EVS125",
+        "info",
+        "evalset",
+        f"`session_input.state` seeds {', '.join(repr(k) for k in keys)}, named like the "
+        "answer this case checks for. The agent can read session state (a tool, a callback or "
+        "a `{key}` instruction placeholder), so the case may pass because the answer was "
+        "handed in rather than worked out",
+        path=path,
+        locator=f"{locator}.session_input.state",
+        fix=(
+            "keep the expected value only in what the judge compares (`final_response`, "
+            "`intermediate_data.tool_uses`, rubrics), never in the session; rename the key if it "
+            "is an ordinary input"
+        ),
+        source=_SRC_ANSWER_KEY,
+    )
+
+
+#: `SessionInput.events` (main after 2.16.1): events that seed the eval session.
+SESSION_EVENTS_COMMIT = "9101195ae"
+#: Main after 2.16.1 still reads 2.16.1 in version.py, so the first release that can
+#: carry it is 2.16.2; `main` (unparsable) counts as having it.
+SESSION_EVENTS_SINCE = "2.16.2"
+_SRC_SESSION_EVENTS = (
+    "adk-python v2.16.1: evaluation/eval_case.py (SessionInput: app_name, user_id, "
+    "session_id, state; extra keys kept and ignored), evaluation/evaluation_generator.py "
+    "(_get_or_create_eval_session), evaluation/local_eval_sets_manager.py (legacy loader); "
+    "9101195ae (main after 2.16.1); measured on 2.9.2, 2.14.1, 2.16.1 and main"
+)
+
+
+def _check_session_events(
+    case: dict[str, Any],
+    index: int,
+    report: GapReport,
+    path: str,
+    *,
+    adk_version: str | None = None,
+    legacy: bool = False,
+) -> None:
+    """EVS126: a case seeds its session with `session_input.events` (legacy
+    `initial_session.events`). Through 2.16.1 and unprobed (warn) ADK keeps the
+    key as an unknown extra and ignores it, and the legacy loader drops it, so
+    the session starts empty. From 2.16.2 or on `main` (info) `9101195ae`
+    appends them to the eval session."""
+    from .env import runner_at_least  # local import: keeps this module light
+
+    session_input = case.get("session_input")
+    events = session_input.get("events") if isinstance(session_input, dict) else None
+    if not isinstance(events, list) or not events:
+        return
+    eval_id = case.get("eval_id")
+    if legacy:
+        field_name = "initial_session.events"
+        locator = f"[{index}]" + (f" ({eval_id})" if isinstance(eval_id, str) else "")
+    else:
+        field_name = "session_input.events"
+        locator = f"eval_cases[{index}]" + (f" ({eval_id})" if isinstance(eval_id, str) else "")
+    count = f"{len(events)} event{'s' if len(events) != 1 else ''}"
+    runner = adk_version or "not probed, so written for the 2.16 target"
+    if runner_at_least(adk_version, SESSION_EVENTS_SINCE, unprobed=False):
+        severity = "info"
+        message = (
+            f"`{field_name}` seeds the eval session with {count} (`{SESSION_EVENTS_COMMIT}`, "
+            "main after 2.16.1): they are appended as restored events, `partial` ones are "
+            "dropped, and nothing is seeded when a pinned `session_id` names a session that "
+            "already exists. ADK 2.16.1 and older ignore the field and start from an empty "
+            f"session (runner {runner})"
+        )
+        fix = (
+            "keep the case on a runner newer than 2.16.1; to run it on 2.16.1 as well, seed the "
+            "state the events leave behind through `session_input.state`"
+        )
+    else:
+        severity = "warn"
+        ignored = (
+            "the legacy loader drops it"
+            if legacy
+            else "`SessionInput` has no `events` field and keeps it as an unknown key"
+        )
+        message = (
+            f"`{field_name}` holds {count}, and through ADK 2.16.1 {ignored} without an error: "
+            "the eval session starts empty, without those earlier turns or the state their "
+            "`state_delta` would set, so the case tests a fresh conversation. "
+            f"`{SESSION_EVENTS_COMMIT}` (main after 2.16.1) seeds them (runner {runner})"
+        )
+        fix = (
+            "through 2.16.1 put the state the events would leave in `session_input.state`, or "
+            "replay the earlier turns as invocations in `conversation`; keep `events` only for a "
+            "runner newer than 2.16.1"
+        )
+    report.add(
+        "EVS126",
+        severity,
+        "evalset",
+        message,
+        path=path,
+        locator=f"{locator}.{field_name}",
+        fix=fix,
+        source=_SRC_SESSION_EVENTS,
+    )
+
+
 def _check_seeded_state(
     case: dict[str, Any], index: int, state_key_read: Any, report: GapReport, path: str
 ) -> None:
@@ -2144,15 +2332,22 @@ def migrate_legacy(
             for turn, item in enumerate(entry.get("data") or [])
             if isinstance(item, dict)
         ]
+        session_input: dict[str, Any] = {
+            "app_name": initial.get("app_name") or app_name or eval_set_id,
+            "user_id": initial.get("user_id") or user_id,
+            "state": initial.get("state") or {},
+        }
+        # Seeded events are kept (main after 2.16.1 reads them as
+        # `session_input.events`, `9101195ae`; 2.16.1 and older ignore them either
+        # way): dropping them would lose the case's earlier turns without a word.
+        events = initial.get("events")
+        if isinstance(events, list) and events:
+            session_input["events"] = events
         cases.append(
             {
                 "eval_id": name,
                 "conversation": conversation,
-                "session_input": {
-                    "app_name": initial.get("app_name") or app_name or eval_set_id,
-                    "user_id": initial.get("user_id") or user_id,
-                    "state": initial.get("state") or {},
-                },
+                "session_input": session_input,
             }
         )
 

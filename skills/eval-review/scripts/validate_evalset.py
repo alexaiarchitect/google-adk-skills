@@ -37,6 +37,13 @@ a recorded `{}`; info from 2.15.0 or unprobed, with `ignore_args`, or when
 `require_confirmation=True` tool without the confirmation call (warn through
 2.14.1 under EXACT, the default; info otherwise, including 2.15.0 and unprobed).
 
+EVS125 (info, a heuristic): `session_input.state` seeds keys named like the
+answer (`ground_truth`, `answer_key`, `expected_answer`, `gold_label`, ...; whole
+name tokens, any case, nested keys too), which the agent can read. EVS126: a case
+seeds `session_input.events` (legacy `initial_session.events`): a warning through
+2.16.1 or unprobed, where ADK ignores the field and the session starts empty; an
+info from 2.16.2 or on `main` (`9101195ae`), which seeds the session with them.
+
 Exit codes: 0 clean, 1 findings, 2 bad target.
 """
 

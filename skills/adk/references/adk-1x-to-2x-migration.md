@@ -11,7 +11,7 @@ several agent-side patterns are deprecated or now behave differently.
 | `SequentialAgent`, `ParallelAgent`, `LoopAgent` | `google.adk.workflow.Workflow` with explicit edges. Keep the old shell only where an `LlmAgent` must be able to transfer into the orchestrated block, which `Workflow` cannot yet be a sub-agent of. |
 | `global_instruction=...` on the agent | `GlobalInstructionPlugin` on the `App`, imported from `google.adk.plugins.global_instruction_plugin` (not from `google.adk.plugins`) |
 | exporting only `root_agent` | export `app = App(name=..., root_agent=root_agent)`; the loader prefers it, and plugins, context caching, compaction and resumability only reach a run through it |
-| `output_schema` excludes tools | both are supported together now; the model may still answer with structured output instead of calling a tool, so check the trajectory before blaming the prompt |
+| `output_schema` excludes tools | both are supported together now; the model may still answer with structured output instead of calling a tool, so check the trajectory before blaming the prompt. Where the model cannot combine them (anything but Gemini on Vertex AI), ADK adds a `set_model_response` tool, and through 2.16.1 a `date`, `datetime`, `UUID`, `Decimal` or `Enum` field in the schema then fails the answer with `TypeError: Object of type date is not JSON serializable`; use `str` fields there (main after 2.16.1, `f530127f5`, converts them) |
 | overriding `_run_async_impl()` on a `BaseAgent` subclass | `BaseAgent` extends `BaseNode`; the override is silently bypassed. Use before/after agent callbacks or a `Workflow` node |
 | `session.events.append(...)`, manual event enqueue | yield events |
 | `except BaseException` around a run | never: it traps the interrupt that drives human-in-the-loop |
@@ -93,4 +93,6 @@ moved to `docs/2.0/adk-python.md` in `3f1056322`),
 `cli/utils/agent_loader.py` (`@experimental` on `_load_from_yaml_config`
 through 2.13.0; removed in 2.14.0, measured),
 `cli/cli_tools_click.py` (exit code, `c2ff634`); warning and exit code measured
-on 2.12.0 and 2.13.0.
+on 2.12.0 and 2.13.0. Rich schema types: `flows/llm_flows/prompt/_schema.py`
+(`get_structured_model_response`) and `utils/output_schema_utils.py` at tag `v2.16.1` (the
+`TypeError` measured with a `date` field) and main `ca937f769` (`f530127f5`).

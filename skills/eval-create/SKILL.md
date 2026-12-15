@@ -111,6 +111,14 @@ instead of inventing capabilities.
   riskiest pairs).
 - **Capture only runs you have read.** A golden trace of the agent doing the
   wrong thing locks in the wrong thing.
+- **Seed a starting point, never the answer.** State named like the expected
+  result (`ground_truth`, `expected_answer`) lets a case pass by reading it
+  (`EVS125`, info). Earlier turns in `session_input.events` are ignored through
+  2.16.1, so the case starts empty (`EVS126`, warn): seed their state in
+  `session_input.state` ([evalset-schema.md](references/evalset-schema.md),
+  [trap-mocks.md](references/trap-mocks.md)).
+- **A gate that depends on arguments needs three cases**: allowed, asked, and
+  asked while the classifier is down ([managing-evalsets.md](references/managing-evalsets.md)).
 - **Legacy files come in two shapes.** The wrapped shape still runs under
   `adk eval`; the flat-turn shape crashes it and only `AgentEvaluator` reads it.
   Migrate both for a stable id and a readable diff.

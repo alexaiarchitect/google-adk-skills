@@ -1,0 +1,48 @@
+[
+  {
+    "name": "resume_return_legacy",
+    "data": [
+      {
+        "query": "Go ahead with the return.",
+        "expected_tool_use": [],
+        "reference": "The return for order 42 is started."
+      }
+    ],
+    "initial_session": {
+      "app_name": "orders",
+      "user_id": "evaluator",
+      "state": {},
+      "events": [
+        {
+          "invocation_id": "seed_1",
+          "author": "user",
+          "content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "I want to return order 42."
+              }
+            ]
+          }
+        },
+        {
+          "invocation_id": "seed_1",
+          "author": "orders",
+          "content": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Order 42 is eligible for a return."
+              }
+            ]
+          },
+          "actions": {
+            "state_delta": {
+              "order": "42"
+            }
+          }
+        }
+      ]
+    }
+  }
+]

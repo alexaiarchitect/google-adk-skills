@@ -14,7 +14,35 @@ tree it came from.
     Licensed under the Apache License, Version 2.0
     https://github.com/google/adk-python
 
-Snapshot (sync of 2026-12-08): release **2.16.0** still, and `main` at
+Snapshot (sync of 2026-12-15, checked 2026-12-15): release **2.16.1** (released
+2026-12-10; tag `v2.16.1` = `cac3311a4`, `v2.16.0` plus `3e4a6a732` (Gemini 4 Live
+models on the Gemini 3 Live path), `2cd85304c` and `7296be460` (mTLS certificate
+and service-account token reload), cut from the same fork point `5697bbd80`) and
+`main` at `328df69ee` (2026-12-15), 129 commits after `edf3caa80`, none in the tag;
+`main`'s `version.py` reads 2.16.1, so the checks treat a git-main build as 2.16.1.
+`git merge-base --is-ancestor <sha> v2.16.1` fails for every sha the pages labelled
+"main after 2.16.0", so those labels now read "main after 2.16.1" and "through
+2.16.1"; labels for what 2.16.0 shipped stay. New main-only facts: `137176d22`
+(`auth_config` on `node()` / `build_node()`), `2b46f6625` and `72988bf4b`
+(classifier questions and Vertex AI), `a007a1ff5` (rubric verdict by first word),
+`526e379d3` (environment simulation state per session), `9101195ae`
+(`session_input.events`), `cf5334bf6` (`details.rationale` / `metadata`; result
+files 2.16.1 cannot load), `5d9f3dfc2` (`min_over_runs` on efficiency metrics),
+`87bf5921c` (captured sessions), `decea1351` (Live chunks counted once),
+`055991835` (`include_contents='none'` after a thought-only event), `f530127f5`
+(rich types in structured output), `6de0de67c` (a required `None` kept),
+`f31399741` (`use_as_output` children), `ebdb2f0cc` (per-operation OpenAPI
+servers), `92eb09709` (the `plugins` warning), `116767aef` and `a6ece03cb` (grid
+search), `bd2b78bc7` (529 as a fallback code), `89a764e1b`, `4fcf00dab` and
+`c4b62febb` (plugins), `2e10afcbd` (cache sizing), `8ae0d4e42` (Firestore state),
+`42151c7d1` (buffered sessions), `083cbfaf6` and `51d74bac0` (judge prompts and
+timeouts); the `BaseLlm` judge model, added and reverted (`896be7a76`,
+`1719d0ed4`), changes nothing. Measured against the 2.16.1 wheel (google-genai
+2.34.0, google-cloud-aiplatform 2.12.0, tabulate 0.10.0) and that main checkout,
+except that `89a764e1b`, `4fcf00dab`, `c4b62febb` (beyond its arguments),
+`083cbfaf6`, `51d74bac0`, `2e10afcbd`, `8ae0d4e42`, `42151c7d1` and `bd2b78bc7`'s
+eval retry codes were read, not run, and `f530127f5`'s and `055991835`'s effects
+were run at helper level, not end to end. Before that (sync of 2026-12-08): release **2.16.0** still, and `main` at
 `edf3caa80` (2026-12-08), 37 commits after `b454d287d` and 49 after the fork from
 which `v2.16.0` was cut, in no tag; `main`'s `version.py` reads 2.16.0. Main-only
 facts of this sync are labelled "main after 2.16.0 (`edf3caa80`)": `2fbd38dfb`
@@ -119,7 +147,13 @@ references. No source files are redistributed.
     Licensed under the Apache License, Version 2.0
     https://github.com/google/adk-docs
 
-Snapshot: `4beb68c9f` (2026-12-08 sync; 11 commits since `1fb25c4db`: new pages for
+Snapshot: `e28a9d92b` (2026-12-15 sync; 38 commits since `4beb68c9f`: the classifier
+guide `docs/agents/models/classifiers/index.md` (`ce73a158e`, cited in
+`workflow-graphs.md` for uncalibrated `LlmClassifier` probabilities) and its TypeSafe
+page (`e28a9d92b`), the model fallback page `docs/agents/models/fallback.md`
+(`8cfb520e5`, `model-policy.md`), pages for Google-hosted MCP servers and the Agent
+Runtime Environment, 2.16.1 reference regenerations, and Java, Kotlin, Go and
+TypeScript pages; nothing under `docs/evaluate/` changed); previously `4beb68c9f` (2026-12-08 sync; 11 commits since `1fb25c4db`: new pages for
 the Cloud Run sandbox, the Load Web Page tool, CrewAI tools and LangGraph agents,
 `RemoteMcpServer` on the managed-agents page, the ADK 2.0 page split per language,
 and Kotlin 2.0.0; none changes a page here); previously `1fb25c4db`
@@ -190,7 +224,9 @@ Used as a source for the condensed reference pages, including
     Licensed under the Apache License, Version 2.0
     https://github.com/google/adk-recipes
 
-Snapshot: `abe4dabd` (2026-12-08 sync; one CI-only commit since `14e4d8e3`);
+Snapshot: `c96d72207` (2026-12-15 sync; three CI and governance commits since
+`abe4dabd`: action bumps, a review gate, CODEOWNERS and a triage skill under
+`.agents/`; no recipe changed); previously `abe4dabd` (2026-12-08 sync; one CI-only commit since `14e4d8e3`);
 previously `14e4d8e3` (2026-12-05 sync), two commits since `c003b3c4`:
 `ambient-quality-agent` now classifies a metric result whose rubric verdicts are
 all undecided and that has no score as errored, not passed (its own reading of
@@ -244,12 +280,12 @@ file is redistributed or derived from.
 
 ## Background reading
 
-Forty-six Google-authored articles (one co-written with CopilotKit) informed the context-caching,
+Fifty-two Google-authored articles (one co-written with CopilotKit) informed the context-caching,
 eval-engineering, shadow-rollout, merge-gates, behavioural-tests, skills,
 context-engineering, layouts, improvement-loop, user-simulation, case-taxonomy,
 state-and-memory, workflows, maturity, rubric-authoring, live-agents,
 workflow-graphs, app-and-plugins, eval-ready-architecture, model-policy, review-rule, review-checklist, calibration, custom-metric, trap-mock and CLI
-guidance, plus the environment, environment-simulation, evidence, reliability, diagnosis, tool-crosscheck, persona, memory-test, triage and tiered-pipeline notes. Nothing is reproduced from them: the references
+guidance, plus the environment, environment-simulation, evidence, reliability, diagnosis, tool-crosscheck, persona, memory-test, triage, tiered-pipeline, managing-evalsets and metric-catalog notes. Nothing is reproduced from them: the references
 paraphrase their ideas in this plugin's own words, cite them by title and URL in
 their `Sources:` footers, and quote no more than a short phrase.
 
@@ -535,6 +571,57 @@ their `Sources:` footers, and quote no more than a short phrase.
   caller, broad project roles that bypass the per-agent restriction, keyless
   identity, testing that an ungranted caller is refused; paraphrased, no phrase
   quoted, no code or figures reproduced).
+- Yuhan Gao and Patrick Marlow, "Decision models in ADK", Google Cloud Blog,
+  2026-12-10 —
+  https://cloud.google.com/blog/topics/developers-practitioners/decision-models-in-adk/
+  (`workflow-graphs.md`, `app-and-plugins.md`, `managing-evalsets.md`; routing and
+  gating as typed classification, decision models against `LlmClassifier`, a
+  labelled set per decision point, thresholds chosen from the cost of each error, a
+  confirmation gate on a call's arguments that fails closed, three cases for a
+  gated tool; the import paths and version labels are checked against ADK, not
+  taken from the post; paraphrased, no phrase quoted, no figures reproduced).
+- Joe Shirey and Amanda Fitch, with Jason Davenport and Wei Hsia, "Designing Better
+  Loops: How to Build Reliable Guardrails for Multi-Agent Coding", Google Cloud
+  Blog, 2026-12-12 (the blog's feed date is 2026-12-11) —
+  https://cloud.google.com/blog/topics/developers-practitioners/designing-better-loops-how-to-build-reliable-guardrails-for-multi-agent-coding/
+  (`trap-mocks.md`, `calibration.md`, `behavioral-tests.md`; sealing the evaluation
+  environment, labels leaking through fixture ids, canaries in answer keys, mocks
+  that succeed too cheaply, independent judges and the second judge's override
+  rate, an agent's own report checked against the trace; about coding agents, no
+  ADK content; paraphrased, no phrase quoted, no figures reproduced).
+- Kartik Chaudhary, "Build production-grade voice and video agents with Gemini with
+  this reference architecture", Google Cloud Blog, 2026-12-12 —
+  https://cloud.google.com/blog/topics/consulting/a-reference-architecture-for-live-multimodal-agents/
+  (`live-agents.md`; time-aligned recordings, scoring simulated calls on
+  turn-taking, state-changing actions, pronunciation and video, what the user heard
+  before a barge-in; no ADK content; paraphrased, no phrase quoted, no figures
+  reproduced).
+- Ivan Nardini and Drake Williams, "Declare AI agent workloads once and run them
+  from your laptop to Kubernetes with AX", Google Developers Blog, 2026-12-10 —
+  https://developers.googleblog.com/run-ai-agents-on-kubernetes-with-ax/
+  (`trap-mocks.md`; the tests' result rather than the agent's reply deciding a
+  task, a hash of the grader files, a diff from a tagged start, a probe task
+  without an agent; about AX, no ADK content; paraphrased, no phrase quoted, no
+  figures reproduced).
+- Dima Melnyk and Naveksha Sood, "Tuning evaluation metrics to your agent's
+  domain", Google Developers Blog, 2026-12-14 —
+  https://developers.googleblog.com/tuning-evaluation-metrics-to-your-agents-domain/
+  (`calibration.md`, `rubric-authoring.md`, `custom-metrics.md`, `metric-catalog.md`,
+  `improvement-loop.md`; labels from a domain expert, a held-back labelled set while
+  revising rubric wording, failures caught and passes kept counted apart,
+  rerunning before editing, conditional rubrics and quoted evidence, the simplest
+  grader per check, checks scoped to one sub-agent and combined in code, the
+  adaptive judge as triage; its metrics run in the Agent Platform evaluation
+  service through the `agentplatform` SDK, which the pages name as such and do not
+  present as ADK; the vacuous pass on "not applicable" is checked in ADK's judge
+  prompts, not taken from the post; paraphrased, no phrase quoted, no figures
+  reproduced).
+- Pier Paolo Ippolito and Elia Secchi, "Running LangGraph, Claude Agent SDK, and
+  custom hooks with Agents CLI", Google Cloud Blog, 2026-12-15 (the blog's feed
+  date; the page shows December 16) —
+  https://cloud.google.com/blog/topics/developers-practitioners/run-langgraph-claude-agent-sdk-agents-with-agents-cli/
+  (`workflows.md`; `agents-cli eval grade` gates only with `--fail-under`; about
+  Agents CLI, not ADK; paraphrased, no phrase quoted).
 
 ## Not included
 
@@ -547,4 +634,4 @@ every reference page, template and fixture here is original work. The course is
 credited as background reading only. (Snapshot consulted for the background
 reading credit only: `17924c4`, unchanged at the 2026-10-17, 2026-10-24,
 2026-10-29, 2026-11-02, 2026-11-04, 2026-11-05, 2026-11-08, 2026-11-10, 2026-11-14 and 2026-11-17 syncs;
-not opened at the 2026-11-21, 2026-11-28, 2026-12-01, 2026-12-05 and 2026-12-08 syncs, where its head was still `17924c4`.)
+not opened at the 2026-11-21, 2026-11-28, 2026-12-01, 2026-12-05, 2026-12-08 and 2026-12-15 syncs, where its head was still `17924c4`.)

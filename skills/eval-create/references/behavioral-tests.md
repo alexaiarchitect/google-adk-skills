@@ -115,7 +115,10 @@ Rules of thumb:
 
 - **Assert on tool calls before text.** A tool call is structured and cheap to
   check; text needs a judge or a pattern, and both drift. `asked_a_question` is
-  deliberately crude: tighten it for your agent if it matters.
+  deliberately crude: tighten it for your agent if it matters. Never take the
+  agent's account of its own work as evidence: an agent asked to check edge cases
+  reports far more checks than it ran (Shirey and Fitch, `trap-mocks.md`), so
+  "I verified the cost centre" passes only if `turn.called(...)` agrees.
 - **One behaviour per check**, named after the failure it guards.
 - **Mock the side effects.** A behavioural test runs the real model, so the tools
   must be fixtures that record their call and return a canned result
@@ -242,4 +245,4 @@ Deepti Sehrawat and Pranav Bhagwat, "Did the user ask for this? Securing AI agen
 against intent hijacking with Semantic governance policies", Google Developers
 Blog, 2026-11-23,
 https://developers.googleblog.com/did-the-user-ask-for-this-securing-ai-agents-against-intent-hijacking-with-semantic-governance-policies/
-(about the gateway layer, no ADK content; paraphrased; no figures reproduced). Runaway shapes and per-case budgets: Kevin Islas, "Catch token misuse with Agent Anomaly Detection", Google Developers Blog, 2026-12-03, https://developers.googleblog.com/catch-token-misuse-with-agent-anomaly-detection/ (retold for expense claims; paraphrased; no figures reproduced).
+(about the gateway layer, no ADK content; paraphrased; no figures reproduced). Runaway shapes and per-case budgets: Kevin Islas, "Catch token misuse with Agent Anomaly Detection", Google Developers Blog, 2026-12-03, https://developers.googleblog.com/catch-token-misuse-with-agent-anomaly-detection/ (retold for expense claims; paraphrased; no figures reproduced). Self-reports against the trace: Joe Shirey and Amanda Fitch, "Designing Better Loops: How to Build Reliable Guardrails for Multi-Agent Coding", Google Cloud Blog, 2026-12-12, https://cloud.google.com/blog/topics/developers-practitioners/designing-better-loops-how-to-build-reliable-guardrails-for-multi-agent-coding/ (no ADK content; paraphrased, no phrase quoted, no figures reproduced).

@@ -34,10 +34,22 @@ Fourteen dimensions:
    unprobed, where the field is frozen and pydantic raises `ValidationError`,
    `f04b5fe42`; info on 2.15.1 or earlier, where it works until the upgrade);
    a graph handed to a `Workflow` (`graph=`, `model_copy(update={"graph":
-   ...})`) without `validate_graph()` (AGT093: through 2.16.0 or unprobed a
+   ...})`) without `validate_graph()` (AGT093: through 2.16.1 or unprobed a
    warning when the workflow is nested in another one, which then gets None
-   instead of its output, else an info; on `main`, `2fbd38dfb`, an info about
-   the validation)
+   instead of its output, else an info; from 2.16.2 or on `main`, `2fbd38dfb`,
+   an info about the validation); `node(X, auth_config=...)` /
+   `build_node(X, ...)` where X is already a node (a `FunctionNode`, an `@node`
+   function, an `LlmAgent`) or a tool (AGT095: warn through 2.16.1 or unprobed,
+   where the config is dropped; error from 2.16.2 or on `main`, `137176d22`,
+   where it raises, except a FunctionNode with `rerun_on_resume=True`; a plain
+   function is never flagged); `OpenAIDecisionsClassifier` /
+   `TypesafeClassifier` from `google.adk.labs.classifiers` (AGT096: error on
+   every version, ImportError); `ClassifierNode(questions=, route_question=,
+   route_fn=, routes=)` and `GeminiDecisionsClassifier(vertexai=, project=,
+   location=, credentials=, api_version=)` (AGT097, main after 2.16.1: through
+   2.16.1 or unprobed an error for `questions=` without `question=`, else a
+   warning, the arguments being dropped; from 2.16.2 or on `main` an error only
+   for those arguments next to `question=`, which raises there)
 4. tool contracts — docstrings, type hints, return shapes, raising versus
    returning; an Enum-annotated parameter used as a string (AGT086: compared
    with a string literal, looked up in a string-keyed dict, matched against
@@ -46,15 +58,19 @@ Fourteen dimensions:
    and earlier; `str()` / an f-string of any non-StrEnum member: info); an
    `McpInstructionProvider(...)` without `arguments=` (AGT089 info from 2.15.0
    or unprobed, where the provider no longer fills prompt arguments from
-   `session.state`, `889ddd313`; nothing on 2.14.1 or earlier)
+   `session.state`, `889ddd313`; nothing on 2.14.1 or earlier); a gate that
+   fails open (AGT098, heuristic info, every version): a `require_confirmation=`
+   function whose `except` handler answers False / None, or a
+   `before_tool_callback` (agent or plugin) whose `try` returns a blocking
+   response and whose handler returns None
 5. state — writes that never persist
 6. App wiring — plugins, caching, resumability reach a run through an App;
    a cached prefix that changes per request (AGT060), a large uncached
    instruction (AGT061), an out-of-range ContextCacheConfig (AGT062), caching
    with eval cases that each make one model request (AGT063), a cached prefix
    too small to engage (AGT067), private plugin imports (AGT065); a plugin
-   order that silently skips callbacks (AGT092, through 2.16.0 or unprobed;
-   nothing on `main`, `372c89a1a`): `MultimodalToolResultsPlugin` before a
+   order that silently skips callbacks (AGT092, through 2.16.1 or unprobed;
+   nothing from 2.16.2 or on `main`, `372c89a1a`): `MultimodalToolResultsPlugin` before a
    plugin with `after_tool_callback`, or with an agent that sets its own (warn;
    info when the later plugin cannot be read), `SaveFilesAsArtifactsPlugin`
    before a plugin with `on_user_message_callback` (info: only without an
@@ -63,9 +79,9 @@ Fourteen dimensions:
 8. environment — backend configured, model id available
 9. eval readiness — does the instruction have branches a case can cover; an
    `EvalSetResultsManager` subclass whose `save_eval_set_result` takes neither
-   `multi_run_case_summaries` nor `**kwargs` (AGT094: error on 2.15.0-2.16.0 or
+   `multi_run_case_summaries` nor `**kwargs` (AGT094: error on 2.15.0-2.16.1 or
    unprobed, where a multi-run eval ends in `TypeError` after its last run;
-   info on `main`, `0d3e18583`; nothing before 2.15.0). This one reads every
+   info from 2.16.2 or on `main`, `0d3e18583`; nothing before 2.15.0). This one reads every
    Python file of the project, `tests/` included, not only the agent package
 10. blocking calls — synchronous work that freezes the event loop
 11. skills — what a `SkillToolset` registers (inline `models.Skill`,
@@ -100,8 +116,11 @@ Report only. It never edits.
     lint_agent.py <agent-dir> [--format json|md] [--strict] [--adk-version V]
 
 Version-aware ids: AGT074, AGT082, AGT085, AGT086, AGT087, AGT089, AGT090, AGT091,
-AGT092, AGT093, AGT094. A two-part version is its `.0` release (2.16 = 2.16.0).
-Without `--adk-version` the review is written for the 2.16 target.
+AGT092, AGT093, AGT094, AGT095, AGT097. A two-part version is its `.0` release
+(2.16 = 2.16.0). Without `--adk-version` the review is written for the 2.16
+target, which the `==2.16.*` pin installs as 2.16.1. A git build of main also
+reports 2.16.1 and is reviewed like the release; pass `--adk-version main` for
+what main has fixed.
 
 Exit codes: 0 clean, 1 findings, 2 no agent found.
 """
@@ -124,12 +143,16 @@ from adk_skills.tools_ast import (
     LLM_AGENT_CALLS,
     agent_tool_memory_findings,
     cache_suite_findings,
+    classifier_argument_findings,
+    classifier_import_findings,
     claude_sampling_findings,
     compaction_suite_findings,
     enum_tool_arg_findings,
     eval_results_manager_findings,
     extract_module,
+    fail_open_gate_findings,
     mcp_prompt_argument_findings,
+    node_auth_findings,
     parallel_worker_findings,
     plugin_order_findings,
     skill_lifecycle_findings,
@@ -171,7 +194,7 @@ def main(argv: list[str] | None = None) -> int:
         "--adk-version",
         help=(
             "the ADK release the agent runs on, when known (e.g. 2.9.2, "
-            "2.13.0, 2.14.1, 2.15.0, 2.15.1, main); AGT074 then says when SkillLifecycleConfig "
+            "2.13.0, 2.14.1, 2.15.0, 2.15.1, 2.16.1, main); AGT074 then says when SkillLifecycleConfig "
             "does not exist yet, 2.13.0 or earlier turns AGT082 into a warning "
             "and AGT086 into an info, and 2.15.0 or later (or main, or no "
             "version: the 2.16 target) relaxes AGT085, turns AGT087 into an "
@@ -179,9 +202,12 @@ def main(argv: list[str] | None = None) -> int:
             "and AGT087's warning and silences AGT089; AGT090 is an error "
             "on 2.15.0 or earlier and a warning from 2.15.1 (or main, or "
             "no version); AGT091 is an error from 2.16.0 (or main, or no "
-            "version) and an info on 2.15.1 or earlier; AGT092, AGT093 and "
-            "AGT094 describe 2.16.0 bugs fixed on main: main silences AGT092 and "
-            "turns AGT093 and AGT094 into an info, and AGT094 starts at 2.15.0"
+            "version) and an info on 2.15.1 or earlier; AGT092, AGT093, "
+            "AGT094 and AGT095 describe bugs live through 2.16.1 and fixed on main: "
+            "2.16.2 or main silences AGT092, turns AGT093 and AGT094 into an info "
+            "and AGT095 into an error, and AGT094 starts at 2.15.0; AGT097 reports "
+            "main-only classifier arguments through 2.16.1, and from 2.16.2 or on "
+            "main only those that raise next to question="
         ),
     )
     args = parser.parse_args(argv)
@@ -303,10 +329,17 @@ def main(argv: list[str] | None = None) -> int:
     report.extend(parallel_worker_findings(facts, adk_version=args.adk_version))
     # 3. agent configuration: Workflow.retry_config is frozen from 2.16.0
     report.extend(workflow_retry_findings(facts, adk_version=args.adk_version))
-    # 3. agent configuration: Workflow(graph=...) is never validated through 2.16.0
+    # 3. agent configuration: Workflow(graph=...) is never validated through 2.16.1
     report.extend(workflow_graph_findings(facts, adk_version=args.adk_version))
-    # 6. App wiring: a plugin that ends the callback chain through 2.16.0
+    # 6. App wiring: a plugin that ends the callback chain through 2.16.1
     report.extend(plugin_order_findings(facts, adk_version=args.adk_version))
+    # 3. agent configuration: auth_config on node()/build_node() of a node, dropped through 2.16.1
+    report.extend(node_auth_findings(facts, adk_version=args.adk_version))
+    # 3. agent configuration: classifiers from the wrong module, main-only classifier arguments
+    report.extend(classifier_import_findings(facts))
+    report.extend(classifier_argument_findings(facts, adk_version=args.adk_version))
+    # 4. tool contracts: a confirmation predicate or before_tool_callback that fails open
+    report.extend(fail_open_gate_findings(facts))
     # 9. eval readiness: three-argument results managers (in tests/ as a rule)
     report.extend(
         eval_results_manager_findings(project_python_files(layout), adk_version=args.adk_version)

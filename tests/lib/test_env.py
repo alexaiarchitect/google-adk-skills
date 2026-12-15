@@ -162,8 +162,8 @@ def test_explicit_adk_python_is_probed_first(tmp_path, fixtures, monkeypatch):
     monkeypatch.setenv("ADK_PYTHON", str(fixtures / "bin" / "fake_adk.py"))
     runner = resolve_runner(tmp_path)
     assert runner.kind == "explicit"
-    assert runner.adk_version == f"{ADK_TARGET}.0", (
-        "the stand-in reports the targeted release (2.16.0)"
+    assert runner.adk_version == f"{ADK_TARGET}.1", (
+        "the stand-in reports the release the target installs (2.16.1)"
     )
     assert runner.verified is True
 

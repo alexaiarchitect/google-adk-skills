@@ -138,9 +138,11 @@ and may be sync or async.
 simulated user; see `/adk:eval-simulation`. `live_model_config` switches the run
 to the live/bidi path, which changes how inference is performed. Its only field is
 `timeout_seconds` (default 300, no bound enforced by ADK; `SIM032` warns at ≤ 0).
-From 2.13.0, `judge_model_options.judge_model` and the simulator's `model` also
-accept a `BaseLlm` instance on the programmatic path; a JSON config still names a
-model id.
+`judge_model_options.judge_model` and the simulator's `model` are model-id strings
+on every 2.x release, in code as in JSON: a `BaseLlm` instance raises
+`ValidationError` (support for one was added and reverted on main, twice). A custom
+model is reached by registering its class with `LLMRegistry.register` and naming
+an id it matches (`/adk:eval-run` `pytest-agent-evaluator.md`).
 
 ## Repeated runs and case parallelism (new in 2.14.0)
 
@@ -165,7 +167,7 @@ four at a time.
 | `parallelism` | integer ≥ 1 | eval cases at once (inference and scoring); `adk eval --parallelism` or `AgentEvaluator.evaluate(parallelism=)` overrides it; unset → 4. Unrelated to `parallelism_limit`. `0` fails the load: `Input should be greater than or equal to 1` (`CFG077`) |
 | `num_runs` | integer ≥ 1 | runs per case; `adk eval --num_runs` overrides it; unset → 1 |
 | `max_crashed_runs` | integer ≥ 0 (0) | runs allowed to crash before the case fails |
-| `cross_run_scoring` | method name | combines each metric's per-run scores: `mean_over_invocations` (default), `mean_of_runs`, `min_over_runs`, or a `custom_methods` name |
+| `cross_run_scoring` | method name | combines each metric's per-run scores: `mean_over_invocations` (default), `mean_of_runs`, `min_over_runs` (the worst run; through 2.16.1 an efficiency metric, which has no threshold to give it a direction, keeps its lowest value, the best run, while main after 2.16.1, `5d9f3dfc2`, keeps the highest), or a `custom_methods` name |
 | `cross_run_scoring_by_metric` | `{metric: method}` | per-metric override; every key must also be in `criteria` |
 | `cross_run_criteria` | list of rules | verdicts over the runs (next table) |
 | `custom_methods` | `{name: {code_config, uses_scores}}` | your own combining or counting methods |
@@ -236,4 +238,4 @@ pass^k, "ignore these keys for now");
 `adk-docs: docs/evaluate/criteria.md`, `docs/evaluate/custom_metrics.md`.
 Judge-label parsing: `evaluation/final_response_match_v2.py` (`f9c5331fb`, in 2.16.0), measured on the 2.15.1 and 2.16.0 wheels.
 The `gemini-2.5-flash` judgement is this plugin's policy, from
-`adk-recipes: AGENTS.md`.
+`adk-recipes: AGENTS.md`. `min_over_runs` on an efficiency metric: `evaluation/_eval_case_result_multi_run_aggregator.py` and `_efficiency_evaluators.py`, three `token_usage_v1` runs measured on 2.16.1 (the lowest kept) and main `ca937f769` (`5d9f3dfc2`, the highest).

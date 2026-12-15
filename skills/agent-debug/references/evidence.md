@@ -47,11 +47,14 @@ into a **function response carrying an `error` key**, and the run continues. So:
 Look for `functionResponse` payloads with `error`, or a `status` of `"error"`.
 `analyze_trace.py` lists them, deduplicated.
 
-Two failures hide their cause through 2.16.0. An OpenAPI tool (`RestApiTool`)
+Three failures hide their cause through 2.16.1. An OpenAPI tool (`RestApiTool`)
 called with an empty, blank or `None` path parameter still sends the request, to
 `/claims/`, `/claims/%20%20` or `/claims/None`, and the model sees only whatever
-that route answers; main after 2.16.0 (`edf3caa80`, `5745c06fa`) returns an error
-that names the parameter and sends nothing. And a streaming model call the API
+that route answers; main after 2.16.1 (`5745c06fa`) returns an error that names
+the parameter and sends nothing. An OpenAPI spec that declares `servers` on a path
+or an operation is called at the root server anyway, so the request goes to the
+wrong host (main after 2.16.1, `ebdb2f0cc`, honours them; until then give each
+server a spec of its own with a root `servers` entry). And a streaming model call the API
 rejects inside a workflow can surface as `ResponseNotRead` instead of the API's
 own error, which main keeps (`d95678cb3`).
 
@@ -218,7 +221,7 @@ https://cloud.google.com/blog/topics/developers-practitioners/from-vibe-checks-t
 BigQuery rows: `plugins/bigquery_agent_analytics_plugin.py` read at tag
 `v2.14.1` (`table_id`, `parent_span_id`, `latency_ms`, the `usage_metadata` token
 columns) and at main `287c0b0e6` (`5ce1d0c15`, in 2.15.0). In 2.15.0 (tag `802db43ab`):
-`telemetry/tracing.py` (`ecc6b6e01`) and `utils/_client_labels_utils.py` (`1997a12b8`). Content capture per schema: `telemetry/context.py`, `tracing.py`, `_schema_version.py` probed at tag `v2.15.1`; `adk-docs: docs/observability/logging.md` (`ac1af2cce`). In 2.16.0 (tag `90c839560`, first read at main `bee78e7ce`): `telemetry/` (`8d064dc91`, `8c0d2f880`, `0019b8658`, `825a44c5d`). Main `edf3caa80`: `tools/openapi_tool/openapi_spec_parser/rest_api_tool.py` (`5745c06fa`; the three URLs measured on the 2.16.0 wheel) and `workflow/_errors.py` (`d95678cb3`, read only). Malformed calls: `models/lite_llm.py`, `models/_malformed_function_calls.py` (`6a4ba6adf`, tag `v2.15.1`). Tool-invocation trees and
+`telemetry/tracing.py` (`ecc6b6e01`) and `utils/_client_labels_utils.py` (`1997a12b8`). Content capture per schema: `telemetry/context.py`, `tracing.py`, `_schema_version.py` probed at tag `v2.15.1`; `adk-docs: docs/observability/logging.md` (`ac1af2cce`). In 2.16.0 (tag `90c839560`, first read at main `bee78e7ce`): `telemetry/` (`8d064dc91`, `8c0d2f880`, `0019b8658`, `825a44c5d`). Main `edf3caa80`: `tools/openapi_tool/openapi_spec_parser/rest_api_tool.py` (`5745c06fa`; the three URLs measured on the 2.16.0 wheel) and `workflow/_errors.py` (`d95678cb3`, read only); both still absent from `v2.16.1`. Per-operation servers: `tools/openapi_tool/openapi_spec_parser/openapi_spec_parser.py` (`ebdb2f0cc`; the root URL measured on 2.16.1, the declared ones on main `328df69ee`). Malformed calls: `models/lite_llm.py`, `models/_malformed_function_calls.py` (`6a4ba6adf`, tag `v2.15.1`). Tool-invocation trees and
 per-turn token splits as evidence: Kate Grinevskaja and Snigdha Jha, "New AI
 agent observability and governance across BigQuery and Looker", Google Cloud
 Blog, 2026-11-14,

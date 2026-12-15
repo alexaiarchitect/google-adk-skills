@@ -56,14 +56,35 @@ That last pair is the one worth knowing: on 2.9 a suite that had quietly stopped
 finding its cases was a **green** test. On 2.10+ the same suite fails loudly, which
 is what you want — a test that evaluates nothing has proved nothing.
 
-**2.13.0 changes two details.** The overall per-metric verdict no longer
+**2.13.0 changes how a verdict is read.** The overall per-metric verdict no longer
 hard-codes `score >= threshold`: it reads the direction from the evaluator's own
 per-invocation `eval_status` values (`5bf7f12`), so a lower-is-better custom
 metric (a cost, a latency) passes when it should; when the invocations disagree
-it falls back to `>=`. And
-`JudgeModelOptions.judge_model` and the user simulator's `model` accept a
-`BaseLlm` instance as well as a model-id string (`c12392e`, `cb48b91`), which is
-how a test points the judge at a wrapped or fake model.
+it falls back to `>=`.
+
+**A judge or simulator model is a model-id string**, on every 2.x release:
+`JudgeModelOptions.judge_model` and the simulator's `model` are typed `str`, and a
+`Gemini(...)` instance raises `ValidationError ... Input should be a valid string`
+(measured on 2.13.0, 2.14.1, 2.16.1 and main). `BaseLlm` support was added and
+reverted on main twice (`c12392e` by `cb48b91`, `896be7a76` by `1719d0ed4`). To
+point the judge at a fake or wrapped model, register its class and name an id it
+matches; ADK builds it with `LLMRegistry.new_llm`:
+
+```python
+from google.adk.evaluation.eval_metrics import JudgeModelOptions
+from google.adk.models import BaseLlm, LLMRegistry
+
+class FakeJudge(BaseLlm):
+    @classmethod
+    def supported_models(cls) -> list[str]:
+        return [r"fake-judge.*"]
+
+    async def generate_content_async(self, llm_request, stream=False):
+        raise NotImplementedError  # yield canned LlmResponse objects here
+
+LLMRegistry.register(FakeJudge)
+options = JudgeModelOptions(judge_model="fake-judge-1", num_samples=1)
+```
 
 ### In 2.14.0
 
@@ -127,7 +148,7 @@ generates this.
 ## Requirements
 
 - `pip install "google-adk[eval]==2.16.*" pytest pytest-asyncio` — the extra
-  pins `google-cloud-aiplatform[evaluation]>=2.2,<3` on 2.12.0 through 2.16.0 (the
+  pins `google-cloud-aiplatform[evaluation]>=2.2,<3` on 2.12.0 through 2.16.1 (the
   `[eval]` extra is unchanged between them; `>=1.148,<2` on
   2.11.0, no upper bound on 2.9.2); there is no separate `agentplatform`
   package to add. See `/adk:eval-criteria`'s `vertex-requirements.md`
@@ -139,6 +160,10 @@ generates this.
   project root
 - `.env` loaded: ADK loads it for the agent, but a test process may need
   `dotenv.load_dotenv()` first
+- under `-W error::DeprecationWarning`, an exemption for ADK's own warning:
+  through 2.16.1 every run on a bare agent (no `App`) emits `The plugins argument
+  is deprecated` from inside `AgentEvaluator`, which that flag turns into a
+  failure; main after 2.16.1 (`92eb09709`) stops it
 
 ## Behavioural tests beside it
 
@@ -191,7 +216,11 @@ and absent from 2.9.2),
 `evaluation/eval_set.py`; `adk-recipes: contrib/python/llm-auditor/eval/`.
 Compared across installed 2.9.2, 2.10.0, 2.11.0 and 2.12.0 wheels; the `[eval]`
 pins read from each wheel's `METADATA` (2.13.0's compared with 2.12.0's). The
-2.13.0 changes are commits `5bf7f12`, `c12392e` and `cb48b91`, in `v2.13.0`;
+2.13.0 change is commit `5bf7f12`, in `v2.13.0` (`c12392e` and its revert
+`cb48b91` cancel out, as do `896be7a76` and `1719d0ed4` on main after 2.16.1;
+`JudgeModelOptions` and `LlmBackedUserSimulatorConfig` given a `Gemini` instance
+measured on 2.13.0, 2.14.1, 2.16.1 and main `328df69ee`; the registry route run on
+2.16.1);
 multi-run (`7f3517e`), the matcher (`ed76f94`), the runtime-agent signature
 (`ce92e9247`), `parallelism=` (`e9e8f6156`) and the silent turn (`94eb6c4fc`) are
 in 2.14.0 (tag `93814c347`; the `AgentEvaluator.evaluate` signature read on the
@@ -202,4 +231,4 @@ silent-turn failure is `evaluation/local_eval_service.py:348` (2.13.0). The
 detail-table `TypeError`: `_print_details` (`maxcolwidths=25`, `4284c6190`, every
 2.x tag), efficiency metrics `2d428ead3` (v2.10.0), plain-text `adk eval` details
 `69c58ea73` (v2.12.0), the fix `0cbbe7ca4` in tag `v2.16.0` (`90c839560`; probed as fixed on the 2.16.0 wheel);
-reproduced on 2.9.2 and 2.11.0-2.15.1 with tabulate 0.9.0 and 0.10.0.
+reproduced on 2.9.2 and 2.11.0-2.15.1 with tabulate 0.9.0 and 0.10.0. The `plugins` warning: `evaluation/evaluation_generator.py` on 2.16.1 (one `DeprecationWarning` from `AgentEvaluator.evaluate_eval_set`, measured) and main `328df69ee` (`92eb09709`, none); its effect under `-W error` inferred, not run.

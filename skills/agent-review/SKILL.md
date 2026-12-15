@@ -118,12 +118,25 @@ are at `${CLAUDE_SKILL_DIR}/../<skill>/scripts/`.
   `retry_config` assigned to a built `Workflow` (or in its `model_post_init`),
   an error from 2.16.0 (frozen field, pydantic `ValidationError`), info on
   2.15.1 or older; pass it to the constructor, `node(wf, retry_config=)` or `model_copy(update=)`.
-- **Three bugs still live in 2.16.0, fixed only on main.** `AGT092`: a bundled plugin
+- **Four bugs still live in 2.16.1, fixed only on main.** `AGT092`: a bundled plugin
   listed before others ends the plugin chain, so list it last. `AGT093`:
   `Workflow(graph=...)` nested in another workflow hands on `None`; use `edges=`.
   `AGT094` (error): a custom `EvalSetResultsManager` without
-  `multi_run_case_summaries` fails a multi-run eval after the last run. The
-  first raises nothing, and the second only when the next node types its input.
+  `multi_run_case_summaries` fails a multi-run eval after the last run. `AGT095`
+  (warn): `auth_config` given to `node()` / `build_node()` around something
+  already a node is dropped, so the node runs without credentials; put it on the
+  function's own `@node` or `FunctionNode`. Only `AGT094` raises; `AGT093` raises
+  only when the next node types its input. A git-main build reports 2.16.1 too:
+  pass `--adk-version main` for one.
+- **Classifiers (labs).** `AGT096` (error): `OpenAIDecisionsClassifier` or
+  `TypesafeClassifier` imported from `google.adk.labs.classifiers`, which never
+  exports them; import from `google.adk.integrations.*`. `AGT097`: `questions=`,
+  `route_fn=`, `routes=` on `ClassifierNode` or Vertex arguments on
+  `GeminiDecisionsClassifier`, main-only and ignored by 2.16.1 (warn), or an error
+  when `questions=` replaces `question=`; on main, an error for `route_fn=` or
+  `routes=` beside `question=`, which raises there. `AGT098` (info): a confirmation
+  predicate or blocking `before_tool_callback` whose `except` handler lets the
+  call run; a failed check should ask or block.
 - **Two infos that read like style notes and are not.** `AGT083`: the model
   picks a skill from its name and description alone, so two descriptions in the
   same words let the broader skill take the other's requests; suggest rewording
@@ -155,7 +168,7 @@ The 1.x-to-2.x drift table lives in the router skill:
 
 | Command | Does | Exit codes |
 |---|---|---|
-| `scripts/lint_agent.py <agent-dir> [--strict] [--no-backend] [--adk-version V] [--json]` | the static review, fourteen dimensions (streaming tools: `AGT081`, warn on a text model, info on a live one whose evals lack `live_model_config`); `--adk-version` stands in for the resolved runner in version-gated checks (`AGT066`, `AGT074`, `AGT082`, `AGT085`, `AGT086`, `AGT087`, `AGT089`, `AGT090`, `AGT091`, `AGT092`, `AGT093`, `AGT094`; without it the review is written for the 2.16 target, and `main` stands for a git-main build) | 0 clean, 1 findings, 2 no agent |
+| `scripts/lint_agent.py <agent-dir> [--strict] [--no-backend] [--adk-version V] [--json]` | the static review, fourteen dimensions (streaming tools: `AGT081`, warn on a text model, info on a live one whose evals lack `live_model_config`); `--adk-version` stands in for the resolved runner in version-gated checks (`AGT066`, `AGT074`, `AGT082`, `AGT085`, `AGT086`, `AGT087`, `AGT089`, `AGT090`, `AGT091`, `AGT092`, `AGT093`, `AGT094`, `AGT095`, `AGT097`; without it the review is written for the 2.16 target, and `main` stands for a git-main build) | 0 clean, 1 findings, 2 no agent |
 | `scripts/load_agent.py <agent-dir> [--json]` | imports it the way ADK does | 0 loaded, 1 did not load, 2 no runner |
 
 ## Completion checklist

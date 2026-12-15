@@ -75,7 +75,19 @@ asserts nothing, and passes whatever the agent did.
   `rubric_based_final_response_quality_v1`, which reads the transcript.
 
 `session_input.state` is the other half and *is* honoured: it pre-loads state, so
-a case can start from a condition instead of talking the agent into one.
+a case can start from a condition instead of talking the agent into one. Do not
+seed the answer there: a key such as `expected_answer` or `ground_truth` is
+readable by the agent's tools, callbacks and `{key}` placeholders, so the case can
+pass by reading it (`EVS125`, info; `trap-mocks.md`).
+
+`session_input.events` (earlier turns as ADK `Event` objects, so a case starts
+mid-conversation) exists only on main after 2.16.1 (`9101195ae`). 2.16.1 and older
+keep the key as an unknown extra and start the session empty, without the turns or
+the state their `state_delta` would set, and raise nothing; the legacy loader drops
+`initial_session.events` the same way. `validate_evalset.py` warns (`EVS126`);
+through 2.16.1 seed the resulting state in `session_input.state`, or replay the
+turns as invocations. Main drops `partial` events and seeds nothing when a pinned
+`session_id` names a session that already exists.
 
 ### Unknown keys, per model
 
@@ -218,4 +230,7 @@ replaces in place on 2.10+ and removed-then-appended on 2.9),
 Compared across installed 2.9.2 and 2.10.0 wheels; the `Invocation` field
 list, `InvocationEvent`'s `extra="ignore"` and the in-place update re-read on
 2.11.0; every `google.adk.evaluation` model compared field for field on 2.12.0
-(only `RubricContent.text_property` changed).
+(only `RubricContent.text_property` changed). `session_input.events`:
+`evaluation/eval_case.py`, `evaluation_generator.py` and `local_eval_sets_manager.py`
+at main `328df69ee` (`9101195ae`); ignored and kept as an extra on 2.9.2, 2.14.1 and
+2.16.1, seeded on main (measured).

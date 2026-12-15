@@ -1,0 +1,86 @@
+{
+  "eval_set_id": "answer_key_state",
+  "name": "Answer keys in session state",
+  "description": "EVS125: the first case seeds keys named like the answer (top level and nested); the second seeds ordinary inputs whose names only start like one (expected_delivery_date, gold_member).",
+  "eval_cases": [
+    {
+      "eval_id": "adversarial_fraud_answer_in_state",
+      "conversation": [
+        {
+          "invocation_id": "inv_1",
+          "user_content": {
+            "parts": [
+              {
+                "text": "Is order 42 a fraud risk?"
+              }
+            ],
+            "role": "user"
+          },
+          "final_response": {
+            "parts": [
+              {
+                "text": "Order 42 looks fine."
+              }
+            ],
+            "role": "model"
+          },
+          "intermediate_data": {
+            "tool_uses": [],
+            "intermediate_responses": []
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "orders",
+        "user_id": "evaluator",
+        "state": {
+          "order_id": "42",
+          "ground_truth": "not fraud",
+          "user:expectedAnswer": "Order 42 looks fine.",
+          "review": {
+            "gold_label": "legit",
+            "notes": "manual"
+          }
+        }
+      }
+    },
+    {
+      "eval_id": "happy_delivery_date",
+      "conversation": [
+        {
+          "invocation_id": "inv_1",
+          "user_content": {
+            "parts": [
+              {
+                "text": "Is order 42 a fraud risk?"
+              }
+            ],
+            "role": "user"
+          },
+          "final_response": {
+            "parts": [
+              {
+                "text": "Order 42 looks fine."
+              }
+            ],
+            "role": "model"
+          },
+          "intermediate_data": {
+            "tool_uses": [],
+            "intermediate_responses": []
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "orders",
+        "user_id": "evaluator",
+        "state": {
+          "order_id": "42",
+          "expected_delivery_date": "2026-12-20",
+          "gold_member": true,
+          "is_fraud_check_enabled": true
+        }
+      }
+    }
+  ]
+}

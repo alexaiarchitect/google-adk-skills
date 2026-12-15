@@ -91,11 +91,16 @@ fail, a branch in the instruction with no case at all.
   (`EVS122`) stops the whole run after inference, so it is an error.
 - **A config that 2.14.x cannot load blocks the whole suite.** A `pass_at_k` /
   `pass_hat_k` rule in `cross_run_criteria` is new in 2.15.0 (`CFG078`, error on
-  2.14.0 and 2.14.1); `AGT086`-`AGT094` are in `validation-rules.md`.
+  2.14.0 and 2.14.1); `AGT086`-`AGT098` are in `validation-rules.md`.
 - **Two expected-call shapes score 0.0 through 2.14.1.** A call
   with no `args` key (`EVS123`, warn: write `"args": {}`) and a confirmation-gated
   tool expected without `adk_request_confirmation` under EXACT (`EVS124`, warn;
   an expected framework call itself is info). 2.15.0 fixes both.
+- **Two ways a case is not testing what it says.** `EVS126` (warn through
+  2.16.1): `session_input.events` seeds earlier turns that 2.16.1 and older
+  ignore, so the case starts from an empty session; seed their state instead.
+  `EVS125` (info, a name heuristic): seeded state named like the answer
+  (`expected_answer`, `ground_truth`) that the agent can read.
 - **Never edit a golden trace to make a check pass.** If a case looks wrong, say
   why and let the user decide; a changed specification is a decision, not a fix.
 
@@ -112,7 +117,7 @@ fail, a branch in the instruction with no case at all.
 
 | Command | Checks | Exit codes |
 |---|---|---|
-| `scripts/validate_evalset.py <path> [--agent-dir D] [--config F] [--adk-version V] [--strict] [--json]` | schema, ids, structure, app_name, rubrics (`EVS082`: a missing `text_property` is an error below 2.12, a warning otherwise; `--adk-version` overrides the detected runner), `load_skill` for an unregistered skill (`EVS074`), a seeded state key the agent never reads (`EVS075`, info, needs `--agent-dir`), a drive-qualified `eval_set_id` / `app_name` that 2.13 rejects (`EVS076`), rubric lists that differ between turns (`EVS121`, warn ≤ 2.14.1, info newer; with `--config`, only the types its rubric metrics read), a `rubric_id` repeated across case and turn (`EVS122`) | 0 clean, 1 findings, 2 bad target |
+| `scripts/validate_evalset.py <path> [--agent-dir D] [--config F] [--adk-version V] [--strict] [--json]` | schema, ids, structure, app_name, rubrics (`EVS082`: a missing `text_property` is an error below 2.12, a warning otherwise; `--adk-version` overrides the detected runner), `load_skill` for an unregistered skill (`EVS074`), a seeded state key the agent never reads (`EVS075`, info, needs `--agent-dir`), a drive-qualified `eval_set_id` / `app_name` that 2.13 rejects (`EVS076`), rubric lists that differ between turns (`EVS121`, warn ≤ 2.14.1, info newer; with `--config`, only the types its rubric metrics read), a `rubric_id` repeated across case and turn (`EVS122`), state named like the answer (`EVS125`), `session_input.events` (`EVS126`) | 0 clean, 1 findings, 2 bad target |
 | `scripts/crosscheck_tools.py <path> --agent-dir D [--json]` | tool names, argument nesting, Literal/regex/bounds | 0 clean, 1 findings, 2 bad target |
 | `scripts/coverage_matrix.py <agent-dir> [--evalset F] [--json]` | branch coverage, suite shape, tool coverage, skills no case activates (`EVS073`) | 0 no gaps, 1 gaps, 2 bad target |
 | `scripts/validate_eval_yaml.py [path] [--strict] [--json]` | every `EVAL.yaml` under an `adk-recipes` plugin skill, plugin or repository: `cases[].id/prompt/rubric/assertions`, known assertion types and their fields, duplicate ids, empty rubrics, rubric modal words and length, a `threshold` outside (0, 1] or below the scorer's 0.80 floor (`EVY001`–`EVY012`); never runs the cases | 0 no errors, 1 errors (or warnings with `--strict`), 2 nothing to check (no `EVAL.yaml` under the path) |

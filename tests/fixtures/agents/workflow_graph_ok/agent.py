@@ -2,7 +2,7 @@
 
 `edges=`, `graph=None`, a graph the module validates itself, the graph of
 another workflow and a `model_copy` that replaces something else all give the
-next node its input on ADK 2.16.0: no AGT093 on any version.
+next node its input on ADK 2.16.1: no AGT093 on any version.
 """
 
 from google.adk import Workflow

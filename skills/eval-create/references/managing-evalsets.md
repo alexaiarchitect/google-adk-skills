@@ -48,17 +48,17 @@ Two cautions, both of which follow from what the UI is for:
 - **"Add current session" captures what happened, not what should happen.** If
   the run you just had contains a mistake, the case now specifies the mistake.
   Read the trajectory before you keep it — the same rule as any golden trace.
+  Through 2.16.1 a trailing state-only update adds a turn with no user text, and
+  rewound turns are kept (main after 2.16.1, `87bf5921c`, skips both); `EVS023`
+  flags the empty turn.
 
-Results of a UI run land in the same place as a CLI run:
-`<agent>/.adk/eval_history/*.evalset_result.json`.
+A UI run's results land where a CLI run's do: `<agent>/.adk/eval_history/`.
 
 Two 2.10 improvements to editing through the UI or the API. **An edited case keeps
-its position** in the file — through 2.9 the manager removed the case and appended
-the updated one, so every edit reordered the evalset and made the diff unreadable.
-And the UI's own transcript indices (`invocationIndex`, `toolUseIndex`, written
-onto each event) are now **dropped on save** instead of being rejected, because
-`InvocationEvent` became `extra="ignore"`. `Invocation` itself still refuses
-unknown keys.
+its position** (through 2.9 it was removed and appended, reordering the file). And
+the UI's transcript indices (`invocationIndex`, `toolUseIndex`) are **dropped on
+save** instead of rejected (`InvocationEvent` became `extra="ignore"`; `Invocation`
+still refuses unknown keys).
 
 ## The `adk eval_set` CLI
 
@@ -103,12 +103,11 @@ result, and refuses to write over an `eval_id` that already exists.
 | the agent directory was renamed | `rebase-app-name <name>` |
 | a case is obsolete | `remove <id>` |
 
-`split` deserves a note. It cuts a multi-turn case into `<id>_turn_1..N`, one
-invocation each, and copies `session_input` and any per-case rubrics onto every
-part. That is right for a case that bundled unrelated requests into one
-conversation. It is **wrong** for a genuine context-retention test, where turn 3
-is only meaningful because turn 1 happened — splitting one of those destroys the
-thing it tests. Read the turns before splitting, and keep memory cases whole.
+`split` cuts a multi-turn case into `<id>_turn_1..N`, one invocation each, and
+copies `session_input` and any per-case rubrics onto every part: right for a case
+that bundled unrelated requests, **wrong** for a context-retention test, where
+turn 3 means something only because turn 1 happened. Read the turns first, and
+keep memory cases whole.
 
 `dedupe` matches on the user text plus the expected tool calls and their
 arguments. Two cases that match on both cost twice and prove once. Two cases
@@ -116,12 +115,10 @@ with the same text but different expected arguments are not duplicates, and it
 will not touch them.
 
 **Frozen suites.** A suite marked `"frozen": true` in `eval_registry.json` is a
-golden baseline: `remove`, `rename`, `move`, `split`, `dedupe` and
-`rebase-app-name` refuse
-any of its cases with `EVS120` (exit 2) unless you pass `--unfreeze`. Adding
-cases is allowed. Freezing exists because deleting the cases a change keeps
-failing is the quickest way to a green suite and a worse agent; the rule and
-when to lift it are in `/adk:eval-ci` `merge-gates.md`.
+golden baseline: `remove`, `rename`, `move`, `split`, `dedupe` and `rebase-app-name`
+refuse its cases with `EVS120` (exit 2) unless you pass `--unfreeze`; adding cases
+is allowed. Deleting the cases a change keeps failing is the quickest way to a
+green suite and a worse agent (`/adk:eval-ci` `merge-gates.md`).
 
 None of the mutators will open a legacy list-format file. The conversion loses
 enough (ADK assigns a random eval set id on read) that it is its own decision:
@@ -144,7 +141,7 @@ is diffable, reviewable in a pull request, and impossible to lose to a bucket
 lifecycle rule. The two are not exclusive — the repository holds the
 specification, the bucket holds the run history.
 
-**Your own results manager needs a fourth argument.** An `EvalSetResultsManager` subclass passed to `AgentEvaluator.evaluate_eval_set(eval_set_results_manager=...)` whose `save_eval_set_result` takes only `app_name, eval_set_id, eval_case_results` fails on 2.15.0 to 2.16.0 with `TypeError: ... got an unexpected keyword argument 'multi_run_case_summaries'`, after every case was scored, as soon as a case runs more than once (`AgentEvaluator` repeats twice by default) or the config has a `multi_run_config`. Add `multi_run_case_summaries=None` and store it (`AGT094`, an error on 2.15.0 to 2.16.0, finds the class in any Python file of the project, `tests/` included); main after 2.16.0 (`edf3caa80`, `0d3e18583`) checks the signature first and leaves the summaries out. `adk eval` uses the built-in managers and is not affected.
+**Your own results manager needs a fourth argument.** An `EvalSetResultsManager` subclass passed to `AgentEvaluator.evaluate_eval_set(eval_set_results_manager=...)` whose `save_eval_set_result` takes only `app_name, eval_set_id, eval_case_results` fails on 2.15.0 to 2.16.1 with `TypeError: ... got an unexpected keyword argument 'multi_run_case_summaries'`, after every case was scored, as soon as a case runs more than once (`AgentEvaluator` repeats twice by default) or the config has a `multi_run_config`. Add `multi_run_case_summaries=None` and store it (`AGT094`, an error on 2.15.0 to 2.16.1, finds the class in any Python file of the project, `tests/` included); main after 2.16.1 (`0d3e18583`) checks the signature first and leaves the summaries out. `adk eval` uses the built-in managers and is not affected.
 
 ## `EVAL.yaml`: the recipes' plugin-skill format
 
@@ -189,10 +186,9 @@ Two shapes pass on 2.15.0 and later but fail `tool_trajectory_avg_score` on
 every release through 2.14.1 (measured on 2.14.1):
 
 - **A call with no arguments: always write `"args": {}`.** An expected call
-  written `{"name": "get_current_time"}` loads with `args = None`, and through
-  2.14.1 that is not equal to the `{}` an actual no-argument call can carry
-  (the OpenAI and Interactions integrations record `{}`), so the case scores
-  0.0 under EXACT, IN_ORDER and ANY_ORDER alike. 2.15.0 (`6e448cf59`) treats the
+  written `{"name": "get_current_time"}` loads with `args = None`, which through
+  2.14.1 is not equal to the `{}` an actual call can carry (the OpenAI and
+  Interactions integrations record `{}`): 0.0 under every match type. 2.15.0 (`6e448cf59`) treats the
   two as equal. `EVS123` flags the missing key; adding it is safe everywhere.
 - **A confirmation-gated tool** (`require_confirmation=True`, or a tool calling
   `tool_context.request_confirmation`). Through 2.14.1 the run records the
@@ -205,6 +201,12 @@ every release through 2.14.1 (measured on 2.14.1):
   expectation right after the gated call. 2.15.0 (`825a3747e`) drops
   `adk_request_confirmation` and `adk_request_credential` from both sides, so
   that listed entry is ignored there, not unmatched (`EVS124`).
+- **A tool gated by a classifier** on its arguments (`/adk:agent-create`
+  `app-and-plugins.md`) needs three cases, each with its own trajectory: a
+  harmless call that runs unasked, a risky call that must ask (or be blocked),
+  and a call made while the classifier is down (a stub `BaseClassifier` whose
+  `classify` raises), which must ask too. On 2.14.x the caveat above applies to
+  the asking cases only.
 
 ## Versioning an evalset with its agent
 
@@ -245,4 +247,4 @@ Background reading: the LinkedIn Learning course "Evaluating AI Agents with
 Google ADK", which covers the dev-UI evaluation workflow.
 No-argument and confirmation calls: `evaluation/trajectory_evaluator.py` and
 `evaluation/eval_case.py` (`get_all_tool_calls`), measured on 2.14.1 and main
-`287c0b0e6` (`6e448cf59`, `825a3747e`, both in 2.15.0). Results managers: `evaluation/local_eval_service.py` at tags `v2.14.1`, `v2.15.0`, `v2.15.1`, `v2.16.0` and main `edf3caa80` (`0d3e18583`); the `TypeError` measured on 2.16.0 with two runs, gone on that main.
+`287c0b0e6` (`6e448cf59`, `825a3747e`, both in 2.15.0). Results managers: `evaluation/local_eval_service.py` at tags `v2.14.1`, `v2.15.0`, `v2.15.1`, `v2.16.0` and main `edf3caa80` (`0d3e18583`); the `TypeError` measured on 2.16.0 and 2.16.1 with two runs, gone on main. Captured sessions: `evaluation/evaluation_generator.py` (`convert_events_to_eval_invocations`) on 2.16.1 and main `ca937f769` (`87bf5921c`; the empty turn measured). Classifier-gated tools: Yuhan Gao and Patrick Marlow, "Decision models in ADK", Google Cloud Blog, 2026-12-10, https://cloud.google.com/blog/topics/developers-practitioners/decision-models-in-adk/ (paraphrased, no phrase quoted).

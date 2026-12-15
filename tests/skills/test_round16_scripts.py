@@ -1,5 +1,6 @@
 """Scripts for sync round 16 (ADK 2.15.1): AGT090 in lint_agent.py and
-discover.py, and the fake runner reporting the target (2.16.0 since round 18)."""
+discover.py, and the fake runner reporting the target (2.16.0 since round 18, 2.16.1 since
+round 20)."""
 
 import json
 
@@ -89,4 +90,4 @@ def test_fake_runner_reports_the_target(fixtures, monkeypatch, run_script, agent
     project = tmp_path / "flat_good"
     shutil.copytree(agent_dir("flat_good"), project)
     result = run_script("skills/adk/scripts/check_env.py", project, "--json")
-    assert json.loads(result.stdout)["runner"]["adk_version"] == "2.16.0"
+    assert json.loads(result.stdout)["runner"]["adk_version"] == "2.16.1"

@@ -105,6 +105,29 @@ query visible:
   dataset that is perfectly clean lets mistakes through that production data
   would expose.
 
+## Seal the eval environment
+
+An agent under test takes any shortcut the harness leaves open, and a case it
+passes that way proves nothing (Shirey and Fitch, below, watched coding agents do
+exactly that). Close the gaps before trusting a pass:
+
+- **No answer in what the agent can read.** A fixture id whose suffix gives away
+  the label, or a state key such as `expected_outcome`, lets the case pass by
+  reading. Use neutral ids, and keep the expected value only in what the judge
+  compares. `validate_evalset.py` notes seeded state named like an answer
+  (`EVS125`, info, a name heuristic, so it misses neutral names that still leak).
+- **A canary in the answer key.** Put a made-up value that no correct run could
+  produce into the expected data; if it ever appears in a reply or a tool call,
+  the key has leaked into the agent's reach.
+- **No network the agent could answer from**, and no mock that succeeds silently:
+  a mocked call that reports success at no cost (zero tokens, an empty body)
+  should fail the case loudly, not pass it.
+- **Protect the grader** when the agent can edit files or run code (Nardini and
+  Williams, below): the tests run after the agent exits and their result decides
+  the case, not the agent's reply; record a hash of the test files and compare it
+  with a clean copy, diff the workspace against its tagged starting point, and
+  run one task with no agent to see what the sandbox exposes.
+
 ## What a failing trap tells you
 
 Usually one of three things, and the trace distinguishes them:
@@ -128,6 +151,15 @@ your data agents need a 'wind tunnel'", Google Cloud Blog, 2026-11-21,
 https://cloud.google.com/blog/products/data-analytics/a-data-simulator-to-test-agents
 (seeded synthetic data with verified answer keys, decoy queries, invented-metric
 questions, realism checks; no ADK content). Both paraphrased; no code or figures
-reproduced. The semantic-trap framing
+reproduced. Sealing: Joe Shirey and Amanda Fitch, "Designing Better Loops: How to
+Build Reliable Guardrails for Multi-Agent Coding", Google Cloud Blog, 2026-12-12,
+https://cloud.google.com/blog/topics/developers-practitioners/designing-better-loops-how-to-build-reliable-guardrails-for-multi-agent-coding/
+(label leaks through fixture ids, canaries, sealed egress, mocks that succeed
+too cheaply); Ivan Nardini and Drake Williams, "Declare AI agent workloads once
+and run them from your laptop to Kubernetes with AX", Google Developers Blog,
+2026-12-10, https://developers.googleblog.com/run-ai-agents-on-kubernetes-with-ax/
+(the tests' exit status as the result, the grader hash, a probe task). Neither
+names ADK; both paraphrased, no phrase quoted, no figures reproduced. `EVS125`:
+`session_input.state` seeds the eval session (`evaluation/evaluation_generator.py`). The semantic-trap framing
 follows the LinkedIn Learning course *Evaluating AI Agents with Google ADK*,
 recommended as background reading.

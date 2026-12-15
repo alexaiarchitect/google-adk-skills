@@ -19,8 +19,9 @@ Both architectures run under `Runner.run_live()`; switching changes only `model`
 | | `gemini-live-2.5-flash-native-audio` (Agent Platform) / `gemini-2.5-flash-native-audio-preview-12-2025` (AI Studio) | `LlmAgent.DEFAULT_LIVE_MODEL` |
 | cascade | `CascadeLive(model="gemini-3.8-flash", stt=GeminiSTT(), tts=GeminiTTS(speech_config="Kore"))` from `google.adk.live` | 2.13.0+, experimental (`CASCADE_LIVE`); any text model; also runs text-only under `run_async` |
 
-The `global` location does not serve Live models. The plugin's model policy
-(`/adk:agent-review` `model-policy.md`) applies to these ids like any other.
+The `global` location does not serve Live models. Gemini 4 Live ids take the
+Gemini 3 Live path from 2.16.1 (`3e4a6a732`; the Gemini 2.5 path before). The
+model policy (`/adk:agent-review` `model-policy.md`) applies to these ids too.
 
 ## Three tool shapes
 
@@ -138,8 +139,8 @@ written for.
 ## Evaluating a live agent
 
 - Put `live_model_config` in the eval config (`/adk:eval-simulation`
-  `user-simulation.md`): it is what makes the eval drive `run_live`, and the
-  only way the streaming and scheduling behaviour above gets exercised.
+  `user-simulation.md`): it makes the eval drive `run_live`, the only way the
+  streaming and scheduling behaviour above is exercised.
 - Grade **order and restraint**, not update counts: an acknowledgement before
   results, the final figures matching the `DONE` update, no second call to a
   single-flight tool (`rubric_based_tool_use_quality_v1`, threshold 1.0), and
@@ -149,6 +150,12 @@ written for.
 - A cascade agent can also be evaluated cheaply in text: under `run_async` it
   uses its inner model directly — but its streaming tools are then off the live
   path, with the consequences in the table.
+- A transcript misses what a caller hears (Chaudhary, below): keep time-aligned
+  recordings, score simulated calls on turn-taking, correct state-changing
+  actions (a trajectory case), pronunciation and video quality, and send calls
+  with repeated interruptions to a person. After a barge-in only what the user
+  heard counts as said; a case that interrupts and asks about the cut-off part
+  tests that.
 
 ## A worked example: `adk-voice-agent`
 
@@ -161,10 +168,9 @@ short status line, and each milestone is announced exactly once. Voice mode is a
 per-user setting: native audio on one Live model (with session resumption and
 context-window compression) or `CascadeLive` (speech-to-text, a text model,
 text-to-speech), pinned per session by a plugin that sets the `RunConfig`. In
-cascaded mode the non-blocking tools are swapped for plain twins that return at
-once and feed updates back as text turns, which costs some first-audio latency and
-resends the history each turn. Its two eval suites are in `/adk:eval-simulation`
-`user-simulation.md`.
+cascaded mode the non-blocking tools become plain twins that return at once and
+feed updates back as text turns, at some first-audio latency and a resent history
+each turn. Its eval suites: `/adk:eval-simulation` `user-simulation.md`.
 
 ### New in 2.14.0
 
@@ -183,7 +189,7 @@ for a different code, needs updating. Live usage reports reach `token_usage_v1`
 2.14.0 also saves the image frames the user sends (camera or screen share) as an
 `application/zip` artifact per turn plus a `file_data` reference (`3cd8742`);
 2.13.0 saves audio only, so size the artifact store and treat the frames as user
-data. 2.14.1 adds only the Agent Engine tracing fix (`87e53990a`).
+data (2.14.1 adds only `87e53990a`, a tracing fix).
 
 ### New in 2.15.0 (`802db43ab`)
 
@@ -205,9 +211,9 @@ run_live no longer uses it, there is no replacement outside run_live, and it
 will be removed in a future version.` A live eval that asserted response order
 should assert the set of responses instead.
 
-### Main after 2.16.0 (`edf3caa80`, unreleased): context updates
+### Main after 2.16.1 (`edf3caa80`, unreleased): context updates
 
-Through 2.16.0 a live session sends its instruction and tools once, when the
+Through 2.16.1 a live session sends its instruction and tools once, when the
 connection opens, so a state change never reaches them. Main rebuilds both when
 session state changes or a model turn ends and sends what changed on the open
 connection (`11def2b3a`; on by default, `RunConfig(enable_live_context_updates=False)`
@@ -217,7 +223,7 @@ depend on state needs `disable_invocation_cache=True`, an agent with
 `static_instruction` still gets its `instruction` only once, and the first update
 drops what a code executor added at connect. A live case that unlocks a tool
 mid-call (verify the caller, then read the balance) can therefore pass on main
-and fail on 2.16.0: there, bind both tools and let the second check the state.
+and fail on 2.16.1: there, bind both tools and let the second check the state.
 
 ---
 
@@ -241,4 +247,4 @@ and `flows/llm_flows/tools/_live_caller.py`, `_functions.py` (`e5dd820da`,
 `1a0ddabf1`) read at main `287c0b0e6`, all in tag `v2.15.0`; context updates: `docs/guides/live/context_updates/index.md` and `live/_context_updater.py` at main `edf3caa80` (`11def2b3a`; read, the `RunConfig` field checked on both, no live session run); image frames: `adk-docs:
 docs/live/configuration.md` (`b8958e47d`). Worked example: `adk-recipes`
 `core/python/adk-voice-agent/{README.md,AGENTS.md,docs/architecture.md}` at
-`584a7e634` (Apache-2.0; described, not copied).
+`584a7e634` (Apache-2.0; described, not copied). Gemini 4 Live: `utils/model_name_utils.py` `_is_gemini_3_x_live` run on 2.16.0 (false) and 2.16.1 (true). Live evaluation: Kartik Chaudhary, "Build production-grade voice and video agents with Gemini with this reference architecture", Google Cloud Blog, 2026-12-12, https://cloud.google.com/blog/topics/consulting/a-reference-architecture-for-live-multimodal-agents/ (no ADK content; paraphrased, no phrase quoted, no figures reproduced).

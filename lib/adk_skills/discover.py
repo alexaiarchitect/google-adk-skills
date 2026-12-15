@@ -41,13 +41,17 @@ from .tools_ast import (
     agent_tool_memory_findings,
     builtin_model_tools,
     cache_suite_findings,
+    classifier_argument_findings,
+    classifier_import_findings,
     claude_sampling_findings,
     compaction_suite_findings,
     confirmation_gated_tools,
     enum_tool_arg_findings,
     eval_results_manager_findings,
     extract_module,
+    fail_open_gate_findings,
     mcp_prompt_argument_findings,
+    node_auth_findings,
     parallel_worker_findings,
     plugin_order_findings,
     skill_lifecycle_findings,
@@ -634,6 +638,10 @@ class Discovery:
             report.extend(workflow_retry_findings(self.facts, adk_version=self.adk_version))
             report.extend(workflow_graph_findings(self.facts, adk_version=self.adk_version))
             report.extend(plugin_order_findings(self.facts, adk_version=self.adk_version))
+            report.extend(node_auth_findings(self.facts, adk_version=self.adk_version))
+            report.extend(classifier_import_findings(self.facts))
+            report.extend(classifier_argument_findings(self.facts, adk_version=self.adk_version))
+            report.extend(fail_open_gate_findings(self.facts))
             report.extend(
                 eval_results_manager_findings(
                     project_python_files(self.layout), adk_version=self.adk_version

@@ -1,6 +1,6 @@
 """Receipt reader (fixture: a plugin order that silently skips callbacks).
 
-Through ADK 2.16.0 `MultimodalToolResultsPlugin` returns every ordinary tool
+Through ADK 2.16.1 `MultimodalToolResultsPlugin` returns every ordinary tool
 result instead of None, which ends the plugin chain: `AuditPlugin` below never
 sees a tool result, and neither does the agent's own `after_tool_callback`
 (AGT092 warning; nothing on `main`, which has 372c89a1a).

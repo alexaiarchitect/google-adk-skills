@@ -35,10 +35,9 @@ argument for an alias:
 | `LlmAgent.DEFAULT_MODEL`, 2.9.2 through 2.12.0 | `gemini-3.5-flash` |
 | `adk create` menu, 2.10.0 through 2.12.0 | `gemini-3.5-flash` (option 1), `gemini-3.8-flash` (option 2); 2.9.2 offered only the first |
 
-None of the three is deprecated and none is preferred here: this plugin's own scaffolding still
-writes `gemini-flash-latest`, because an alias is the thing that does not need revisiting. An agent
-that names `gemini-3.5-flash` is not out of date because the recipes moved on; recommend the alias,
-or the recipes' id if the team wants a dated one, and say whose recommendation each is.
+None of the three is deprecated or preferred: this plugin's scaffolding writes `gemini-flash-latest`,
+since an alias needs no revisiting. An agent naming `gemini-3.5-flash` is not out of date because the
+recipes moved on; recommend the alias, or the recipes' id for a dated one, and say whose each is.
 
 ## Where the "retiring" verdict comes from
 
@@ -47,24 +46,19 @@ not to use `gemini-2.0-flash` or `gemini-2.5-flash` because both are deprecated.
 such rule and still ships `gemini-2.5-flash` as the default for `JudgeModelOptions.judge_model` and
 `EnvironmentSimulationConfig.simulation_model`.
 
-So the reviewer **warns**; it does not error. An error is reserved for an id that no longer resolves
-at all. Cite the source when you report one of these, so the user can weigh a recipes convention
-against their own.
+So the reviewer **warns**; an error is reserved for an id that no longer resolves at all. Cite the
+source when you report one, so the user can weigh a recipes convention against their own.
 
 ## The judge model is the one people forget
 
-`JudgeModelOptions` defaults to **`gemini-2.5-flash`** with `num_samples: 5`. So an eval config that
-omits `judge_model_options` quietly runs a retiring judge five times per invocation — the cost is
-the bigger half of that sentence.
-
-Always write it out:
+`JudgeModelOptions` defaults to **`gemini-2.5-flash`** with `num_samples: 5`: a config that omits
+`judge_model_options` quietly runs a retiring judge five times per invocation, and the cost is the
+bigger half of that. Always write it out (the user-simulator and environment-simulation models
+default the same way):
 
 ```json
 "judge_model_options": {"judge_model": "gemini-flash-latest", "num_samples": 3}
 ```
-
-The same applies to the user-simulator model and the environment-simulation
-model, which default the same way.
 
 **Gemini 4 and the default thinking budgets (2.15.0).** When a Gemini 4 model id meets a thinking
 config still at ADK's default token budget, 2.15.0 sends a thinking level instead: `HIGH` for the
@@ -78,11 +72,11 @@ alone, and other models keep the budget. Judge metrics send no thinking config a
 `api_version` or `GOOGLE_GENAI_API_VERSION`; the value `beta` counts as unset), because google-genai
 3.0 defaults to `v1`. Vertex keeps the SDK default. A model or feature that answers on one version
 and not the other can change behaviour between 2.14.1 and 2.15.0 without a code change. 2.15.1 still
-pins `google-genai>=2.34,<3`; 2.16.0 (`163bfc068`) allows `<4`, but `google-adk[eval]==2.16.*` still
-resolves 2.34.x because the extra's `google-cloud-aiplatform` 2.11.0 caps google-genai below 3; only an
-install without the `eval` extra gets 3.x (the plugin suite and `adk eval --help` ran unchanged with 3.7.0).
+pins `google-genai>=2.34,<3`; 2.16.0 (`163bfc068`) and 2.16.1 allow `<4`, but `google-adk[eval]==2.16.*`
+still resolves 2.34.x because the extra's `google-cloud-aiplatform` (2.11.0 and 2.12.0) caps google-genai
+below 3; only an install without the `eval` extra gets 3.x (the suite and `adk eval --help` ran on 3.7.0).
 A `genai.Client` you build and pass in (`Gemini(client=...)`) keeps its own default: with google-genai 3.x that is `v1`, where caching,
-Live and preview models fail. Set `http_options=types.HttpOptions(api_version="v1beta")` on it; main after 2.16.0 (`edf3caa80`, `19e61f794`) sends `v1beta` per request when no version was chosen.
+Live and preview models fail. Set `http_options=types.HttpOptions(api_version="v1beta")` on it; main after 2.16.1 (`19e61f794`) sends `v1beta` per request when no version was chosen.
 
 ## Claude and sampling settings (`AGT090`)
 
@@ -157,12 +151,11 @@ id that only resolves at runtime is skipped. To spend less, set the thinking lev
 
 Two more cost habits from the same source. **Start with a fast model at a low thinking level** and
 measure cost per passing case before building a router (`/adk:agent-create` `workflow-graphs.md`,
-"Routing with a classifier", which also notes main's `GeminiDecisionsClassifier`). And **a context
+"Routing with a classifier", which also covers 2.16.0's `GeminiDecisionsClassifier`). And **a context
 cache belongs to one model**: an agent tree that switches models between turns forfeits the cache
 discount, so keep long, context-heavy turns on one model (`/adk:agent-create` `context-caching.md`).
 Off-peak capacity for batch work is a run setting, not a model choice:
-`RunConfig(service_tier=ServiceTier.DEFERRED)` (2.10+, Preview, `/adk:eval-run`
-`batch-and-gating.md`).
+`RunConfig(service_tier=ServiceTier.DEFERRED)` (2.10+, Preview, `/adk:eval-run` `batch-and-gating.md`).
 
 **New in 2.14.0 (`d5ecb990f`, `f1f63d303`).** A `LiteLlm` tool call whose arguments cannot be used
 (a non-string key at any depth, a set or bytes from the Python-literal repair, an oversized integer,
@@ -172,14 +165,12 @@ tool a set. A `LiteLlm` stream that ends with buffered text but no finish reason
 `llm_client`) is reported as `finish_reason` `OTHER` with a message that the response may be
 truncated; through 2.13.0 the cut-off text reads as a normal reply.
 
-**New in 2.15.1 (`6a4ba6adf`; main `7b07e7df7`).** `ApigeeLlm` drops a tool
-call whose arguments are not a JSON object (unparsable, an array, a string, a
-number, null), keeps the text and the other calls, logs `Discarded function
-calls whose arguments are not a JSON object: <names>`, and sets `finish_reason`
-and `error_code` to `MALFORMED_FUNCTION_CALL` unless the model was already cut
-short (`MAX_TOKENS`, a content filter). Through 2.15.0 such a call raised
-`ValueError` / `TypeError` without streaming and reached the tool as that value
-when streaming.
+**New in 2.15.1 (`6a4ba6adf`; main `7b07e7df7`).** `ApigeeLlm` drops a tool call whose arguments
+are not a JSON object (unparsable, an array, a string, a number, null), keeps the text and the other
+calls, logs `Discarded function calls whose arguments are not a JSON object: <names>`, and sets
+`finish_reason` and `error_code` to `MALFORMED_FUNCTION_CALL` unless the model was already cut short
+(`MAX_TOKENS`, a content filter). Through 2.15.0 such a call raised `ValueError` / `TypeError` without
+streaming and reached the tool as that value when streaming.
 
 ## Thinking output and judge metrics (`AGT087`)
 
@@ -200,6 +191,16 @@ drop, `safety_v1` sees only the visible answer. The fix for an eval run is `incl
 out, so grade those with `response_match_score` or the Vertex `multi_turn_*` metrics, or upgrade to
 2.15.0. `lint_agent.py` warns (`AGT087`) on a runner ≤ 2.14.1 when such an agent shares a project
 with a judge-metric config, and reports info when there is no config yet.
+
+## Fallback models
+
+`FallbackModel(models=[primary, backup, ...])` (`google.adk.models`, since 2.9.0; adk-docs marks it
+experimental) tries each model once, in order, and moves on only for an error whose status is in
+`retriable_status_codes` (default 429, 500, 502, 503 and 504; main after 2.16.1, `bd2b78bc7`, adds 529);
+once a model has streamed part of a turn, its failure propagates. Every id in `models` falls under this
+policy. In an eval a case the backup answered says nothing about the model under test, and nothing
+fails: evaluate the primary model alone, or check each event's `model_version` in the result file
+(recorded since 2.10.0) and the log's `falling back` warnings.
 
 ## When a literal is unavoidable
 
@@ -245,4 +246,4 @@ Claude sampling: `models/anthropic_llm.py` (`_build_anthropic_kwargs`, `_client_
 patterns, probed on 2.9.2, 2.14.1, 2.15.0 and 2.15.1 with anthropic 0.78.0, 0.125.0, 1.17.0, 2.0.0 and
 2.14.0 against a closed local port; `adk-docs: docs/agents/models/anthropic.md` (thinking and effort only).
 Apigee: `models/apigee_llm.py`, `models/_malformed_function_calls.py` (`6a4ba6adf`, tag `v2.15.1`).
-Pins: `pyproject.toml` at tags `v2.15.1` and `v2.16.0` (`163bfc068`); `pip install "google-adk[eval]==2.16.0"` measured to resolve google-genai 2.34.0, and 3.7.0 tried on top of it. Caller-supplied clients: `models/google_llm.py` at tag `v2.16.0` and main `edf3caa80` (`19e61f794`; the v1 failures are upstream's account, not measured here). LiteLlm signed thinking: `models/lite_llm.py` at main `a7a1f24f5` (`cd867daa9`, in 2.16.0).
+Pins: `pyproject.toml` at tags `v2.15.1`, `v2.16.0` (`163bfc068`) and `v2.16.1`; `pip install "google-adk[eval]==2.16.0"` and `==2.16.1` measured to resolve google-genai 2.34.0 (aiplatform 2.11.0, then 2.12.0), and 3.7.0 tried on top of 2.16.0. Fallbacks: `models/_fallback_model.py` at tag `v2.16.1` (`DEFAULT_STATUS_CODES` measured there and on main `328df69ee`, `bd2b78bc7`), `evaluation/eval_case.py` (`InvocationEvent.model_version`, `2d428ead3`, in 2.10.0); `adk-docs: docs/agents/models/fallback.md` (`8cfb520e5`). Caller-supplied clients: `models/google_llm.py` at tag `v2.16.0` and main `edf3caa80` (`19e61f794`; the v1 failures are upstream's account, not measured here). LiteLlm signed thinking: `models/lite_llm.py` at main `a7a1f24f5` (`cd867daa9`, in 2.16.0).

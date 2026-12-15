@@ -55,6 +55,14 @@ For each expected call, against the agent's own source:
 Parameters annotated `ToolContext` (or named `tool_context`) are injected by ADK
 and are not part of the declaration, so they are never expected in `args`.
 
+Required means "has no default", whatever the type says. A parameter or pydantic
+field typed `str | None` (or `Optional[str]`) without `= None` is required, and so
+is a keyword-only parameter without a default (`def f(order_id, *, region)`):
+ADK declares both required and, when one is missing, answers the call with
+`... mandatory input parameters are not present: region` or passes the raw dict
+on after a failed model conversion (measured on 2.9.2, 2.14.1 and 2.16.1).
+`EVS042` counts them as required.
+
 ## Why the schema checks matter for evaluation
 
 A schema violation in an eval case usually means one of two things, and both are
@@ -74,10 +82,10 @@ calls are reported as unchecked (`EVS038`) rather than as errors. Review those
 where they are defined.
 
 For an MCP server, compare the expected names with what the agent is really
-offered, not with the server's documentation. Through 2.16.0 `McpToolset` reads
+offered, not with the server's documentation. Through 2.16.1 `McpToolset` reads
 only the first page of the server's tool list, so an expected call to a tool on
-a later page can never match and nothing reports why. Main after 2.16.0
-(`edf3caa80`, `f17b433b6`) reads every page. `tool_declarations` in a result
+a later page can never match and nothing reports why. Main after 2.16.1
+(`f17b433b6`) reads every page. `tool_declarations` in a result
 file's `app_details` lists what the model had.
 
 The Google Apps toolsets are the common case (`CalendarToolset`, `GmailToolset`,
@@ -97,6 +105,8 @@ Sources: `adk-python: tools/function_tool.py`, `tools/tool_context.py`,
 `evaluation/trajectory_evaluator.py`, `flows/llm_flows/functions.py`;
 `adk-docs: docs/tools-custom/function-tools.md`,
 `docs/integrations/google-api-toolsets.md` (`222adf7ee`); `tools/google_api_tool/`
-read in the 2.13.0 wheel; `tools/mcp_tool/mcp_toolset.py` at tag `v2.16.0` and main
+read in the 2.13.0 wheel; `tools/mcp_tool/mcp_toolset.py` at tags `v2.16.0`, `v2.16.1` and main
 `edf3caa80` (`f17b433b6`; paging measured on both with a fake two-page session);
-`evaluation/app_details.py`.
+`evaluation/app_details.py`. Required without a default: `tools/function_tool.py`
+(`_get_mandatory_args`) at tag `v2.16.1`, the keyword-only and pydantic cases run on
+2.9.2, 2.14.1 and 2.16.1; main's `e280c0fc3` changes only the legacy declaration path.

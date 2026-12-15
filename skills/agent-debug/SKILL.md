@@ -117,7 +117,7 @@ all, so read the script's output rather than matching by eye.
 - right arguments, wrong sequence → **prompt layer**: add the ordering rule.
 - a tool that should have been called never is → **prompt layer**: the
   descriptions do not distinguish it. For an MCP tool, check first that the model
-  was offered it (through 2.16.0 only the first page of the list is read).
+  was offered it (through 2.16.1 only the first page of the list is read).
 - everything looks right and the outcome is wrong → **cascade**: work backwards
   to the first divergence.
 

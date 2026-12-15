@@ -17,7 +17,7 @@ def test_the_target_release_is_2_16():
 
 def test_the_fake_runner_reports_the_target(fixtures):
     text = (fixtures / "bin" / "fake_adk.py").read_text()
-    assert '"FAKE_ADK_VERSION", "2.16.0"' in text
+    assert '"FAKE_ADK_VERSION", "2.16.1"' in text
 
 
 def test_the_recipes_scaffold_pins_the_target(plugin_root):

@@ -162,8 +162,11 @@ experimental, so pin the CLI version and commit the extension lockfile
 (`agents-cli-extensions.yaml`) and the vendored `extensions/` directory, or CI
 and a laptop run different code. A LangChain project on the first-party
 extension keeps `eval grade|compare|analyze` but not `eval dataset|optimize`,
-which need an ADK agent object. Either way the gate rules here hold: a real exit
-code, never-scored counted as a failure, history uploaded.
+which need an ADK agent object. `agents-cli eval grade` gates only when given
+`--fail-under <metric>=<value>`; without it the step prints that the result is not
+gated and passes whatever the scores (Ippolito and Secchi, below). Either way the
+gate rules here hold: a real exit code, never-scored counted as a failure, history
+uploaded.
 
 ## Conformance
 
@@ -188,3 +191,8 @@ https://cloud.google.com/blog/topics/developers-practitioners/behind-the-scenes-
 Ippolito and Secchi, "Powering the Agent Development Lifecycle with any
 framework, from ADK to LangChain and beyond",
 https://developers.googleblog.com/powering-the-agent-development-lifecycle-with-any-framework-from-adk-to-langchain-and-beyond/.
+`--fail-under`: Pier Paolo Ippolito and Elia Secchi, "Running LangGraph, Claude Agent
+SDK, and custom hooks with Agents CLI", Google Cloud Blog, 2026-12-15 (the blog's
+feed date; the page shows December 16),
+https://cloud.google.com/blog/topics/developers-practitioners/run-langgraph-claude-agent-sdk-agents-with-agents-cli/
+(about Agents CLI, not ADK; paraphrased, no phrase quoted).

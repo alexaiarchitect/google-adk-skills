@@ -1,4 +1,4 @@
-"""Receipt reader (fixture: plugin orders that skip nothing on ADK 2.16.0).
+"""Receipt reader (fixture: plugin orders that skip nothing on ADK 2.16.1).
 
 `MultimodalToolResultsPlugin` comes last and no agent has its own
 `after_tool_callback`; the plugins after it in the second list never touch tool

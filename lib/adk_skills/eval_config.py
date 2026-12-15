@@ -101,7 +101,7 @@ _SRC_MULTI_RUN = "adk-python v2.14.0: evaluation/eval_config.py (MultiRunConfig)
 #: it the value is only reported).
 PASS_K_METHODS = ("pass_at_k", "pass_hat_k")
 PASS_K_COMMIT = "5c7a8297e"
-#: The first release with pass-k criteria. Main's `version.py` reads 2.16.0 as
+#: The first release with pass-k criteria. Main's `version.py` reads 2.16.1 as
 #: well, so a git-main runner takes the same branch. An unprobed runner is the
 #: 2.16 target and has them too (`unprobed=True` at every gate, the way the
 #: 2.14.0 gates moved when the target became 2.14).
@@ -116,7 +116,7 @@ _SRC_PASS_K = (
 #: credit for expected tool calls. Every release through 2.14.1 accepts the
 #: config and then logs `tool_parameter_match not found in registry.`, so the
 #: metric reads NOT_EVALUATED. Unprobed (the 2.16 target) and a git-main
-#: runner (version.py reads 2.16.0) take the 2.15.0 branch, as for pass-k.
+#: runner (version.py reads 2.16.1) take the 2.15.0 branch, as for pass-k.
 TOOL_PARAMETER_MATCH = "tool_parameter_match"
 TOOL_PARAMETER_MATCH_COMMIT = "04ba41209"
 TOOL_PARAMETER_MATCH_SINCE = "2.15.0"

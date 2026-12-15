@@ -1,0 +1,157 @@
+{
+  "eval_set_id": "session_events",
+  "name": "Seeded session events",
+  "description": "EVS126: the first case seeds two events (snake_case), the second one event under sessionInput (camelCase); the third has an empty list and is not reported. Through ADK 2.16.1 the field is ignored and the session starts empty; main after 2.16.1 (9101195ae) seeds it.",
+  "eval_cases": [
+    {
+      "eval_id": "resume_return_seeded",
+      "conversation": [
+        {
+          "invocation_id": "inv_1",
+          "user_content": {
+            "parts": [
+              {
+                "text": "Go ahead with the return."
+              }
+            ],
+            "role": "user"
+          },
+          "final_response": {
+            "parts": [
+              {
+                "text": "Order 42 looks fine."
+              }
+            ],
+            "role": "model"
+          },
+          "intermediate_data": {
+            "tool_uses": [],
+            "intermediate_responses": []
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "orders",
+        "user_id": "evaluator",
+        "state": {},
+        "events": [
+          {
+            "invocation_id": "seed_1",
+            "author": "user",
+            "content": {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "I want to return order 42."
+                }
+              ]
+            }
+          },
+          {
+            "invocation_id": "seed_1",
+            "author": "orders",
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "Order 42 is eligible for a return."
+                }
+              ]
+            },
+            "actions": {
+              "state_delta": {
+                "order": "42"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "eval_id": "resume_return_camel",
+      "conversation": [
+        {
+          "invocation_id": "inv_1",
+          "user_content": {
+            "parts": [
+              {
+                "text": "Go ahead with the return."
+              }
+            ],
+            "role": "user"
+          },
+          "final_response": {
+            "parts": [
+              {
+                "text": "Order 42 looks fine."
+              }
+            ],
+            "role": "model"
+          },
+          "intermediate_data": {
+            "tool_uses": [],
+            "intermediate_responses": []
+          }
+        }
+      ],
+      "sessionInput": {
+        "state": {},
+        "events": [
+          {
+            "invocation_id": "seed_1",
+            "author": "orders",
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "Order 42 is eligible for a return."
+                }
+              ]
+            },
+            "actions": {
+              "state_delta": {
+                "order": "42"
+              }
+            }
+          }
+        ],
+        "appName": "orders",
+        "userId": "evaluator"
+      }
+    },
+    {
+      "eval_id": "happy_no_events",
+      "conversation": [
+        {
+          "invocation_id": "inv_1",
+          "user_content": {
+            "parts": [
+              {
+                "text": "What is the status of order 42?"
+              }
+            ],
+            "role": "user"
+          },
+          "final_response": {
+            "parts": [
+              {
+                "text": "Order 42 looks fine."
+              }
+            ],
+            "role": "model"
+          },
+          "intermediate_data": {
+            "tool_uses": [],
+            "intermediate_responses": []
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "orders",
+        "user_id": "evaluator",
+        "state": {},
+        "events": []
+      }
+    }
+  ]
+}

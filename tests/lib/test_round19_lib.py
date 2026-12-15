@@ -1,11 +1,12 @@
 """Rules for sync round 19: three bugs that exist in ADK 2.16.0 and are fixed
 on main after it (edf3caa80), each reproduced on a real install, and the
-two-part version comparison.
+two-part version comparison. Round 20 found all three still live in 2.16.1, so
+the gate moved to 2.16.2.
 
 AGT092, a plugin order that silently skips callbacks (`372c89a1a`); AGT093, a
 graph handed to a `Workflow` without validation (`2fbd38dfb`); AGT094, an
 `EvalSetResultsManager` subclass with the three-argument `save_eval_set_result`
-(`0d3e18583`, 2.15.0-2.16.0). `2.16` compares equal to `2.16.0`."""
+(`0d3e18583`, 2.15.0-2.16.1). `2.16` compares equal to `2.16.0`."""
 
 import json
 import textwrap
@@ -36,9 +37,9 @@ from adk_skills.tools_ast import (
 PLUGIN_ROOT = Path(__file__).resolve().parents[2]
 AGENTS = PLUGIN_ROOT / "tests" / "fixtures" / "agents"
 #: Runners with the bugs (None = unprobed, written for the 2.16 target).
-BUGGY = [None, "2.16", "2.16.0", "2.15.1", "2.15.0", "2.15"]
+BUGGY = [None, "2.16.1", "2.16", "2.16.0", "2.15.1", "2.15.0", "2.15"]
 OLD = ["2.14.1", "2.9.2"]
-FIXED = ["2.16.1", "2.17", "main", "2.16.0.dev1", "edf3caa80"]
+FIXED = ["2.16.2", "2.17", "main", "2.16.0.dev1", "edf3caa80"]
 OWN = {"plugin_order", "plugin_order_save_files", "workflow_graph_nested", "results_manager"}
 
 
@@ -126,13 +127,13 @@ def test_agt092_warns_about_the_plugin_and_the_agent(version):
     assert finding.id == "AGT092" and finding.severity == "warn" and finding.area == "agent"
     assert finding.path.endswith("agent.py") and finding.locator == "line 55"
     assert finding.message.startswith(
-        "App 'plugin_order': through ADK 2.16.0 `MultimodalToolResultsPlugin` returns every "
+        "App 'plugin_order': through ADK 2.16.1 `MultimodalToolResultsPlugin` returns every "
         "ordinary tool result"
     )
     assert "`after_tool_callback` of `AuditPlugin` (listed later)" in finding.message
     assert "('receipt_reader' (agent.py line 43))" in finding.message
     runner = version or "not probed, so written for the 2.16 target"
-    assert finding.message.endswith(f"`372c89a1a` (main after 2.16.0) fixes it (runner {runner})")
+    assert finding.message.endswith(f"`372c89a1a` (main after 2.16.1) fixes it (runner {runner})")
     assert finding.fix == f"{MULTIMODAL_ORDER_FIX}; {MULTIMODAL_AGENT_FIX}"
 
 
@@ -578,7 +579,7 @@ def test_agt094_error_from_2_15(version):
     assert first.message.startswith("class MemoryResults(EvalSetResultsManager): ")
     assert second.message.startswith("class CountingResults(LocalEvalSetResultsManager): ")
     assert "TypeError" in first.message and "num_runs=2" in first.message
-    assert "`0d3e18583` (main after 2.16.0) fixes it" in first.message
+    assert "`0d3e18583` (main after 2.16.1) fixes it" in first.message
 
 
 @pytest.mark.parametrize("version", FIXED)
@@ -648,7 +649,7 @@ def test_agt094_follows_bases_and_ignores_others(tmp_path):
 
 
 def test_the_three_fixes_share_one_gate():
-    assert LIVE_2_16_BUGS_FIXED_SINCE == "2.16.1"
+    assert LIVE_2_16_BUGS_FIXED_SINCE == "2.16.2"
 
 
 @pytest.mark.parametrize(

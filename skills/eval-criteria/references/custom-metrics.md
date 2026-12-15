@@ -51,8 +51,6 @@ state or call `asyncio.get_running_loop()`.
 
 ## The threshold gotcha
 
-This is the one that costs an afternoon:
-
 ```python
 eval_metric = self._eval_metric.model_copy(deep=True)
 eval_metric.threshold = None          # <- before your function is called
@@ -91,13 +89,11 @@ EvaluationResult(
 `EvalStatus` is `PASSED = 1`, `FAILED = 2`, `NOT_EVALUATED = 3`.
 
 - **Emit one `PerInvocationResult` per invocation.** Without them the result
-  file can say the case failed but not which turn, which is most of the value of
-  a structured result.
+  file can say the case failed but not which turn.
 - **Return `NOT_EVALUATED` when there is nothing to score**, rather than 0.0.
   A case the metric could not judge and a case the agent failed are different
-  facts; collapsing them is how a suite that stopped working looks green. The
-  wrapper scripts in this plugin already separate the two, but only if the
-  metric tells the truth.
+  facts; collapsing them is how a suite that stopped working looks green. This
+  plugin's scripts separate the two, but only if the metric tells the truth.
 
 ## Registration
 
@@ -126,10 +122,9 @@ get wrong. `validate_config.py` resolves the path (CFG055) and says so when it
 cannot.
 
 **The old shape fails late.** A `custom_function_path` key inside the `criteria`
-entry is accepted (criteria allow extra keys) and ignored, so the config loads
-and the run then fails with "not found in registry". Same on 2.9.2 and 2.11.0.
-`gen_custom_metric.py` prints the two-entry snippet and also keeps it in the
-generated module as `CONFIG_SNIPPET`.
+entry is accepted (criteria allow extra keys) and ignored, so the run then fails
+with "not found in registry" (2.9.2 and 2.11.0). `gen_custom_metric.py` prints the
+two-entry snippet and keeps it in the module as `CONFIG_SNIPPET`.
 
 For more than a one-line description, `metric_info` takes a whole `MetricInfo`.
 Its value range sits **inside** `metric_value_info.interval`:
@@ -143,15 +138,11 @@ Its value range sits **inside** `metric_value_info.interval`:
 ```
 
 Without `metric_info` ADK assumes a 0–1 range. `MetricInfo`, `MetricValueInfo`
-and `Interval` all forbid unknown keys, so `min_value` at the top of
-`metric_info` fails validation loudly. A key spelled `metric` instead of
-`metric_info` is not a field of `CustomMetricConfig`, so it is dropped and the
-metric quietly gets default info (it has been `metric_info` on every 2.x
-release). `validate_config.py`
-catches both: `CFG057` (warn) for an unrecognized key on a custom metric, with
-a pointer to `metric_info.metric_value_info.interval`, and `CFG058` (error) for
-a `metric_info` missing `metric_name` or `metric_value_info`, or an interval
-without numeric bounds.
+and `Interval` forbid unknown keys, so `min_value` at the top of `metric_info`
+fails loudly; a key spelled `metric` is not a field of `CustomMetricConfig` and is
+dropped, leaving default info. `validate_config.py` catches both: `CFG057` (warn,
+an unrecognized key, pointing at `metric_info.metric_value_info.interval`) and
+`CFG058` (error, no `metric_name` or `metric_value_info`, or non-numeric bounds).
 
 ## Trajectory precision and recall
 
@@ -180,12 +171,9 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/gen_custom_metric.py --name trajectory_preci
 ```
 
 `--kind trajectory-precision` and `--kind trajectory-recall` write the metric with
-one `PerInvocationResult` per turn. Calls match as a **multiset** with order
-ignored, by tool name by default and by name and arguments with `--with-args`.
-An invocation with no expected trajectory (a user-simulation turn) is
-`NOT_EVALUATED`, not failed. Driven over the same synthetic invocation on 2.9.2
-and 2.11.0, the two kinds scored 2/3 and 0.5. The generator prints both config
-entries.
+one `PerInvocationResult` per turn. Calls match as a **multiset**, order ignored,
+by name (and arguments with `--with-args`); a turn with no expected trajectory (a
+user-simulation turn) is `NOT_EVALUATED`. The generator prints both config entries.
 
 When to prefer them:
 
@@ -211,23 +199,34 @@ When a tool's arguments are free text (a SQL query, a search expression), two co
 
 Register it as above. With the module at the project root rather than in the agent package, the write-up's route is `PYTHONPATH=. adk eval <agent> <evalset> --config_file_path eval_config.json`; the in-package module stays the sturdier choice.
 
+## One sub-agent, several checks
+
+Use the simplest grader per check (Melnyk and Sood, below): code for a rule visible
+in the trace, a fixed yes/no rubric for a judgement that applies to every session,
+and a judge that first extracts each conversation's goals only when they differ.
+
+- **Scope it to one sub-agent.** Every `InvocationEvent` in
+  `invocation.intermediate_data.invocation_events` carries `author`, the agent
+  that produced it: keep the user's turns, the hand-offs and that sub-agent's
+  events, so a failure is charged to the agent that caused it.
+- **Combine in code, not in a judge.** Weights and must-pass rules (any must-pass
+  check failing fails the case) computed in the metric are stable between runs.
+  Keep each check's own result as well: fixing one bug can expose another, and a
+  blended score hides which one moved.
+
 ## Optional: a `MetricInfo` provider function
 
 A function named `<metric>_metric_info()` returning a `MetricInfo` (name, one-line description, `metric_value_info` interval) makes the metric legible in the dev UI and in metric listings; ADK scores the metric without one.
 
-**`requires_threshold` (2.10+)** is a `MetricInfo` field, default `True`; only
-ADK's four efficiency metrics set it `False`, which makes a metric report a value
-with an `INFORMATIONAL` status instead of a verdict. A custom metric decides pass
-or fail from `criterion.threshold`, so leave the default alone. `False` does not
-buy the efficiency metrics' behaviour either: their evaluators reject a
-configured threshold outright.
+**`requires_threshold` (2.10+)**, a `MetricInfo` field, defaults to `True`; only
+ADK's four efficiency metrics set it `False` (a value with an `INFORMATIONAL`
+status, no verdict). A custom metric decides from `criterion.threshold`, so leave
+the default alone.
 
 ## Cost and tier
 
 A custom metric is deterministic, so it costs nothing and belongs in the
-**pull-request tier** alongside `tool_trajectory_avg_score`. That is the real
-argument for writing one where you could have written a rubric: the check runs
-on every change instead of nightly. Its rule also stays fixed between runs, which makes it the before/after instrument beside adaptive judges (`/adk:eval-analyze` `improvement-loop.md`).
+**pull-request tier**: the check runs on every change instead of nightly, and its rule stays fixed between runs, which makes it the before/after instrument beside adaptive judges (`/adk:eval-analyze` `improvement-loop.md`).
 
 Sources: `adk-python/src/google/adk/evaluation/custom_metric_evaluator.py`
 (the call signature, the awaitable handling, and the `threshold = None` line);
@@ -246,5 +245,5 @@ the `custom_metrics` shape validated on 2.11.0. The precision/recall framing for
 trajectories is from Vlad Kolesnikov, "From 'vibe checks' to continuous
 evaluation: engineering reliable AI agents", Google Cloud blog, 2026-02-28,
 https://cloud.google.com/blog/topics/developers-practitioners/from-vibe-checks-to-continuous-evaluation-engineering-reliable-ai-agents.
-The result-set pattern is from Rupjit Chakraborty, "Designing Custom Evaluation Metrics in ADK for NL2SQL Data Agents", Google Cloud Blog, 2026-12-01, https://cloud.google.com/blog/topics/developers-practitioners/designing-custom-evaluation-metrics-in-adk-for-nl2sql-data-agents (paraphrased; no code or figures reproduced); `get_all_tool_responses` and the `InvocationEvents` shape: `evaluation/eval_case.py` (`5a485b01c`; confirmation filtering `825a3747e`, 2.15.0), measured on 2.9.2 and 2.15.1.
+Graders per check, sub-agent scope, combining in code: Dima Melnyk and Naveksha Sood, "Tuning evaluation metrics to your agent's domain", Google Developers Blog, 2026-12-14, https://developers.googleblog.com/tuning-evaluation-metrics-to-your-agents-domain/ (its metrics run in the Agent Platform evaluation service; paraphrased, no phrase quoted, no figures reproduced); `InvocationEvent.author`: `evaluation/eval_case.py` at tag `v2.16.1`. The result-set pattern is from Rupjit Chakraborty, "Designing Custom Evaluation Metrics in ADK for NL2SQL Data Agents", Google Cloud Blog, 2026-12-01, https://cloud.google.com/blog/topics/developers-practitioners/designing-custom-evaluation-metrics-in-adk-for-nl2sql-data-agents (paraphrased; no code or figures reproduced); `get_all_tool_responses` and the `InvocationEvents` shape: `evaluation/eval_case.py` (`5a485b01c`; confirmation filtering `825a3747e`, 2.15.0), measured on 2.9.2 and 2.15.1.
 Background reading: the LinkedIn Learning course "Evaluating AI Agents with Google ADK", for the criteria methodology these metrics extend.

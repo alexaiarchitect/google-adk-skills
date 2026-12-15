@@ -141,7 +141,15 @@ graph read `nodeInfo.path` in traces; a node may set its output once.
   assign it afterwards (`AGT091`, [workflow-graphs.md](references/workflow-graphs.md)).
   Build a `Workflow` with `edges=`, not `graph=` (`AGT093`), and list
   `MultimodalToolResultsPlugin` after every other plugin (`AGT092`,
-  [app-and-plugins.md](references/app-and-plugins.md)).
+  [app-and-plugins.md](references/app-and-plugins.md)). Give a function node its
+  `auth_config` where the function becomes a node, not through `node()` around
+  something already a node: 2.16.1 drops it there without an error (`AGT095`).
+- **A routing or gating decision is a classifier, evaluated on its own.**
+  `OpenAIDecisionsClassifier` and `TypesafeClassifier` come from
+  `google.adk.integrations.*`, not `labs.classifiers` (`AGT096`); several
+  questions per node and Vertex AI are main-only (`AGT097`); a gate whose
+  classifier fails must ask, not run (`AGT098`, info). Label a set of decisions
+  for each one ([workflow-graphs.md](references/workflow-graphs.md)).
 - **An `Enum`-typed tool parameter receives the member from 2.14.0.** Compare
   with `Category.TRAVEL` or `.value`, or use `enum.StrEnum`; `== "travel"` is
   always false (`AGT086`, [eval-ready-architecture.md](references/eval-ready-architecture.md)).

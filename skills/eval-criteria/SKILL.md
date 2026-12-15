@@ -102,6 +102,12 @@ are at `${CLAUDE_SKILL_DIR}/../<skill>/scripts/`.
 - **Through 2.13.0 a rubric the judge skips is averaged away.** A missing or
   "almost" verdict leaves the rubric out of the mean, so two yeses and a skip
   pass 0.7; 2.14.0 scores no such sample. Keep `num_samples` at 3 or more.
+- **A conditional rubric passes when its condition never comes up.** ADK's
+  rubric judges are told to answer yes when a property does not apply, so
+  "every payment uses the chosen method" passes a case with no payment: add a
+  case or trajectory check that the condition happened (`rubric-authoring.md`).
+  Through 2.16.1 any verdict containing "yes" counts as yes; main reads only the
+  first word and leaves the rest unscored (`metric-catalog.md`).
 - **Through 2.14.1 keep one rubric list on every turn.** The judge parses every
   reply against the last turn's list, so an earlier turn's own rubrics are
   dropped as "not found" and the case can pass with one failing (`EVS121` in

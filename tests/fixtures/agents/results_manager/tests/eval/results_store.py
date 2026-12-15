@@ -2,7 +2,7 @@
 
 `MemoryResults` and `CountingResults` were written for ADK 2.14. From 2.15.0 a
 multi-run eval passes `multi_run_case_summaries=` as well, so both raise
-TypeError after the last run (AGT094 error on 2.15.0-2.16.0; info on `main`,
+TypeError after the last run (AGT094 error on 2.15.0-2.16.1; info on `main`,
 which has 0d3e18583; nothing before 2.15.0). `SummaryResults` and
 `ForwardingResults` take the keyword and are never flagged.
 """

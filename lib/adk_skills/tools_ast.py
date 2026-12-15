@@ -1044,6 +1044,30 @@ def _is_pydantic_model(node: ast.ClassDef) -> str | None:
     return None
 
 
+def _is_ellipsis(node: ast.AST | None) -> bool:
+    return isinstance(node, ast.Constant) and node.value is Ellipsis
+
+
+def _field_default(call: ast.Call) -> bool:
+    """`Field(...)` gives a default: a positional or `default=` one other than
+    `...` (which means required), or `default_factory=`."""
+    defaults = [*call.args[:1], *(kw.value for kw in call.keywords if kw.arg == "default")]
+    if any(not _is_ellipsis(default) for default in defaults):
+        return True
+    return any(kw.arg == "default_factory" for kw in call.keywords)
+
+
+def _annotated_default(annotation: ast.expr | None) -> bool:
+    """`Annotated[T, Field(default=...)]`: the default is in the metadata."""
+    if not (isinstance(annotation, ast.Subscript) and _name_of(annotation.value) == "Annotated"):
+        return False
+    metadata = annotation.slice.elts[1:] if isinstance(annotation.slice, ast.Tuple) else []
+    return any(
+        isinstance(item, ast.Call) and _name_of(item.func) == "Field" and _field_default(item)
+        for item in metadata
+    )
+
+
 def _field_spec(name: str, annotation: ast.expr | None, value: ast.expr | None) -> FieldSpec:
     spec = FieldSpec(name=name, annotation=_unparse(annotation))
 
@@ -1065,7 +1089,13 @@ def _field_spec(name: str, annotation: ast.expr | None, value: ast.expr | None) 
                 spec.literal_values = list(ast.literal_eval(f"[{inner}]"))
             except Exception:
                 pass
-        if "Optional" in text or text.endswith("| None") or "None |" in text:
+        # Pydantic v2 requires a field without a default even when it may be None
+        # (`Optional[str]`, `str | None`): ADK's declaration lists it in `required`
+        # and validation fails without it. Only a default makes a field optional,
+        # here or in `Annotated[..., Field(default=...)]`. A ClassVar or a private
+        # `_name` is not a field at all.
+        not_a_field = text.startswith(("ClassVar", "typing.ClassVar")) or name.startswith("_")
+        if not_a_field or _annotated_default(annotation):
             spec.required = False
 
     if value is None:
@@ -1073,15 +1103,9 @@ def _field_spec(name: str, annotation: ast.expr | None, value: ast.expr | None) 
 
     if isinstance(value, ast.Call) and _name_of(value) == "Field":
         positional_default = value.args[0] if value.args else None
-        if positional_default is not None:
-            default = _literal(positional_default)
-            is_ellipsis = (
-                isinstance(positional_default, ast.Constant)
-                and positional_default.value is Ellipsis
-            )
-            if not is_ellipsis:
-                spec.required = False
-                spec.default = default
+        if positional_default is not None and not _is_ellipsis(positional_default):
+            spec.required = False
+            spec.default = _literal(positional_default)
         for keyword in value.keywords:
             target = keyword.arg
             if target == "pattern" or target == "regex":
@@ -1091,11 +1115,12 @@ def _field_spec(name: str, annotation: ast.expr | None, value: ast.expr | None) 
             elif target == "description":
                 spec.description = _literal(keyword.value)
             elif target == "default":
-                spec.required = False
-                spec.default = _literal(keyword.value)
+                if not _is_ellipsis(keyword.value):
+                    spec.required = False
+                    spec.default = _literal(keyword.value)
             elif target == "default_factory":
                 spec.required = False
-    else:
+    elif not _is_ellipsis(value):  # `x: str = ...` is required too
         spec.required = False
         spec.default = _literal(value)
     return spec
@@ -1167,9 +1192,11 @@ def _collect_tool(
         if base_annotation in models:
             param.model = base_annotation
         spec.params.append(param)
-    for arg in args.kwonlyargs:
+    for arg, default in zip(args.kwonlyargs, args.kw_defaults, strict=True):
         annotation = _unparse(arg.annotation)
-        param = ParamSpec(name=arg.arg, annotation=annotation, has_default=True)
+        # `kw_defaults` holds None for a keyword-only parameter without a default,
+        # which ADK declares required (`def f(order_id, *, region)`).
+        param = ParamSpec(name=arg.arg, annotation=annotation, has_default=default is not None)
         if (annotation or "") in INJECTED_ANNOTATIONS or arg.arg in (
             "tool_context",
             "callback_context",
@@ -3873,7 +3900,7 @@ def parallel_worker_findings(
     2.4.0 (`199d95481`) and are not agents here, so they are never flagged.
     An unprobed runner is the 2.16 target, which has the field, so it takes the
     newer branch (as the 2.14.0 fixes did when the target moved to 2.14); main's
-    version.py reads 2.16.0 too.
+    version.py reads 2.16.1 too.
     """
     newer = runner_at_least(adk_version, "2.15.0", unprobed=True)
 
@@ -4182,9 +4209,12 @@ def workflow_retry_findings(facts: ModuleFacts, *, adk_version: str | None = Non
 
 # -- shared by AGT092-AGT094: names, classes and callbacks across files ----------------
 
-#: The first version these three fixes can ship in. Main after 2.16.0 still reads
-#: "2.16.0" in version.py, so `2.16.0` means the release and `main` the fix.
-LIVE_2_16_BUGS_FIXED_SINCE = "2.16.1"
+#: The first version these three fixes can ship in: 2.16.1 (2026-12-10) carries
+#: none of them, so they stay live through 2.16.1. A git build of main reads
+#: "2.16.1" in version.py as well and is therefore treated like the release (warned,
+#: the conservative side); only `--adk-version main` or another unparsable version
+#: counts as fixed.
+LIVE_2_16_BUGS_FIXED_SINCE = "2.16.2"
 
 
 class _Project:
@@ -4326,18 +4356,18 @@ def _call_label(call: ast.Call, fallback: str) -> str:
     return f"{fallback} {literal!r}" if isinstance(literal, str) else f"{fallback}(...)"
 
 
-# -- AGT092: a plugin that ends the callback chain (through 2.16.0) --------------------
+# -- AGT092: a plugin that ends the callback chain (through 2.16.1) --------------------
 
 PLUGIN_CHAIN_COMMIT = "372c89a1a"
 MULTIMODAL_PLUGIN = "MultimodalToolResultsPlugin"
 SAVE_FILES_PLUGIN = "SaveFilesAsArtifactsPlugin"
 _SRC_PLUGIN_CHAIN = (
-    "adk-python v2.16.0: plugins/multimodal_tool_results_plugin.py, "
+    "adk-python v2.16.0, v2.16.1: plugins/multimodal_tool_results_plugin.py, "
     "plugins/save_files_as_artifacts_plugin.py, plugins/plugin_manager.py (_run_callbacks); "
-    "fixed by 372c89a1a (main after 2.16.0)"
+    "fixed by 372c89a1a (main after 2.16.1)"
 )
 #: ADK plugins that define the two affected callbacks, with the first release
-#: that does (read from 2.9.2 to 2.16.0 and main edf3caa80).
+#: that does (read from 2.9.2 to 2.16.1 and main edf3caa80).
 ADK_PLUGIN_CALLBACKS: dict[str, dict[str, str]] = {
     "after_tool_callback": {
         "BigQueryAgentAnalyticsPlugin": "2.9",
@@ -4442,20 +4472,20 @@ def _agent_after_tool_callbacks(project: _Project) -> list[str]:
 def plugin_order_findings(facts: ModuleFacts, *, adk_version: str | None = None) -> list[Finding]:
     """AGT092: a bundled plugin that ends the callback chain with its own input.
 
-    Through 2.16.0 `MultimodalToolResultsPlugin.after_tool_callback` returns the
+    Through 2.16.1 `MultimodalToolResultsPlugin.after_tool_callback` returns the
     tool result itself when there is no `Part` to convert (every ordinary tool
     result), and `SaveFilesAsArtifactsPlugin.on_user_message_callback` returns
     the user message when the runner has no artifact service. `PluginManager`
     stops at the first value that is not None, so the plugins listed after it
     lose that callback, and for tool results so does the agent. `372c89a1a`
-    (main after 2.16.0) returns None on both paths.
+    (main after 2.16.1) returns None on both paths.
 
     Read from a literal `plugins=[...]` of App, Runner or InMemoryRunner (names
     followed). Warn: a later plugin defines `after_tool_callback`, or an agent
     in the project sets its own. Info: the only later plugins are classes that
     cannot be read; `SaveFilesAsArtifactsPlugin` before a plugin that defines
     `on_user_message_callback`, unless an artifact service is certain. Nothing
-    from 2.16.1, on an unparsable version (`main`), or when every later plugin
+    from 2.16.2, on an unparsable version (`main`), or when every later plugin
     is known to leave the callback alone.
     """
     if runner_at_least(adk_version, LIVE_2_16_BUGS_FIXED_SINCE, unprobed=False):
@@ -4518,7 +4548,7 @@ def plugin_order_findings(facts: ModuleFacts, *, adk_version: str | None = None)
                     id="AGT092",
                     severity=severity,
                     area="agent",
-                    message=f"{message}; `{PLUGIN_CHAIN_COMMIT}` (main after 2.16.0) fixes it "
+                    message=f"{message}; `{PLUGIN_CHAIN_COMMIT}` (main after 2.16.1) fixes it "
                     f"(runner {runner})",
                     path=path,
                     locator=f"line {element.lineno}",
@@ -4557,7 +4587,7 @@ def plugin_order_findings(facts: ModuleFacts, *, adk_version: str | None = None)
                 add(
                     "warn" if defined or agent_callbacks else "info",
                     element,
-                    f"{who}: through ADK 2.16.0 `{label}` returns every ordinary tool result (no "
+                    f"{who}: through ADK 2.16.1 `{label}` returns every ordinary tool result (no "
                     "`Part` in it) instead of None, and the first value that is not None ends the "
                     f"plugin chain. Skipped without an error: {'; '.join(skipped)}",
                     "; ".join(fixes),
@@ -4579,7 +4609,7 @@ def plugin_order_findings(facts: ModuleFacts, *, adk_version: str | None = None)
                     "info",
                     element,
                     f"{who}: if the `Runner` has no artifact service, `{label}` returns the user "
-                    "message instead of None through ADK 2.16.0, which ends the plugin chain and "
+                    "message instead of None through ADK 2.16.1, which ends the plugin chain and "
                     f"skips `on_user_message_callback` of {', '.join(defined)} (listed later). "
                     "`InMemoryRunner`, `adk run`, `adk web` and `adk eval` always have one; a "
                     "`Runner(...)` of your own has one only with `artifact_service=`",
@@ -4588,12 +4618,12 @@ def plugin_order_findings(facts: ModuleFacts, *, adk_version: str | None = None)
     return findings
 
 
-# -- AGT093: `Workflow(graph=...)` is taken as given (through 2.16.0) ------------------
+# -- AGT093: `Workflow(graph=...)` is taken as given (through 2.16.1) ------------------
 
 WORKFLOW_GRAPH_COMMIT = "2fbd38dfb"
 _SRC_WORKFLOW_GRAPH = (
-    "adk-python v2.16.0: workflow/_workflow.py (model_post_init, model_copy, _finalize), "
-    "workflow/_graph.py (validate_graph); changed by 2fbd38dfb (main after 2.16.0)"
+    "adk-python v2.16.0, v2.16.1: workflow/_workflow.py (model_post_init, model_copy, _finalize), "
+    "workflow/_graph.py (validate_graph); changed by 2fbd38dfb (main after 2.16.1)"
 )
 WORKFLOW_GRAPH_FIX = (
     "pass `edges=[...]` instead: it is validated and its terminal nodes are computed on every "
@@ -4632,15 +4662,15 @@ def _graph_is_validated(project: _Project, file: str, node: ast.AST) -> bool:
 def workflow_graph_findings(facts: ModuleFacts, *, adk_version: str | None = None) -> list[Finding]:
     """AGT093: a graph handed to a `Workflow` directly.
 
-    Through 2.16.0 `Workflow(graph=g)` and `model_copy(update={"graph": g})`
+    Through 2.16.1 `Workflow(graph=g)` and `model_copy(update={"graph": g})`
     skip `validate_graph()`, which is also what computes the terminal nodes. The
     workflow runs, but as a node of another workflow (or through
     `ctx.run_node`) it hands on None instead of its output. `2fbd38dfb` (main
-    after 2.16.0) validates the graph there, so an invalid one raises at
+    after 2.16.1) validates the graph there, so an invalid one raises at
     construction and several terminal nodes with output fail at run time.
 
-    Warn when the workflow is seen nested, through 2.16.0 or unprobed; info
-    otherwise, and on 2.16.1+/`main` (about the validation). Never: `edges=`,
+    Warn when the workflow is seen nested, through 2.16.1 or unprobed; info
+    otherwise, and on 2.16.2+/`main` (about the validation). Never: `edges=`,
     `graph=None`, a graph on which the project calls `validate_graph()`, or
     another workflow's `.graph`.
     """
@@ -4758,25 +4788,25 @@ def workflow_graph_findings(facts: ModuleFacts, *, adk_version: str | None = Non
             severity = "info"
             message = (
                 f"{label}: {how} is validated like `edges=` from `{WORKFLOW_GRAPH_COMMIT}` (main "
-                "after 2.16.0): an unreachable node or an unconditional cycle raises when the "
+                "after 2.16.1): an unreachable node or an unconditional cycle raises when the "
                 "workflow is built, and more than one terminal node with output fails at run time "
-                "(`multiple terminal nodes produced output`). Through 2.16.0 neither was checked"
+                "(`multiple terminal nodes produced output`). Through 2.16.1 neither was checked"
             )
         elif holder:
             severity = "warn"
             message = (
-                f"{label}: {how} is taken as given through ADK 2.16.0: never validated, and its "
+                f"{label}: {how} is taken as given through ADK 2.16.1: never validated, and its "
                 f"terminal nodes are not computed, so nested in {holder} this workflow hands on "
                 "None instead of its output: the next node works on None, or fails its input "
                 "validation when it is typed; "
-                f"`{WORKFLOW_GRAPH_COMMIT}` (main after 2.16.0) validates it"
+                f"`{WORKFLOW_GRAPH_COMMIT}` (main after 2.16.1) validates it"
             )
         else:
             severity = "info"
             message = (
-                f"{label}: {how} is taken as given through ADK 2.16.0: never validated, and its "
+                f"{label}: {how} is taken as given through ADK 2.16.1: never validated, and its "
                 "terminal nodes are not computed. On its own it runs; nested in another workflow "
-                f"it would hand on None. `{WORKFLOW_GRAPH_COMMIT}` (main after 2.16.0) validates "
+                f"it would hand on None. `{WORKFLOW_GRAPH_COMMIT}` (main after 2.16.1) validates "
                 "it, so an invalid graph then raises when the workflow is built, and more than "
                 "one terminal node with output fails at run time"
             )
@@ -4795,7 +4825,7 @@ def workflow_graph_findings(facts: ModuleFacts, *, adk_version: str | None = Non
     return findings
 
 
-# -- AGT094: a results manager without `multi_run_case_summaries` (2.15.0-2.16.0) ------
+# -- AGT094: a results manager without `multi_run_case_summaries` (2.15.0-2.16.1) ------
 
 RESULTS_MANAGER_COMMIT = "0d3e18583"
 RESULTS_MANAGER_SINCE = "2.15.0"
@@ -4805,8 +4835,8 @@ RESULTS_MANAGERS = (
     "GcsEvalSetResultsManager",
 )
 _SRC_RESULTS_MANAGER = (
-    "adk-python v2.15.0-v2.16.0: evaluation/local_eval_service.py (evaluate), "
-    "evaluation/eval_set_results_manager.py; fixed by 0d3e18583 (main after 2.16.0)"
+    "adk-python v2.15.0-v2.16.1: evaluation/local_eval_service.py (evaluate), "
+    "evaluation/eval_set_results_manager.py; fixed by 0d3e18583 (main after 2.16.1)"
 )
 RESULTS_MANAGER_FIX = (
     "add `multi_run_case_summaries=None` to `save_eval_set_result` (or accept `**kwargs`) and "
@@ -4824,11 +4854,11 @@ def eval_results_manager_findings(
     whenever a case ran more than once (`AgentEvaluator` runs each twice by
     default) or a `multi_run_config` is set, so such an override raises
     TypeError after every run was paid for, and nothing is saved. `0d3e18583`
-    (main after 2.16.0) leaves the keyword out for it.
+    (main after 2.16.1) leaves the keyword out for it.
 
     `files` is the whole project (:func:`adk_skills.layout.project_python_files`),
     not the agent directory: these classes live in tests or eval helpers. Error
-    on 2.15.0-2.16.0 and unprobed, info on 2.16.1+/`main` (the summaries are
+    on 2.15.0-2.16.1 and unprobed, info on 2.16.2+/`main` (the summaries are
     dropped), nothing before 2.15.0.
     """
     if not runner_at_least(adk_version, RESULTS_MANAGER_SINCE, unprobed=True):
@@ -4876,18 +4906,18 @@ def eval_results_manager_findings(
             if fixed:
                 severity = "info"
                 message = (
-                    f"{who}; from `{RESULTS_MANAGER_COMMIT}` (main after 2.16.0) it is called "
+                    f"{who}; from `{RESULTS_MANAGER_COMMIT}` (main after 2.16.1) it is called "
                     "without them, so the results are saved and the per-case summaries of a "
-                    "multi-run eval are dropped. ADK 2.15.0-2.16.0 raise TypeError there"
+                    "multi-run eval are dropped. ADK 2.15.0-2.16.1 raise TypeError there"
                 )
             else:
                 severity = "error"
                 message = (
-                    f"{who}; ADK 2.15.0-2.16.0 pass that keyword whenever a case ran more than "
+                    f"{who}; ADK 2.15.0-2.16.1 pass that keyword whenever a case ran more than "
                     "once (`AgentEvaluator` defaults to `num_runs=2`) or a `multi_run_config` is "
                     "set, so the eval ends in `TypeError: ... got an unexpected keyword argument "
                     "'multi_run_case_summaries'` after every run was paid for, with nothing saved; "
-                    f"`{RESULTS_MANAGER_COMMIT}` (main after 2.16.0) fixes it"
+                    f"`{RESULTS_MANAGER_COMMIT}` (main after 2.16.1) fixes it"
                 )
             findings.append(
                 Finding(
@@ -4902,6 +4932,648 @@ def eval_results_manager_findings(
                 )
             )
     return findings
+
+
+# -- shared by AGT095-AGT098 ----------------------------------------------------------------
+
+
+def _imports_adk(project: _Project, file: str) -> bool:
+    return any(
+        module.startswith("google.adk") for module, _ in project.imports.get(file, {}).values()
+    )
+
+
+def _is_adk_ref(project: _Project, file: str, node: ast.AST | None, names: Iterable[str]) -> bool:
+    """`node` names one of ADK's `names` (imported from `google.adk`, or a
+    star import), not a project function or class of the same name."""
+    kind, name, _ = project.symbol(file, node)
+    if kind != "adk" or name not in set(names):
+        return False
+    if isinstance(node, ast.Name) and node.id not in project.imports.get(file, {}):
+        # Not imported here: only a star import could bring it in.
+        return node.id not in project.functions and _imports_adk(project, file)
+    return True
+
+
+def _own_nodes(root: ast.AST) -> Iterable[ast.AST]:
+    """The nodes under `root`, without descending into nested functions,
+    lambdas or classes."""
+    stack = list(ast.iter_child_nodes(root))
+    while stack:
+        node = stack.pop()
+        yield node
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+            stack.extend(ast.iter_child_nodes(node))
+
+
+# -- AGT095: `auth_config` dropped by `node()` / `build_node()` (through 2.16.1) ----------
+
+NODE_AUTH_COMMIT = "137176d22"
+NODE_BUILDERS = ("node", "build_node")
+_SRC_NODE_AUTH = (
+    "adk-python v2.16.1: workflow/_node.py (node), workflow/utils/_workflow_graph_utils.py "
+    "(build_node: auth_config reaches only a FunctionNode it builds from a plain callable); "
+    "changed by 137176d22 (main after 2.16.1)"
+)
+#: ADK tool classes a node can wrap, for project subclasses (ADK's own are any
+#: `...Tool` class but `NodeTool`, which unwraps to the node inside).
+ADK_TOOL_BASES = (
+    "BaseTool",
+    "FunctionTool",
+    "LongRunningFunctionTool",
+    "AgentTool",
+    "McpTool",
+    "RestApiTool",
+)
+NODE_AUTH_FIX = (
+    "give the function its credentials where it becomes a node: "
+    "`@node(auth_config=..., rerun_on_resume=True)` on the function, "
+    "`FunctionNode(func=..., auth_config=..., rerun_on_resume=True)`, or "
+    "`node(<plain function>, auth_config=..., rerun_on_resume=True)`. An agent or a tool "
+    "cannot take one: move the call that needs credentials into a function node, or give "
+    "the tool its own auth (`auth_scheme` / `auth_credential`)"
+)
+_NODE_AUTH_ERRORS = {
+    "node": "auth_config is only supported on FunctionNode, got {cls}.",
+    "tool": "auth_config is only supported for FunctionNode or callable functions, got {cls}.",
+    "function_node": "FunctionNode with auth_config requires rerun_on_resume=True. ...",
+}
+#: `_rerun_setting` when a call leaves `rerun_on_resume` alone.
+_UNSET = "unset"
+
+
+def _rerun_setting(project: _Project, file: str, call: ast.Call | None) -> Any:
+    """What a `node(...)` / `@node(...)` / `FunctionNode(...)` call sets
+    `rerun_on_resume` to: True or False, None when unreadable, `_UNSET` when the
+    call leaves it alone. A truthy `require_confirmation` turns it on."""
+    if call is None:
+        return _UNSET
+    if any(kw.arg is None for kw in call.keywords):
+        return None
+    value = _kwarg(call, "rerun_on_resume")
+    if value is not None and not _none_constant(value):
+        literal = _literal(value)
+        return literal if isinstance(literal, bool) else None
+    confirm = _kwarg(call, "require_confirmation")
+    if confirm is None or _none_constant(confirm) or _literal(confirm) is False:
+        return _UNSET
+    if _literal(confirm) is True or isinstance(confirm, ast.Lambda):
+        return True
+    if isinstance(confirm, ast.Name) and project.function(file, confirm) is not None:
+        return True
+    return None
+
+
+def _effective(setting: Any, default: Any) -> Any:
+    return default if setting == _UNSET else setting
+
+
+def _own_auth(call: ast.Call | None) -> bool:
+    """The call already sets an `auth_config` of its own (or might, via `**`)."""
+    if call is None:
+        return False
+    if any(kw.arg is None for kw in call.keywords):
+        return True
+    return not _none_constant(_kwarg(call, "auth_config"))
+
+
+def _node_target(
+    project: _Project, file: str, expr: ast.AST | None, depth: int = 0
+) -> tuple[str, str, Any, str] | None:
+    """What `node(X, ...)` wraps, when it is certain and has no `auth_config` of
+    its own: (kind, label, `rerun_on_resume` as True/False/None, class name).
+    Kind is "function_node", "node" (an LlmAgent, or a tool already made a node)
+    or "tool". None for a plain function (which `build_node` wraps together with
+    the config) or anything unresolved."""
+    if expr is None or depth > 4:
+        return None
+    if isinstance(expr, ast.Name):
+        found = project.function(file, expr)
+        if found is not None:
+            function_file, function = found
+            for decorator in function.decorator_list:
+                call = decorator if isinstance(decorator, ast.Call) else None
+                ref = call.func if call is not None else decorator
+                if _is_adk_ref(project, function_file, ref, ("node",)):
+                    if call is not None and (call.args or _own_auth(call)):
+                        return None
+                    rerun = _effective(_rerun_setting(project, function_file, call), False)
+                    label = f"the `@node` function `{function.name}`"
+                    return "function_node", label, rerun, "FunctionNode"
+            return None
+    value_file, value = project.value(file, expr)
+    if not isinstance(value, ast.Call):
+        return None
+    func = value.func
+    label = f"`{_unparse(expr) or '?'}`"
+    if _is_adk_ref(project, value_file, func, NODE_BUILDERS):
+        inner = value.args[0] if value.args else _kwarg(value, "node_like")
+        if inner is None or _own_auth(value):
+            return None
+        setting = _rerun_setting(project, value_file, value)
+        target = _node_target(project, value_file, inner, depth + 1)
+        if target is None:
+            inner_file, inner_value = project.value(value_file, inner)
+            plain = (
+                isinstance(inner_value, ast.Name)
+                and project.function(inner_file, inner_value) is not None
+            )
+            if not plain:
+                return None
+            return "function_node", f"{label} (a FunctionNode)", _effective(setting, False), ""
+        kind, _, rerun, cls = target
+        if kind == "tool":
+            return "node", f"{label} (a tool node)", None, "_ToolNode"
+        return kind, label, _effective(setting, rerun), cls
+    if _own_auth(value):
+        return None
+    if project.derives(value_file, func, ("FunctionNode",)) is not None:
+        rerun = _effective(_rerun_setting(project, value_file, value), False)
+        return "function_node", f"{label} (a FunctionNode)", rerun, ""
+    kind, name, _ = project.symbol(value_file, func)
+    if project.derives(value_file, func, tuple(LLM_AGENT_CALLS)) is not None:
+        cls = "LlmAgent" if kind == "adk" else name
+        return "node", f"{label} (an `{_name_of(func)}`)", None, cls
+    adk_tool = kind == "adk" and name.endswith("Tool") and name != "NodeTool"
+    if adk_tool or (kind != "adk" and project.derives(value_file, func, ADK_TOOL_BASES)):
+        article = "an" if str(_name_of(func))[:1] in "AEIOU" else "a"
+        return "tool", f"{label} ({article} `{_name_of(func)}`)", None, name
+    return None
+
+
+def node_auth_findings(facts: ModuleFacts, *, adk_version: str | None = None) -> list[Finding]:
+    """AGT095: `auth_config` handed to `node()` / `build_node()` for something
+    that is already a node.
+
+    Through 2.16.1 `build_node` passes `auth_config` only to the FunctionNode it
+    builds around a plain callable. Given an existing `FunctionNode`, an `@node`
+    function, an `LlmAgent` or a tool, it drops it without an error, so the node
+    runs without asking for credentials (measured on 2.16.1). `137176d22` (main
+    after 2.16.1) keeps it on a FunctionNode that reruns on resume and raises
+    `WorkflowConfigurationError` for the rest.
+
+    Warn through 2.16.1 and unprobed; error from 2.16.2 or on an unparsable
+    version (`main`), except a FunctionNode whose `rerun_on_resume` is True
+    (kept: silent) or unreadable (silent). Never: a plain function (the
+    documented way), `@node(auth_config=...)` on a function, or a target this
+    reader cannot resolve.
+    """
+    if not any(name.startswith("google.adk") for name in facts.imports):
+        return []
+    project = _Project(_parse_files(facts.files))
+    fixed = runner_at_least(adk_version, LIVE_2_16_BUGS_FIXED_SINCE, unprobed=False)
+    runner = adk_version or "not probed, so written for the 2.16 target"
+    findings: list[Finding] = []
+    for file, tree in project.trees.items():
+        for call in ast.walk(tree):
+            if not isinstance(call, ast.Call):
+                continue
+            auth = _kwarg(call, "auth_config")
+            if auth is None or _none_constant(auth):
+                continue
+            if not _is_adk_ref(project, file, call.func, NODE_BUILDERS):
+                continue
+            inner = call.args[0] if call.args else _kwarg(call, "node_like")
+            target = _node_target(project, file, inner)
+            if target is None:
+                continue
+            kind, label, rerun, cls = target
+            builder = _name_of(call.func)
+            who = f"`{builder}({_unparse(inner)}, auth_config=...)`"
+            if kind == "function_node":
+                rerun = _effective(_rerun_setting(project, file, call), rerun)
+            if fixed:
+                if kind == "function_node" and rerun is not False:
+                    continue
+                error = _NODE_AUTH_ERRORS[kind].format(cls=cls)
+                severity = "error"
+                message = (
+                    f"{who} wraps {label}; from `{NODE_AUTH_COMMIT}` (main after 2.16.1) building "
+                    f"the workflow raises `WorkflowConfigurationError: {error}`. Through 2.16.1 "
+                    "the config was dropped without an error"
+                )
+            else:
+                severity = "warn"
+                later = (
+                    "keeps it only with `rerun_on_resume=True` and raises "
+                    "`WorkflowConfigurationError` otherwise"
+                    if kind == "function_node"
+                    else "raises `WorkflowConfigurationError` for it"
+                )
+                message = (
+                    f"{who} wraps {label}, not a plain function: through ADK 2.16.1 "
+                    "`build_node` hands `auth_config` only to a plain function it wraps "
+                    "itself, so here it is dropped without an error and the node runs "
+                    "without asking for credentials. "
+                    f"`{NODE_AUTH_COMMIT}` (main after 2.16.1) {later}"
+                )
+            findings.append(
+                Finding(
+                    id="AGT095",
+                    severity=severity,
+                    area="agent",
+                    message=f"{message} (runner {runner})",
+                    path=file,
+                    locator=f"line {call.lineno}",
+                    fix=NODE_AUTH_FIX,
+                    source=_SRC_NODE_AUTH,
+                )
+            )
+    return sorted(findings, key=lambda f: (f.path or "", int((f.locator or "line 0").split()[-1])))
+
+
+# -- AGT096: classifiers imported from the wrong module (every version) --------------------
+
+LABS_CLASSIFIERS = "google.adk.labs.classifiers"
+#: Classifiers that live in an integration package, never in `labs.classifiers`.
+INTEGRATION_CLASSIFIERS = {
+    "OpenAIDecisionsClassifier": "google.adk.integrations.openai",
+    "TypesafeClassifier": "google.adk.integrations.typesafe",
+}
+#: The first release whose integration package has the class (read from the wheels).
+INTEGRATION_CLASSIFIERS_SINCE = {
+    "OpenAIDecisionsClassifier": "2.14.0",
+    "TypesafeClassifier": "2.13.0",
+}
+_SRC_CLASSIFIER_MODULES = (
+    "adk-python v2.13.0-v2.16.1 and main: labs/classifiers/__init__.py (no such export; "
+    "ImportError measured on 2.13.0, 2.14.1, 2.16.1, main), integrations/openai/__init__.py, "
+    "integrations/typesafe/__init__.py"
+)
+
+
+def classifier_import_findings(facts: ModuleFacts) -> list[Finding]:
+    """AGT096: `OpenAIDecisionsClassifier` / `TypesafeClassifier` taken from
+    `google.adk.labs.classifiers`, which has never exported them (ImportError,
+    or AttributeError for `classifiers.X`, on 2.13.0-2.16.1 and main; earlier
+    releases have no `labs.classifiers` at all). Error on every version. They
+    live in `google.adk.integrations.openai` (from 2.14.0) and
+    `google.adk.integrations.typesafe` (from 2.13.0)."""
+    findings: list[Finding] = []
+    for file, tree in _parse_files(facts.files).items():
+        # Local names bound to the labs.classifiers module itself.
+        modules: set[str] = set()
+        hits: list[tuple[int, str, str]] = []
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.level == 0:
+                module = node.module or ""
+                for alias in node.names:
+                    if module == LABS_CLASSIFIERS and alias.name in INTEGRATION_CLASSIFIERS:
+                        hits.append((node.lineno, alias.name, "import"))
+                    elif module == "google.adk.labs" and alias.name == "classifiers":
+                        modules.add(alias.asname or alias.name)
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name == LABS_CLASSIFIERS:
+                        modules.add(alias.asname or LABS_CLASSIFIERS)
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.Attribute)
+                and node.attr in INTEGRATION_CLASSIFIERS
+                and _dotted(node.value) in modules
+            ):
+                hits.append((node.lineno, node.attr, "attribute"))
+        for line, name, how in sorted(set(hits)):
+            home = INTEGRATION_CLASSIFIERS[name]
+            raised = "ImportError" if how == "import" else "AttributeError"
+            findings.append(
+                Finding(
+                    id="AGT096",
+                    severity="error",
+                    area="agent",
+                    message=(
+                        f"`{name}` is taken from `{LABS_CLASSIFIERS}`, which does not export it "
+                        f"on any ADK version: this raises `{raised}`, so the agent module does "
+                        f"not load. It lives in `{home}` (from ADK "
+                        f"{INTEGRATION_CLASSIFIERS_SINCE[name]})"
+                    ),
+                    path=file,
+                    locator=f"line {line}",
+                    fix=f"`from {home} import {name}`",
+                    source=_SRC_CLASSIFIER_MODULES,
+                )
+            )
+    return findings
+
+
+# -- AGT097: classifier arguments that exist only on main (through 2.16.1) -----------------
+
+CLASSIFIER_NODE_COMMIT = "2b46f6625"
+DECISIONS_VERTEX_COMMIT = "72988bf4b"
+CLASSIFIER_NODE_MAIN_ARGS = ("questions", "route_question", "route_fn", "routes")
+DECISIONS_MAIN_ARGS = ("vertexai", "project", "location", "credentials", "api_version")
+#: The first releases with `google.adk.labs.classifiers` (`ClassifierNode`) and
+#: with `GeminiDecisionsClassifier` (`b4ae4fb8d`), read from the installed wheels.
+CLASSIFIERS_SINCE = "2.13.0"
+DECISIONS_CLASSIFIER_SINCE = "2.16.0"
+_SRC_CLASSIFIER_ARGS = (
+    "adk-python v2.13.0-v2.16.1: labs/classifiers/_classifier_node.py, "
+    "_gemini_decisions_classifier.py (unknown keyword arguments ignored, measured); "
+    "main after 2.16.1: 2b46f6625 (ClassifierNode._validate), 72988bf4b"
+)
+CLASSIFIER_QUESTIONS_FIX = (
+    "through 2.16.1 a `ClassifierNode` asks one question: pass `question=Choice(...)` (or "
+    "`Binary(...)`) and route on its labels, or chain one node per question; keep "
+    "`questions=` for a runner newer than 2.16.1"
+)
+CLASSIFIER_EXTRA_FIX = (
+    "drop the argument: with `question=` the question's own labels pick the route on every "
+    "version. To route with `route_fn` / `routes` / `route_question`, use `questions={...}` "
+    "instead of `question=` on a runner newer than 2.16.1"
+)
+DECISIONS_ARGS_FIX = (
+    "through 2.16.1 `GeminiDecisionsClassifier` serves the Gemini Developer API only: drop "
+    "these arguments and pass `api_key=` (or set `GOOGLE_API_KEY`); Vertex AI needs a runner "
+    "newer than 2.16.1"
+)
+
+
+def classifier_argument_findings(
+    facts: ModuleFacts, *, adk_version: str | None = None
+) -> list[Finding]:
+    """AGT097: `ClassifierNode` / `GeminiDecisionsClassifier` arguments that
+    exist only on main after 2.16.1.
+
+    Measured on 2.13.0-2.16.1: both classes ignore unknown keyword arguments.
+    `ClassifierNode(questions=...)` without `question=` then fails `question
+    Field required` at construction (error); `question=` together with
+    `route_fn=`, `routes=`, `route_question=` or `questions=` builds a node that
+    asks `question` and drops the rest (warn).
+    `GeminiDecisionsClassifier(vertexai=..., project=..., ...)` drops them and
+    still calls the Gemini Developer API with an API key (warn). On 2.16.1 or
+    older and unprobed.
+
+    From 2.16.2 and on an unparsable version (`main`) only the combination with
+    `question=` is reported: `2b46f6625` raises `ValueError` for each of those
+    arguments next to `question` (error). Silent otherwise.
+    """
+    if not any(name.startswith("google.adk") for name in facts.imports):
+        return []
+    fixed = runner_at_least(adk_version, LIVE_2_16_BUGS_FIXED_SINCE, unprobed=False)
+    project = _Project(_parse_files(facts.files))
+    runner = adk_version or "not probed, so written for the 2.16 target"
+    release = adk_version or "2.16.1"
+    findings: list[Finding] = []
+    for file, tree in project.trees.items():
+        for call in ast.walk(tree):
+            if not isinstance(call, ast.Call):
+                continue
+            given = {kw.arg for kw in call.keywords if kw.arg}
+            splat = any(kw.arg is None for kw in call.keywords)
+            has_question = "question" in given and not _none_constant(_kwarg(call, "question"))
+            node_args = [a for a in CLASSIFIER_NODE_MAIN_ARGS if a in given]
+            vertex_args = [a for a in DECISIONS_MAIN_ARGS if a in given]
+            if node_args and project.derives(file, call.func, ("ClassifierNode",)) is not None:
+                listed = ", ".join(f"`{a}=`" for a in node_args)
+                verb = "exists" if len(node_args) == 1 else "exist"
+                who = f"`{_name_of(call.func)}(...)` passes {listed}"
+                if fixed:
+                    if not has_question:
+                        continue
+                    severity = "error"
+                    message = (
+                        f"{who} next to `question=`; from `{CLASSIFIER_NODE_COMMIT}` (main after "
+                        "2.16.1) building the node raises `ValidationError` (`Set exactly one of "
+                        "question and questions.` / `... only applies to questions`): with "
+                        "`question=` the question's own labels pick the route"
+                    )
+                    fix = CLASSIFIER_EXTRA_FIX
+                elif adk_version and not runner_at_least(
+                    adk_version, CLASSIFIERS_SINCE, unprobed=True
+                ):
+                    severity = "warn"
+                    message = (
+                        f"{who}, which {verb} only on main after 2.16.1 "
+                        f"(`{CLASSIFIER_NODE_COMMIT}`); ADK {release} has no `ClassifierNode` at "
+                        f"all (`google.adk.labs.classifiers` first shipped in {CLASSIFIERS_SINCE}), "
+                        "so the import fails first"
+                    )
+                    fix = CLASSIFIER_QUESTIONS_FIX
+                elif has_question or splat:
+                    severity = "warn"
+                    message = (
+                        f"{who}, which {verb} only on main after 2.16.1 "
+                        f"(`{CLASSIFIER_NODE_COMMIT}`); ADK {release} drops them without an "
+                        "error, so the node asks only `question=` and routes on its labels. "
+                        "Main raises for them next to `question=`"
+                    )
+                    fix = CLASSIFIER_EXTRA_FIX
+                else:
+                    severity = "error"
+                    message = (
+                        f"{who}, which {verb} only on main after 2.16.1 "
+                        f"(`{CLASSIFIER_NODE_COMMIT}`); ADK {release} ignores them and requires "
+                        "`question=`, so building the node raises `ValidationError: ... question "
+                        "Field required`"
+                    )
+                    fix = CLASSIFIER_QUESTIONS_FIX
+            elif (
+                not fixed
+                and vertex_args
+                and project.derives(file, call.func, ("GeminiDecisionsClassifier",)) is not None
+            ):
+                listed = ", ".join(f"`{a}=`" for a in vertex_args)
+                severity = "warn"
+                if adk_version and not runner_at_least(
+                    adk_version, DECISIONS_CLASSIFIER_SINCE, unprobed=True
+                ):
+                    effect = (
+                        "has no `GeminiDecisionsClassifier` at all (it first shipped in "
+                        f"{DECISIONS_CLASSIFIER_SINCE}), so the import fails first"
+                    )
+                else:
+                    effect = (
+                        "drops them without an error and still calls the Gemini Developer API "
+                        "with `api_key` or `GOOGLE_API_KEY` / `GEMINI_API_KEY` (without a key it "
+                        "raises on the first call), not Vertex AI"
+                    )
+                message = (
+                    f"`{_name_of(call.func)}(...)` passes {listed}, which "
+                    f"{'exists' if len(vertex_args) == 1 else 'exist'} only on main after 2.16.1 "
+                    f"(`{DECISIONS_VERTEX_COMMIT}`); ADK {release} {effect}"
+                )
+                fix = DECISIONS_ARGS_FIX
+            else:
+                continue
+            findings.append(
+                Finding(
+                    id="AGT097",
+                    severity=severity,
+                    area="agent",
+                    message=f"{message} (runner {runner})",
+                    path=file,
+                    locator=f"line {call.lineno}",
+                    fix=fix,
+                    source=_SRC_CLASSIFIER_ARGS,
+                )
+            )
+    return findings
+
+
+# -- AGT098: a gate that fails open (heuristic, every version) ----------------------------
+
+_SRC_FAIL_OPEN = (
+    "adk-python: tools/function_tool.py (check_require_confirmation: a falsy result runs the "
+    "tool without asking), flows/llm_flows/functions.py (a before_tool_callback that returns "
+    "None lets the tool run)"
+)
+FAIL_OPEN_CONFIRM_FIX = (
+    "return True from the handler, so a failed check asks for confirmation, or let the "
+    "exception propagate, which fails the call instead of running the tool"
+)
+FAIL_OPEN_CALLBACK_FIX = (
+    "return the blocking response from the handler too (for example "
+    '`{"error": "policy check failed"}`), or re-raise, so a failed check stops the call'
+)
+
+
+def _falsy_return(node: ast.Return) -> bool:
+    if node.value is None:
+        return True
+    return isinstance(node.value, ast.Constant) and node.value.value in (None, False, 0, "")
+
+
+def _fail_open_handler(
+    function: ast.FunctionDef | ast.AsyncFunctionDef, *, falsy: bool, needs_check: bool
+) -> ast.ExceptHandler | None:
+    """The first `except` handler of `function` that lets a failed check pass.
+
+    It returns None (or, with `falsy`, False / 0 / ""), or ends with neither
+    `return` nor `raise` when its `try` is the function's last statement, so
+    the function returns None. With `needs_check`, only a `try` whose body
+    itself returns a value (the blocking answer) counts.
+    """
+    for node in _own_nodes(function):
+        if not isinstance(node, ast.Try) or node.finalbody:
+            continue
+        if needs_check and not any(
+            isinstance(sub, ast.Return) and not _none_constant(sub.value)
+            for stmt in node.body
+            for sub in [stmt, *_own_nodes(stmt)]
+        ):
+            continue
+        last = function.body[-1] is node
+        for handler in node.handlers:
+            inside = [handler, *_own_nodes(handler)]
+            returns = [sub for sub in inside if isinstance(sub, ast.Return)]
+            if any(isinstance(sub, ast.Raise) for sub in inside):
+                continue
+            if returns:
+                if all(_falsy_return(r) if falsy else _none_constant(r.value) for r in returns):
+                    return handler
+            elif last:
+                return handler
+    return None
+
+
+def fail_open_gate_findings(facts: ModuleFacts) -> list[Finding]:
+    """AGT098 (heuristic, info): a confirmation predicate or a
+    `before_tool_callback` that lets the tool run when its own check fails.
+
+    A `require_confirmation=` callable that is a project function, whose
+    `except` handler returns False / None / 0 / "" (or falls off the end of the
+    function): ADK then asks for no confirmation and runs the tool. A
+    `before_tool_callback` (an agent's `before_tool_callback=`, or the method of
+    a `BasePlugin` subclass) whose `try` body returns a value to block the call
+    and whose handler returns None (or falls off the end): the tool runs as if
+    the check had passed. A handler that raises anywhere is left alone, and so
+    is a callback whose `try` never returns a blocking value (logging, metrics).
+    """
+    if not any(name.startswith("google.adk") for name in facts.imports):
+        return []
+    project = _Project(_parse_files(facts.files))
+    findings: list[Finding] = []
+    seen: set[int] = set()
+
+    def add(file: str, function: Any, handler: ast.ExceptHandler, message: str, fix: str):
+        if id(function) in seen:
+            return
+        seen.add(id(function))
+        findings.append(
+            Finding(
+                id="AGT098",
+                severity="info",
+                area="tool",
+                message=message,
+                path=file,
+                locator=f"line {handler.lineno}",
+                fix=fix,
+                source=_SRC_FAIL_OPEN,
+            )
+        )
+
+    def functions_of(file: str, expr: ast.AST | None) -> list[tuple[str, Any]]:
+        value_file, value = project.value(file, expr)
+        items = value.elts if isinstance(value, (ast.List, ast.Tuple)) else [value]
+        found = []
+        for item in items:
+            item_file, item = project.value(value_file, item)
+            if isinstance(item, ast.Name):
+                function = project.function(item_file, item)
+                if function is not None:
+                    found.append(function)
+        return found
+
+    for file, tree in project.trees.items():
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call):
+                owner = _unparse(node.func) or "?"
+                for keyword in node.keywords:
+                    if keyword.arg == "require_confirmation":
+                        for function_file, function in functions_of(file, keyword.value):
+                            handler = _fail_open_handler(function, falsy=True, needs_check=False)
+                            if handler is None:
+                                continue
+                            add(
+                                function_file,
+                                function,
+                                handler,
+                                f"`{function.name}` decides `require_confirmation` for "
+                                f"`{owner}(...)` ({Path(file).name} line {node.lineno}), and its "
+                                f"`except` handler (line {handler.lineno}) answers no: when the "
+                                "check itself fails, ADK asks for no confirmation and runs the "
+                                "tool. A gate should fail closed",
+                                FAIL_OPEN_CONFIRM_FIX,
+                            )
+                    elif keyword.arg == "before_tool_callback":
+                        for function_file, function in functions_of(file, keyword.value):
+                            handler = _fail_open_handler(function, falsy=False, needs_check=True)
+                            if handler is None:
+                                continue
+                            add(
+                                function_file,
+                                function,
+                                handler,
+                                f"`{function.name}` is a `before_tool_callback` of "
+                                f"`{owner}(...)` whose `try` block returns a response to block "
+                                f"the call, and its `except` handler (line {handler.lineno}) "
+                                "returns None: when the check itself fails, the tool runs as "
+                                "if it had passed",
+                                FAIL_OPEN_CALLBACK_FIX,
+                            )
+            elif isinstance(node, ast.ClassDef):
+                if all(project.derives(file, b, ("BasePlugin",)) is None for b in node.bases):
+                    continue
+                for item in node.body:
+                    if (
+                        not isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
+                        or item.name != "before_tool_callback"
+                    ):
+                        continue
+                    handler = _fail_open_handler(item, falsy=False, needs_check=True)
+                    if handler is None:
+                        continue
+                    add(
+                        file,
+                        item,
+                        handler,
+                        f"plugin `{node.name}`: its `before_tool_callback` returns a response "
+                        "to block the call inside a `try`, and the `except` handler (line "
+                        f"{handler.lineno}) returns None: when the check itself fails, the "
+                        "tool runs as if it had passed, for every agent of the app",
+                        FAIL_OPEN_CALLBACK_FIX,
+                    )
+    return sorted(findings, key=lambda f: (f.path or "", int((f.locator or "line 0").split()[-1])))
 
 
 _SRC_STREAMING = (
@@ -6052,7 +6724,7 @@ def claude_sampling_findings(
     anthropic 1.0 and later (a fresh install gets 2.x) no longer accept:
     every request raises `TypeError` (measured on 2.9.2, 2.14.1 and 2.15.0 with
     anthropic 1.17.0, 2.0.0 and 2.14.0) -> error. 2.15.1 (`debf43da4`), main
-    and an unprobed runner (the `==2.16.*` pin installs 2.16.0) drop them with
+    and an unprobed runner (the `==2.16.*` pin installs 2.16.1) drop them with
     a UserWarning on API version 2026-10-21 or later, else send them through
     `extra_body` -> warn. With thinking or effort on in the same config every
     version already drops them -> info. A wrapper or config this extractor

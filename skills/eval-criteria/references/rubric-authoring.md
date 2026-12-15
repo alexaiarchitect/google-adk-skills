@@ -129,6 +129,28 @@ Rules for them:
   just the last one. An agent that checks funds for a restricted category has
   already leaked the fact that it considered it.
 
+## Conditional rubrics pass when the condition never comes up
+
+ADK's rubric judges are told that "yes" means the property holds **or does not
+apply** (all three rubric metrics, through 2.16.1 and on main). So "every payment
+uses the method the user chose" passes a case in which no payment was made, and
+the restraint rubric above passes a run that never checked the cost centre at
+all. A conditional rubric only means something next to evidence that its
+condition occurred:
+
+- a trajectory expectation or a separate rubric that the triggering call
+  happened (`check_cost_centre_funds` was called and reported frozen);
+- or a case built so the condition cannot be avoided, with the condition in the
+  case rather than in the rubric.
+
+The verdict itself is parsed loosely through 2.16.1: any verdict containing
+"yes" counts as yes and "Not applicable" as no, which main after 2.16.1 changes
+(`metric-catalog.md`). Write each rubric so its verdict can quote the transcript:
+the judge's rationale is stored with each per-invocation rubric score
+(`eval_metric_result_per_invocation[].eval_metric_results[].details.rubric_scores[].rationale`;
+the case-level entry holds a placeholder), and one that quotes nothing is the
+first to doubt (Melnyk and Sood, below; `/adk:eval-analyze` `calibration.md`).
+
 ## Sampling
 
 `num_samples` runs the judge that many times per invocation and takes the
@@ -208,6 +230,12 @@ https://cloud.google.com/blog/topics/developers-practitioners/four-eval-engineer
 Both paraphrased. The halo effect: "Who judges the judge? Three helpful ways to
 audit your LLM evaluators", Google Cloud Blog, 2026-10-20,
 https://cloud.google.com/blog/topics/consulting/three-ways-to-audit-your-llm-evaluators
-(paraphrased). The rubric-design practices follow the LinkedIn
+(paraphrased). Conditional rubrics and quoted evidence: Dima Melnyk and Naveksha
+Sood, "Tuning evaluation metrics to your agent's domain", Google Developers Blog,
+2026-12-14, https://developers.googleblog.com/tuning-evaluation-metrics-to-your-agents-domain/
+(paraphrased, no phrase quoted); "yes" for a property that does not apply:
+`rubric_based_final_response_quality_v1.py`, `rubric_based_tool_use_quality_v1.py`
+and `rubric_based_multi_turn_trajectory_evaluator.py` (the prompts) at tag
+`v2.16.1` and main `328df69ee`. The rubric-design practices follow the LinkedIn
 Learning course *Evaluating AI Agents with Google ADK*, recommended as background
 reading.

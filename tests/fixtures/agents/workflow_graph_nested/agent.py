@@ -1,6 +1,6 @@
 """Invoice workflow (fixture: graphs handed to a Workflow without validation).
 
-Through ADK 2.16.0 nothing validates a graph passed with `graph=` or
+Through ADK 2.16.1 nothing validates a graph passed with `graph=` or
 `model_copy(update={"graph": ...})`, which is also what finds the terminal
 nodes: `normalize` hands None to `tidy`, whose `str` input then fails validation,
 so the run stops there (AGT093 warning for the two nested workflows, info for

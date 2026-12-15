@@ -61,6 +61,13 @@ independently, is what you need before concluding the *rubric* is the problem �
 if two humans disagree with each other, the rubric is ambiguous and the judge's
 inconsistency is a symptom rather than the disease.
 
+The labels come from someone who knows the domain, never from another model, and
+the labelling tool shows no suggested verdict (Melnyk and Sood, below). Before you
+revise a rubric's wording, hold back part of the labelled cases, with at least one
+failure for each rubric, and do not look at them while you iterate; grade them once
+with the final wording. A rubric tuned on the cases it is judged on looks better
+than it is.
+
 ## Reading the result
 
 Agreement is the fraction of sampled cases where human and judge reached the
@@ -71,6 +78,12 @@ same verdict.
 | ≥ 90% | calibrated; re-check on the next trigger |
 | 70–90% | look at the disagreements as a group before changing anything |
 | < 70% | the metric is not measuring what you think; do not gate on it |
+
+Count the two directions separately, per rubric and per revision: failures
+caught (of the cases a person failed) and passes kept (of those a person passed).
+When failures are rare, raw agreement hides a judge that misses most of them, and
+a tighter wording that catches every failure can start failing good cases; a
+revision is better only if neither count drops.
 
 Then sort the disagreements, because the two directions have different fixes:
 
@@ -94,7 +107,13 @@ so it converts a visible disagreement into an invisible one. Move a threshold
 only when the scores are *well ordered* — good cases really do score higher than
 bad ones — and the cut is simply in the wrong place.
 
-Two more rules:
+More rules:
+
+- **Rerun before you edit.** After a miss, score the same case again with the
+  rubric unchanged. A second miss puts the gap in the rubric; a verdict that moves
+  is judge noise (stability, below), and rewording would chase it.
+- **Re-grade the labelled set before switching judge models**, so a new judge is
+  not read as an agent regression.
 
 - **Never edit an eval case to resolve a disagreement**, unless the case itself
   turned out to be wrong and you can say why. A case adjusted to agree with the
@@ -154,7 +173,11 @@ judged metric's mean is more than 0.1 lower under judge B; swap the arguments to
 catch a rise. Each run re-runs the agent, so first measure the spread between two
 runs with the *same* judge; only divergence beyond it is the judges disagreeing.
 On a nightly schedule that pair is the alarm that one judge has drifted, and the
-trigger for a calibration round.
+trigger for a calibration round. Keep the judges independent: a second judge that
+reads the first one's verdict tends to confirm it, more so when both come from one
+model family or the weaker model goes first (Shirey and Fitch saw it in reviewer
+agents, below). So never pass judge A's rationale to judge B, and report how often
+B overturns A: a second judge that never disagrees adds cost, not assurance.
 
 **Keep the judge's evidence honest.** Google's health-coach team grades weeks of
 simulated use with a judge bound by rules worth checking yours against
@@ -201,4 +224,14 @@ evidence: Akekawit Jitprasert et al., "Longitudinal simulations for evaluating A
 (no ADK content; paraphrased, no phrase quoted, no figures reproduced); what each
 ADK judge is shown: `rubric_based_final_response_quality_v1.py`
 (`format_auto_rater_prompt`) and `rubric_based_multi_turn_trajectory_evaluator.py`
-(the prompt, `_assemble_dialogue_history`) at tag `v2.16.0`.
+(the prompt, `_assemble_dialogue_history`) at tag `v2.16.0`. Labels, the held-back
+set, caught and kept counts, rerunning before editing: Dima Melnyk and Naveksha
+Sood, "Tuning evaluation metrics to your agent's domain", Google Developers Blog,
+2026-12-14, https://developers.googleblog.com/tuning-evaluation-metrics-to-your-agents-domain/
+(its metrics run in the Agent Platform evaluation service, not `adk eval`;
+paraphrased, no phrase quoted, no figures reproduced). Independent judges: Joe
+Shirey and Amanda Fitch, "Designing Better Loops: How to Build Reliable Guardrails
+for Multi-Agent Coding", Google Cloud Blog, 2026-12-12,
+https://cloud.google.com/blog/topics/developers-practitioners/designing-better-loops-how-to-build-reliable-guardrails-for-multi-agent-coding/
+(about coding agents, no ADK content; paraphrased, no phrase quoted, no figures
+reproduced).
