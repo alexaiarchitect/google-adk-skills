@@ -1,5 +1,5 @@
 # Cisco skill-scanner policy for this plugin, stamped from alexaiarchitect/plugin-ci
-# templates/skill-scanner-policy.yaml (v0.2.0) and extended with scoped suppressions.
+# templates/skill-scanner-policy.yaml (v0.3.0) and extended with scoped suppressions.
 # Each entry names the rule, where it applies, why, and when it stops applying;
 # review them like code.
 suppressions:
@@ -26,3 +26,11 @@ suppressions:
   - rule_id: BYTECODE_SOURCE_MISMATCH
     paths: ["**/__pycache__/*.pyc"]
     reason: "Stale bytecode caches from local test runs; gitignored, absent from a clean checkout"
+  # The same caches also give one LOW PYCACHE_FILES_DETECTED per folder (the
+  # finding's path is the __pycache__ folder itself, not a file in it). LOW
+  # does not block at the default `high`, so this entry has an expiry (as in
+  # plugin-ci's template); renew it if the local noise comes back.
+  - rule_id: PYCACHE_FILES_DETECTED
+    paths: ["**/__pycache__"]
+    reason: "Bytecode cache folders from local test runs; gitignored, absent from a clean checkout"
+    expires: 2027-06-30
