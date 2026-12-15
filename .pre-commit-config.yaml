@@ -49,7 +49,7 @@ repos:
         args: ["--external-sources"]
 
   - repo: https://github.com/scop/pre-commit-shfmt
-    rev: v3.14.1-1
+    rev: v3.15.0-1
     hooks:
       - id: shfmt
 
@@ -108,7 +108,7 @@ repos:
         always_run: true
 
   - repo: https://github.com/alexaiarchitect/plugin-ci
-    rev: 62683bacbbe281c36635983bb10d11e2f35cae6c # frozen: v0.2.0
+    rev: f5457db0976dae96eeb9ea82fd5c28a865e996aa # frozen: v0.3.0
     hooks:
       - id: plugin-validate
       - id: plugin-pytest
