@@ -64,9 +64,9 @@ def _agent(tmp_path, body):
 # -- the target move ------------------------------------------------------------------
 
 
-def test_the_target_is_2_16():
-    assert ADK_TARGET == "2.16"
-    assert ADK_REQUIREMENT == "google-adk[eval]==2.16.*"
+def test_the_target_is_2_17():
+    assert ADK_TARGET == "2.17"
+    assert ADK_REQUIREMENT == "google-adk[eval]==2.17.*"
     assert version_is_supported("2.15.0") and version_is_supported("2.15.1")
 
 

@@ -9,7 +9,7 @@ need ADK shell out through :mod:`adk_skills.adk_subprocess`.
 __version__ = "0.1.0"
 
 # The ADK release this plugin's rules were checked against.
-ADK_TARGET = "2.16"
+ADK_TARGET = "2.17"
 
 # The oldest release still expected to work. Everything the plugin does runs on
 # 2.9 as well; where behaviour differs (the efficiency metrics, the
@@ -24,16 +24,19 @@ ADK_TARGET = "2.16"
 # `final_response_match_v2` reads in any case or as several words (`f9c5331fb`,
 # CFG080) and the `AgentEvaluator` detail table without the tabulate crash
 # (`0cbbe7ca4`, ENV016) from 2.16.0) the findings say which release they mean.
-# A gate for something 2.16.0 or earlier ships answers "newer" for an unprobed
-# runner, since the `==2.16.*` pin installs 2.16.1 (released 2026-12-10, tag
-# `cac3311a4`: 2.16.0 plus three Live and GoogleApiToolset fixes, nothing of
-# main). Main after the fork reports 2.16.1 in version.py too, so a main-only gate
-# compares against "2.16.2", and a git build of main is treated like the release.
-# Three bugs live through 2.16.1 and fixed on main are gated that way: the plugin
-# order (`372c89a1a`, AGT092), an unvalidated `Workflow(graph=)` (`2fbd38dfb`,
-# AGT093) and the three-argument results manager (`0d3e18583`, AGT094, from
-# 2.15.0); so are `auth_config` on `node()` / `build_node()` (`137176d22`,
-# AGT095) and the classifier arguments of `2b46f6625` / `72988bf4b` (AGT097).
+# A gate for something 2.17.0 or earlier ships answers "newer" for an unprobed
+# runner, since the `==2.17.*` pin installs 2.17.1 (released 2026-12-17, tag
+# `a30fa28f4`: 2.17.0 plus the unnumbered-Gemini-alias fix `8921b94f3` and the
+# LiteLLM proxy session id `012496b02`). 2.17.0 (tag `afe0a2529`) ships the
+# fixes for the bugs live through 2.16.1: the plugin order (`372c89a1a`,
+# AGT092), an unvalidated `Workflow(graph=)` (`2fbd38dfb`, AGT093), the
+# three-argument results manager (`0d3e18583`, AGT094), `auth_config` on
+# `node()` / `build_node()` (`137176d22`, AGT095), the classifier arguments of
+# `2b46f6625` / `72988bf4b` (AGT097) and `session_input.events` (`9101195ae`,
+# EVS126). The `-latest` aliases count as current Gemini models from 2.17.1
+# (AGT099, SIM035). Main after the fork reports 2.17.1 in version.py too, so a
+# main-only gate compares against "2.17.2" (AGT100, AGT101, CFG081), and a git
+# build of main is treated like the release.
 ADK_MIN_SUPPORTED = "2.9"
 
 # Model policy (see skills/agent-review/references/model-policy.md).

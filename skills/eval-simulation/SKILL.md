@@ -100,7 +100,9 @@ apply to half the cases.
 - **Cap the conversation.** `max_allowed_invocations` bounds it; every turn costs
   a model call for the simulator *and* one for the agent.
 - **Name the simulator's model.** Unset, it defaults to `gemini-2.5-flash`; this
-  plugin's policy prefers an alias id.
+  plugin's policy prefers an alias id, ideally from another family than the
+  agent's. A `-latest` alias before ADK 2.17.1 gets a thinking budget, not a
+  level (`SIM035`, info): set `thinking_level` or run 2.17.1.
 - **Write the plan as behaviour.** "Ask about expenses" produces nothing
   reproducible; "state your cost centre once, then ask about two claims without
   repeating it" tests something specific.
@@ -149,7 +151,7 @@ generation config, and an environment-simulation module.
 | `scripts/gen_scenarios.py <agent-dir> --spec JSON (--evalset F \| --new ID)` | writes scenario cases, checks the config can score them | 0, 1 findings or clash, 2 usage |
 | `scripts/gen_sim_config.py --kind user\|env\|generate [--model M] [--tools ...] [--out F]` | generates a config with the real field names | 0, 2 usage |
 | `scripts/gen_sim_config.py --kind user --audio [--audio-model M] [--voice V] [--language L] [--live-timeout S]` | an `llm_audio` simulator with the voice nested where ADK reads it (`audio_model_configuration.speech_config...`), defaults `cloud_tts`, `en-US-Studio-O`, `en-US`; `--live-timeout S` adds `live_model_config` (Live API inference), omit it to run in text | 0, 2 usage |
-| `scripts/validate_sim_config.py <agent-dir> [--config F]` | checks scenarios, simulator and metrics agree; for live runs, `SIM032` timeout ≤ 0, `SIM033` live config on a model with no `live`/`native-audio` in its id (`gemini-3.8-live` counts), `CFG076` the multi-turn trajectory judge with a built-in tool, `SIM034` unknown simulator key | 0 clean, 1 findings, 2 nothing to check |
+| `scripts/validate_sim_config.py <agent-dir> [--config F]` | checks scenarios, simulator and metrics agree; for live runs, `SIM032` timeout ≤ 0, `SIM033` live config on a model with no `live`/`native-audio` in its id (`gemini-3.8-live` counts), `CFG076` the multi-turn trajectory judge with a built-in tool, `SIM034` unknown simulator key, `SIM035` a `-latest` simulator or matcher model with no thinking config on a runner from 2.15.0 through 2.17.0 | 0 clean, 1 findings, 2 nothing to check |
 | `scripts/generate_eval_cases.py <agent-dir> <eval_set_id> --config F [--dry-run]` | asks the evaluation service for scenarios, validates the result | 0, 1 errors, 2 env |
 
 ## Completion checklist

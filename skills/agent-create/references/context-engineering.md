@@ -85,7 +85,7 @@ a self-contained question should usually be `'none'`; one that continues the
 user's conversation needs `'default'`. Through 2.16.1 a `'none'` agent that
 follows another agent whose last event held only a thought signature or
 whitespace gets no contents at all, not even the user's message, and answers
-generically; main after 2.16.1 (`055991835`) skips such events. A transfer case
+generically; 2.17.0 (`055991835`) skips such events. A transfer case
 where the specialist answers as if nothing was asked is that bug.
 
 ## Agents as tools versus transfer
@@ -99,7 +99,7 @@ where the specialist answers as if nothing was asked is that bug.
 | Plugins | the caller's, unless `include_plugins=False` | the app's |
 | Eval shape | one tool call in the caller's trajectory | a `transfer_to_agent` call, then the sub-agent's calls |
 
-**Not every sub-agent takes a transfer.** ADK never offers a sub-agent in `mode='task'` or `'single_turn'` as a transfer target; the caller delegates to it through a tool. Through 2.16.1 a model that names one in `transfer_to_agent` anyway is still routed there. Main after 2.16.1 (`edf3caa80`) refuses with `WorkflowDataError`, as it does for a parent or sibling under a parent that is not an LLM agent, so a case that expects such a transfer has to expect the delegation call instead.
+**Not every sub-agent takes a transfer.** ADK never offers a sub-agent in `mode='task'` or `'single_turn'` as a transfer target; the caller delegates to it through a tool. Through 2.16.1 a model that names one in `transfer_to_agent` anyway is still routed there. 2.17.0 (`edf3caa80`) refuses with `WorkflowDataError`, as it does for a parent or sibling under a parent that is not an LLM agent, so a case that expects such a transfer has to expect the delegation call instead.
 
 So an agent-as-tool is already scoped: `include_contents` changes nothing for
 its first request, because the fresh session has no prior turns. The scoping
@@ -233,4 +233,4 @@ pairing validator), `apps/compaction.py` (`_ensure_compaction_summarizer`),
 `tools/load_artifacts_tool.py`, `flows/llm_flows/single_flow.py`
 (`_create_request_processors`); bounds,
 pairing and imports measured on the installed 2.9.2 and 2.12.0 wheels.
-`adk-docs: docs/context/index.md`, `docs/agents/llm-agents.md`. Routed-instruction trimming: `plugins/context_filter_plugin.py` at tag `v2.15.1` (`347dca6b2`). Token count: `apps/compaction.py` `_latest_prompt_token_count` at main `a7a1f24f5` (`9f0ed1f83`, in 2.16.0, not in `v2.15.1`); the JSON round trip probed with google-genai 2.34.0. Empty `'none'` contents: `flows/llm_flows/context/_contents.py` `_get_current_turn_contents` run on 2.16.1 (an empty list) and main `ca937f769` (`055991835`, the user's message), helper level, not end to end.
+`adk-docs: docs/context/index.md`, `docs/agents/llm-agents.md`. Routed-instruction trimming: `plugins/context_filter_plugin.py` at tag `v2.15.1` (`347dca6b2`). Token count: `apps/compaction.py` `_latest_prompt_token_count` at main `a7a1f24f5` (`9f0ed1f83`, in 2.16.0, not in `v2.15.1`); the JSON round trip probed with google-genai 2.34.0. Empty `'none'` contents: `flows/llm_flows/context/_contents.py` `_get_current_turn_contents` run on 2.16.1 (an empty list) and main `ca937f769` (`055991835`, in tag `v2.17.0`; the user's message), helper level, not end to end.

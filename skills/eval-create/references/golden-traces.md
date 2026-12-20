@@ -76,8 +76,35 @@ when the wording is not part of the contract, and set `response_match_score` to
 0 in the config. Keep it when the answer's content is what the case is about, and
 score it with `final_response_match_v2` so a paraphrase does not fail.
 
+## An agent that writes needs two graders
+
+For an agent that only answers, the answer is in the conversation, so the
+trajectory and the reply are the whole story. Once an agent writes (submits a
+claim, updates a record, saves a file), they are not: every call in the trace
+can succeed and the agent can report success while what it stored is wrong (a
+total converted at the wrong date's rate, a line a rule should have rejected).
+Give every case that exercises a write tool two graders, and keep both:
+
+- **the end state, checked in code.** Read what the fixture or mock holds after
+  the run (the stored claim, its amount, the rejected ids) with a pytest
+  assertion (`gen_test_eval.py --behavioral`, [behavioral-tests.md](behavioral-tests.md))
+  or a custom metric over the tool responses (`/adk:eval-criteria`
+  `custom-metrics.md`). A judge reading the transcript cannot see the store;
+- **the path, checked by trajectory.** The expected calls, or a rubric judge for
+  how the agent got there, which catches the run that reached the right state by
+  luck or by a forbidden route.
+
+[behavioral-tests.md](behavioral-tests.md) applies the same split to injected
+instructions; it holds for every write. Before the first paid run, check that
+each grader can fail and can pass (`/adk:eval-review` `quality-review.md`).
+
 ---
 
 Sources: `adk-python: cli/cli.py` (`--jsonl`), `cli/dev_server.py` (add-session
 route), `evaluation/evaluation_generator.py` (event conversion),
-`cli/utils/evals.py`; `adk-docs: docs/evaluate/index.md`.
+`cli/utils/evals.py`; `adk-docs: docs/evaluate/index.md`. Two graders for agents that write: Dima Melnyk, Jonah Tang and Bo Zheng,
+"Evaluating sandbox agents with Harbor on Gemini platform", Google Developers
+Blog, 2026-12-16,
+https://developers.googleblog.com/evaluating-sandbox-agents-with-harbor-on-gemini-platform/
+(about general-purpose harness agents, no ADK content; paraphrased, no figures
+reproduced).

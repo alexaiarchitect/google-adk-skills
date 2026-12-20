@@ -92,6 +92,22 @@ each time behind a reply that read well on its own. So write the pair:
 Have the agent store a temporary fact with the date it was said or an expiry, or
 the second case has nothing to decide on.
 
+## Across an agent boundary
+
+A constraint can be remembered perfectly by one agent and still never reach the
+agent that needs it. A sub-agent wrapped as an `AgentTool` starts a fresh
+session and sees only the `request` its caller writes, not the caller's
+instruction, history or profile (`/adk:agent-create` `context-engineering.md`).
+So a rule the user stated, or that sits in the caller's instruction ("this
+employee's claims go to the Lisbon office, which has its own meal limit"),
+silently disappears when the caller asks the sub-agent a short question. Test it
+with a case whose answer depends on that constraint and is produced by the
+sub-agent: the user states it once early, a later turn needs the sub-agent's
+answer, and the assertion is on the arguments of the `AgentTool` call (the
+constraint is in `request`) or on the sub-agent's tool call. A production sweep
+found exactly this when a dietary preference in a traveller's profile never
+reached the restaurant-suggestion agent (Melnyk and Secchi, below).
+
 ## State instead of memory
 
 If a constraint is important, do not rely on attention: put it in session state
@@ -125,6 +141,10 @@ Sources: `adk-python: evaluation/eval_case.py` (`session_input`, and
 and `evaluation/rubric_based_multi_turn_trajectory_evaluator.py` at tag `v2.16.0`;
 remembering too little or too much: Akekawit Jitprasert et al., "Longitudinal simulations for evaluating AI health agents", Google Developers Blog, 2026-12-07, https://developers.googleblog.com/evaluating-personal-ai-agents-with-longitudinal-simulation/
 (no ADK content; paraphrased, no phrase quoted, no figures reproduced); `adk-docs: docs/sessions/state.md`,
-`docs/sessions/memory.md`. The needle-and-haystack framing follows the LinkedIn
+`docs/sessions/memory.md`. Constraints across an `AgentTool` boundary: Dima Melnyk and Elia Secchi, "The
+Outer Loop, Insights First: An Ambient Quality Agent That Diagnoses Your
+Production Agent", Google Developers Blog, 2026-10-08,
+https://developers.googleblog.com/the-outer-loop-insights-first-an-ambient-quality-agent-that-diagnoses-your-production-agent/
+(paraphrased, no figures reproduced). The needle-and-haystack framing follows the LinkedIn
 Learning course *Evaluating AI Agents with Google ADK*, recommended as background
 reading.

@@ -199,7 +199,7 @@ def test_a_newer_or_unknown_runner_gets_an_info(version):
 def test_an_unprobed_runner_is_the_2_16_target():
     [finding] = _cfg076(None)
     assert finding.severity == "info"
-    assert "runner not probed, so written for the 2.16 target" in finding.message
+    assert "runner not probed, so written for the 2.17 target" in finding.message
 
 
 def test_no_builtin_tool_no_cfg076():

@@ -34,22 +34,32 @@ Fourteen dimensions:
    unprobed, where the field is frozen and pydantic raises `ValidationError`,
    `f04b5fe42`; info on 2.15.1 or earlier, where it works until the upgrade);
    a graph handed to a `Workflow` (`graph=`, `model_copy(update={"graph":
-   ...})`) without `validate_graph()` (AGT093: through 2.16.1 or unprobed a
-   warning when the workflow is nested in another one, which then gets None
-   instead of its output, else an info; from 2.16.2 or on `main`, `2fbd38dfb`,
-   an info about the validation); `node(X, auth_config=...)` /
+   ...})`) without `validate_graph()` (AGT093: through 2.16.1 a warning when
+   the workflow is nested in another one, which then gets None instead of its
+   output, else an info; from 2.17.0, on `main` or unprobed, `2fbd38dfb`, an
+   info about the validation); `node(X, auth_config=...)` /
    `build_node(X, ...)` where X is already a node (a `FunctionNode`, an `@node`
-   function, an `LlmAgent`) or a tool (AGT095: warn through 2.16.1 or unprobed,
-   where the config is dropped; error from 2.16.2 or on `main`, `137176d22`,
+   function, an `LlmAgent`) or a tool (AGT095: warn through 2.16.1, where the
+   config is dropped; error from 2.17.0, on `main` or unprobed, `137176d22`,
    where it raises, except a FunctionNode with `rerun_on_resume=True`; a plain
    function is never flagged); `OpenAIDecisionsClassifier` /
    `TypesafeClassifier` from `google.adk.labs.classifiers` (AGT096: error on
    every version, ImportError); `ClassifierNode(questions=, route_question=,
    route_fn=, routes=)` and `GeminiDecisionsClassifier(vertexai=, project=,
-   location=, credentials=, api_version=)` (AGT097, main after 2.16.1: through
-   2.16.1 or unprobed an error for `questions=` without `question=`, else a
-   warning, the arguments being dropped; from 2.16.2 or on `main` an error only
-   for those arguments next to `question=`, which raises there)
+   location=, credentials=, api_version=)` (AGT097, 2.17.0 arguments: through
+   2.16.1 an error for `questions=` without `question=`, else a warning, the
+   arguments being dropped; from 2.17.0, on `main` or unprobed an error only
+   for those arguments next to `question=`, which raises there); a
+   `before_agent_callback` / `after_agent_callback` (agent keyword, list, or
+   `BasePlugin` method) that only sets `actions.escalate`,
+   `actions.transfer_to_agent` or `actions.skip_summarization`, with no state
+   write and no returned content (AGT100: warn through 2.17.1 or unprobed,
+   where the action is dropped and a `LoopAgent` runs to `max_iterations`;
+   info from 2.17.2 or on `main`, `9cce97796`); `RetryConfig(exceptions=...)`
+   given a string (AGT101: warn through 2.17.1 or unprobed, split into
+   characters and never retried; error from 2.17.2 or on `main`,
+   `0b1ab1175`), a bare exception class (error on every version) or a dict
+   (info through 2.17.1 or unprobed, error from 2.17.2 or on `main`)
 4. tool contracts — docstrings, type hints, return shapes, raising versus
    returning; an Enum-annotated parameter used as a string (AGT086: compared
    with a string literal, looked up in a string-keyed dict, matched against
@@ -62,15 +72,26 @@ Fourteen dimensions:
    fails open (AGT098, heuristic info, every version): a `require_confirmation=`
    function whose `except` handler answers False / None, or a
    `before_tool_callback` (agent or plugin) whose `try` returns a blocking
-   response and whose handler returns None
+   response and whose handler returns None; `google_search` /
+   `GoogleSearchTool(...)` / `VertexAiSearchTool(...)` without
+   `bypass_multi_tools_limit=True`, or `EnterpriseWebSearchTool`, on an
+   `LlmAgent` with transfer-target sub-agents (AGT099: error, ADK raises
+   ValueError on the first turn, on every version for a Gemini 1.x/2.x id or
+   `gemini-pro` / `gemini-exp-*` / `gemini-live-2.5-*`, and for a `-latest`
+   alias on 2.17.0 or earlier; nothing for the aliases on 2.17.1, `main` or
+   unprobed, `8921b94f3`, nor for Gemini 3+ from 2.12.0; info for such a search
+   agent that is a transfer target of an `LlmAgent` and gets no
+   `transfer_to_agent`); a tool parameter named `user_id`, `account_id`,
+   `tenant_id` or `customer_id` (AGT102, heuristic info, every version: the
+   model fills it, so read the caller from `tool_context`)
 5. state — writes that never persist
 6. App wiring — plugins, caching, resumability reach a run through an App;
    a cached prefix that changes per request (AGT060), a large uncached
    instruction (AGT061), an out-of-range ContextCacheConfig (AGT062), caching
    with eval cases that each make one model request (AGT063), a cached prefix
    too small to engage (AGT067), private plugin imports (AGT065); a plugin
-   order that silently skips callbacks (AGT092, through 2.16.1 or unprobed;
-   nothing from 2.16.2 or on `main`, `372c89a1a`): `MultimodalToolResultsPlugin` before a
+   order that silently skips callbacks (AGT092, through 2.16.1; nothing from
+   2.17.0, on `main` or unprobed, `372c89a1a`): `MultimodalToolResultsPlugin` before a
    plugin with `after_tool_callback`, or with an agent that sets its own (warn;
    info when the later plugin cannot be read), `SaveFilesAsArtifactsPlugin`
    before a plugin with `on_user_message_callback` (info: only without an
@@ -79,9 +100,9 @@ Fourteen dimensions:
 8. environment — backend configured, model id available
 9. eval readiness — does the instruction have branches a case can cover; an
    `EvalSetResultsManager` subclass whose `save_eval_set_result` takes neither
-   `multi_run_case_summaries` nor `**kwargs` (AGT094: error on 2.15.0-2.16.1 or
-   unprobed, where a multi-run eval ends in `TypeError` after its last run;
-   info from 2.16.2 or on `main`, `0d3e18583`; nothing before 2.15.0). This one reads every
+   `multi_run_case_summaries` nor `**kwargs` (AGT094: error on 2.15.0-2.16.1,
+   where a multi-run eval ends in `TypeError` after its last run; info from
+   2.17.0, on `main` or unprobed, `0d3e18583`; nothing before 2.15.0). This one reads every
    Python file of the project, `tests/` included, not only the agent package
 10. blocking calls — synchronous work that freezes the event loop
 11. skills — what a `SkillToolset` registers (inline `models.Skill`,
@@ -116,11 +137,11 @@ Report only. It never edits.
     lint_agent.py <agent-dir> [--format json|md] [--strict] [--adk-version V]
 
 Version-aware ids: AGT074, AGT082, AGT085, AGT086, AGT087, AGT089, AGT090, AGT091,
-AGT092, AGT093, AGT094, AGT095, AGT097. A two-part version is its `.0` release
-(2.16 = 2.16.0). Without `--adk-version` the review is written for the 2.16
-target, which the `==2.16.*` pin installs as 2.16.1. A git build of main also
-reports 2.16.1 and is reviewed like the release; pass `--adk-version main` for
-what main has fixed.
+AGT092, AGT093, AGT094, AGT095, AGT097, AGT099, AGT100, AGT101. A two-part version is its `.0` release
+(2.17 = 2.17.0). Without `--adk-version` the review is written for the 2.17
+target, which the `==2.17.*` pin installs as 2.17.1. A git build of main also
+reports 2.17.1 and is reviewed like the release; pass `--adk-version main` for
+what main has fixed after 2.17.1.
 
 Exit codes: 0 clean, 1 findings, 2 no agent found.
 """
@@ -141,8 +162,10 @@ from adk_skills.layout import detect_layout, project_python_files
 from adk_skills.report import EXIT_FINDINGS, EXIT_OK, EXIT_USAGE, GapReport
 from adk_skills.tools_ast import (
     LLM_AGENT_CALLS,
+    action_only_callback_findings,
     agent_tool_memory_findings,
     cache_suite_findings,
+    caller_id_param_findings,
     classifier_argument_findings,
     classifier_import_findings,
     claude_sampling_findings,
@@ -155,6 +178,8 @@ from adk_skills.tools_ast import (
     node_auth_findings,
     parallel_worker_findings,
     plugin_order_findings,
+    retry_exception_findings,
+    search_transfer_findings,
     skill_lifecycle_findings,
     stale_marker_findings,
     state_placeholder_findings,
@@ -194,20 +219,24 @@ def main(argv: list[str] | None = None) -> int:
         "--adk-version",
         help=(
             "the ADK release the agent runs on, when known (e.g. 2.9.2, "
-            "2.13.0, 2.14.1, 2.15.0, 2.15.1, 2.16.1, main); AGT074 then says when SkillLifecycleConfig "
+            "2.13.0, 2.14.1, 2.15.0, 2.15.1, 2.16.1, 2.17.0, 2.17.1, main); AGT074 then says when SkillLifecycleConfig "
             "does not exist yet, 2.13.0 or earlier turns AGT082 into a warning "
             "and AGT086 into an info, and 2.15.0 or later (or main, or no "
-            "version: the 2.16 target) relaxes AGT085, turns AGT087 into an "
+            "version: the 2.17 target) relaxes AGT085, turns AGT087 into an "
             "info and enables AGT089; 2.14.1 or earlier keeps AGT085's error "
             "and AGT087's warning and silences AGT089; AGT090 is an error "
             "on 2.15.0 or earlier and a warning from 2.15.1 (or main, or "
             "no version); AGT091 is an error from 2.16.0 (or main, or no "
             "version) and an info on 2.15.1 or earlier; AGT092, AGT093, "
-            "AGT094 and AGT095 describe bugs live through 2.16.1 and fixed on main: "
-            "2.16.2 or main silences AGT092, turns AGT093 and AGT094 into an info "
-            "and AGT095 into an error, and AGT094 starts at 2.15.0; AGT097 reports "
-            "main-only classifier arguments through 2.16.1, and from 2.16.2 or on "
-            "main only those that raise next to question="
+            "AGT094 and AGT095 describe bugs live through 2.16.1 and fixed in 2.17.0: "
+            "2.17.0 (or main, or no version) silences AGT092, turns AGT093 and AGT094 "
+            "into an info and AGT095 into an error, and AGT094 starts at 2.15.0; AGT097 "
+            "reports 2.17.0 classifier arguments through 2.16.1, and from 2.17.0 (or "
+            "main, or no version) only those that raise next to question=; AGT099 "
+            "(search tool next to transfer targets) is an error for a -latest alias "
+            "only on 2.17.0 or earlier; AGT100 is a warning through 2.17.1 (or no "
+            "version) and an info from 2.17.2 or main; AGT101 string exceptions warn "
+            "through 2.17.1 (or no version) and are an error from 2.17.2 or main"
         ),
     )
     args = parser.parse_args(argv)
@@ -340,6 +369,20 @@ def main(argv: list[str] | None = None) -> int:
     report.extend(classifier_argument_findings(facts, adk_version=args.adk_version))
     # 4. tool contracts: a confirmation predicate or before_tool_callback that fails open
     report.extend(fail_open_gate_findings(facts))
+    # 4. tool contracts: a search tool next to transfer targets on a pre-Gemini-3 model
+    report.extend(
+        search_transfer_findings(
+            facts,
+            adk_version=args.adk_version,
+            env_model=dotenv_value(layout.agent_dir, "MODEL_NAME"),
+        )
+    )
+    # 3. agent configuration: an agent callback that only sets an event action
+    report.extend(action_only_callback_findings(facts, adk_version=args.adk_version))
+    # 3. agent configuration: RetryConfig(exceptions=...) that is not a collection
+    report.extend(retry_exception_findings(facts, adk_version=args.adk_version))
+    # 4. tool contracts: a tool parameter that names the caller (heuristic)
+    report.extend(caller_id_param_findings(facts))
     # 9. eval readiness: three-argument results managers (in tests/ as a rule)
     report.extend(
         eval_results_manager_findings(project_python_files(layout), adk_version=args.adk_version)

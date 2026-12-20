@@ -15,7 +15,7 @@ Conversion preserves every query, expected tool call and reference answer. Ids
 come from the legacy `name` rather than a UUID, so the diff stays reviewable.
 `initial_session.events` are carried over as `session_input.events` and named in
 the notes: ADK 2.16.1 and older ignore them either way (the session starts
-empty, EVS126), main after 2.16.1 (`9101195ae`) seeds the session with them.
+empty, EVS126), 2.17.0 and later (`9101195ae`) seed the session with them.
 
     migrate_legacy.py old.test.json [--out new.evalset.json] [--eval-set-id id]
                       [--app-name app] [--dry-run] [--force]
@@ -111,7 +111,7 @@ def main(argv: list[str] | None = None) -> int:
         notes.append(
             f"carried `initial_session.events` over as `session_input.events` for "
             f"{', '.join(repr(name) for name in seeded)}: ADK 2.16.1 and older ignore them and "
-            "start the eval session empty (EVS126); main after 2.16.1 (`9101195ae`) seeds the "
+            "start the eval session empty (EVS126); 2.17.0 and later (`9101195ae`) seed the "
             "session with them"
         )
     if loaded.is_flat_legacy:

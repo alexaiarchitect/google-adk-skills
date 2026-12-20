@@ -114,7 +114,7 @@ instead of inventing capabilities.
 - **Seed a starting point, never the answer.** State named like the expected
   result (`ground_truth`, `expected_answer`) lets a case pass by reading it
   (`EVS125`, info). Earlier turns in `session_input.events` are ignored through
-  2.16.1, so the case starts empty (`EVS126`, warn): seed their state in
+  2.16.1 (read from 2.17.0), so the case starts empty (`EVS126`, warn): seed their state in
   `session_input.state` ([evalset-schema.md](references/evalset-schema.md),
   [trap-mocks.md](references/trap-mocks.md)).
 - **A gate that depends on arguments needs three cases**: allowed, asked, and

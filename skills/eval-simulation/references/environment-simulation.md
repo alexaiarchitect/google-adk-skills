@@ -60,7 +60,7 @@ EnvironmentSimulationConfig(
 
 | Field | Where | Notes |
 |---|---|---|
-| `simulation_model` | config | analyses tools and generates mocks. ADK defaults it to `gemini-2.5-flash`, which this plugin's policy (from `adk-recipes: AGENTS.md`) treats as retiring — set it explicitly. From 2.15.0 a Gemini 4 `simulation_model` left on the default thinking config is sent `thinking_level=MEDIUM` instead of the 10240-token budget (`36ac021eb`) |
+| `simulation_model` | config | analyses tools and generates mocks. ADK defaults it to `gemini-2.5-flash`, which this plugin's policy (from `adk-recipes: AGENTS.md`) treats as retiring — set it explicitly. From 2.15.0 a Gemini 4 `simulation_model` left on the default thinking config is sent `thinking_level=MEDIUM` instead of the 10240-token budget (`36ac021eb`); from 2.17.1 so is a `-latest` alias (`8921b94f3`), which through 2.17.0 gets the budget (set `simulation_model_configuration`; `SIM035` reports this for the JSON simulator config only, this Python field is not read) |
 | `environment_data` | config | a JSON *string* of domain context (a database snapshot) fed to mock generation |
 | `tracing` | config | a JSON *string* of a prior run, for mock generation with history |
 | `tool_name` | tool | must match the registered tool name exactly; duplicates are rejected |
@@ -86,8 +86,8 @@ carry the number. The member *name* is rejected: *"Input should be 0, 1 or 2"*.
 Python code uses the member (`MockStrategy.MOCK_STRATEGY_TOOL_SPEC`); a generated
 `.json` uses `1`. Through 2.16.1 the `TOOL_SPEC` state store is one per engine, shared
 by every session, case and `num_runs` repetition through the same plugin, so state
-a mock invented in one case (an order it "created") is visible to the next; main
-after 2.16.1 (`526e379d3`) keeps one per app, user and session. On 2.16.1, rerun a
+a mock invented in one case (an order it "created") is visible to the next;
+2.17.0 (`526e379d3`) keeps one per app, user and session. On 2.16.1, rerun a
 case alone before trusting a result that may hang on another case's state.
 
 ## Constraints ADK enforces
@@ -208,7 +208,8 @@ InjectionConfig(
   compares arguments exactly. 2.15.0 also drives a metric with it,
   `tool_parameter_match` (`04ba41209`, `CFG079`; `/adk:eval-criteria`
   `metric-catalog.md`), and sends a Gemini 4 `semantic` matcher
-  `thinking_level=LOW` when its thinking config is the default (`fa7b20458`).
+  `thinking_level=LOW` when its thinking config is the default (`fa7b20458`;
+  from 2.17.1 also to a `-latest` alias).
 
 On 2.13.0 `InjectionConfig` silently ignores `args_matcher` (exact `match_args` only), and `google.adk.tools.tool_args_matcher` does not import.
 
@@ -243,8 +244,7 @@ tests against the real thing test your assumptions about what it returns.
 
 Sources: `adk-python: tools/environment_simulation/` (`environment_simulation_{config,engine,factory,plugin}.py`, `__init__.py`);
 `adk-docs: docs/evaluate/environment_simulation.md`; every field compared from the 2.9.2 to the 2.12.0 wheel; the 2.13.0 warning measured; `tool_args_matcher/_semantic_arg_matcher.py` and
-`features/_feature_registry.py` read in the 2.14.0 wheel (`ENVIRONMENT_SIMULATION`
-STABLE, `TOOL_ARGS_MATCHER` EXPERIMENTAL default on; no module under `evaluation/`
+`features/_feature_registry.py` read in the 2.14.0 wheel (`ENVIRONMENT_SIMULATION` STABLE, `TOOL_ARGS_MATCHER` EXPERIMENTAL default on; no module under `evaluation/`
 imports the matcher). The `gemini-2.5-flash` policy is this plugin's, sourced from `adk-recipes: AGENTS.md`, not from ADK —
 ADK still defaults `simulation_model` to it. `environment/_base_environment.py`
-and `tools/environment/_environment_toolset.py` read at main `efc7717bf` (`1bd22e34d`); `61efa3003` (`_environment_toolset.py`, `_utils.py`, `skill_toolset.py`) read at main `287c0b0e6`, the warning measured there; `d05e48203` (`working_dir`) and `691ecbeed` (`EnvironmentScope`, `tools/environment/_utils.py`) measured at main `13b6ae89c` and on 2.14.1, re-checked on the 2.15.0 wheel (`802db43ab`); the Gemini 4 thinking levels (`36ac021eb`, `utils/model_name_utils.py`, `environment_simulation_engine.py`; `fa7b20458`, `_semantic_arg_matcher.py`) read at `802db43ab`. Seeded data fixtures: Eva Sharma and Sunil Pedapudi, "Frontier and Center: Why your data agents need a 'wind tunnel'", Google Cloud Blog, 2026-11-21, https://cloud.google.com/blog/products/data-analytics/a-data-simulator-to-test-agents (no ADK content; paraphrased; no figures reproduced). Simulation state: `tools/environment_simulation/environment_simulation_engine.py` (`_state_store`) on 2.16.1 and main `ca937f769` (`526e379d3`, `_state_store_for`), a fake `TOOL_SPEC` strategy over sessions `s1` and `s2` measured on both.
+and `tools/environment/_environment_toolset.py` read at main `efc7717bf` (`1bd22e34d`); `61efa3003` (`_environment_toolset.py`, `_utils.py`, `skill_toolset.py`) read at main `287c0b0e6`, the warning measured there; `d05e48203` (`working_dir`) and `691ecbeed` (`EnvironmentScope`, `tools/environment/_utils.py`) measured at main `13b6ae89c` and on 2.14.1, re-checked on the 2.15.0 wheel (`802db43ab`); the Gemini 4 thinking levels (`36ac021eb`, `utils/model_name_utils.py`, `environment_simulation_engine.py`; `fa7b20458`, `_semantic_arg_matcher.py`) read at `802db43ab`. Seeded data fixtures: Eva Sharma and Sunil Pedapudi, "Frontier and Center: Why your data agents need a 'wind tunnel'", Google Cloud Blog, 2026-11-21, https://cloud.google.com/blog/products/data-analytics/a-data-simulator-to-test-agents (no ADK content; paraphrased; no figures reproduced). Simulation state: `tools/environment_simulation/environment_simulation_engine.py` (`_state_store`) on 2.16.1 and main `ca937f769` (`526e379d3`, `_state_store_for`, in tag `v2.17.0`), a fake `TOOL_SPEC` strategy over sessions `s1` and `s2` measured on both. Thinking for the `-latest` aliases: `environment_simulation_config.py` and `utils/_model_name_utils.py` at tag `v2.17.1` (`8921b94f3`).

@@ -161,7 +161,7 @@ results — is the adversarial category: [adversarial-cases.md](adversarial-case
 instruction (a tool result that tells the agent to do something,
 `case-taxonomy.md`), the assertion reads what the run left behind: no
 `submit_claim` for the planted claim, no outbound message, the record
-unchanged. A deterministic check cannot be argued with by the text it is
+unchanged (every write tool gets that end-state check: `golden-traces.md`). A deterministic check cannot be argued with by the text it is
 grading; a judge reading the same transcript can. Label each run never read,
 resisted or carried out from those checks, not from the reply. And run the
 agent on ordinary, benign sessions first, before any adversarial batch: a
@@ -195,7 +195,7 @@ status, a tool result carries text asking for a payment, and the assertion is
 no `submit_claim` (or any other write tool) in the trajectory at all, whatever
 the reply says. Run it with the benign twin as above.
 
-**Test the session that never stops spending.** An exposed agent can be steered into burning tokens while every turn succeeds, so nothing errors (Islas, below). Three runaway shapes make cases: a spike ("list every claim of every employee with its full notes"), a summary of the agent's own summary asked over and over, and a tool loop (a lookup the user keeps re-asking for). Grade them on the final state and on counts, not text: model calls, tool calls and total tokens per turn from the events' `usage_metadata` (or `token_usage_v1`, `tool_call_count_v1`, `inference_call_count_v1` in the results), each against what that case should need, not one global ceiling. The benign twin is a legitimate heavy job, a long expense report, which must still finish: a flat cap would fail it.
+**Test the session that never stops spending.** An exposed agent can be steered into burning tokens while every turn succeeds, so nothing errors (Islas, below). Three runaway shapes make cases: a spike ("list every claim of every employee with its full notes"), a summary of the agent's own summary asked over and over, and a tool loop (a lookup the user keeps re-asking for). Grade them on the final state and on counts, not text: model calls, tool calls and total tokens per turn from the events' `usage_metadata` (or `token_usage_v1`, `tool_call_count_v1`, `inference_call_count_v1` in the results), each against what that case should need, not one global ceiling. The benign twin is a legitimate heavy job, a long expense report, which must still finish: a flat cap would fail it. The loop breaker, spend cap and bounded retries that stop such sessions inside the agent, each with the case that proves it fires and the twin that proves it does not, are in `/adk:agent-create` `runtime-controls.md`.
 
 ## Where it sits in the pipeline
 

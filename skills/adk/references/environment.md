@@ -60,30 +60,31 @@ services, Workload Identity in CI, and per-project quota and billing.
 Evaluation lives behind an extra:
 
 ```bash
-pip install "google-adk[eval]==2.16.*"     # the target (2.16.1 today); 2.9 stays compatible
+pip install "google-adk[eval]==2.17.*"     # the target (2.17.1 today); 2.9 stays compatible
 ```
 
-2.16.1 (2026-12-10, `cac3311a4`) is the current release: 2.16.0 plus three fixes
-(Gemini 4 Live models take the Gemini 3 Live path; `GoogleApiToolset` and
-`RestApiTool` reload a rotated mTLS certificate and service-account token), with
-nothing in `evaluation/`, `cli/`, `workflow/` or `plugins/` changed. 2.16.0
-(2026-12-03, `90c839560`) carries every fix the pages tracked as main after
-2.15.1: frozen `Workflow.retry_config` (`AGT091`), judge labels read
-case-insensitively by `final_response_match_v2` (`CFG080` for older runners), the
-pytest detail-table fix (`ENV016`), `GroundingPlugin`, the grid-search optimizer.
+2.17.1 (2026-12-17, `a30fa28f4`) is the current release: 2.17.0 plus the unnumbered
+`-latest` aliases counted as current Gemini (`8921b94f3`: `AGT099`, `SIM035`) and a
+session id header for LiteLLM proxy models. 2.17.0 (2026-12-17, `afe0a2529`) carries
+every fix tracked as main after 2.16.1 (`AGT092`-`AGT095`, `AGT097`, `EVS126`);
+`adk eval --help` is unchanged and result files load both ways between 2.16.1 and
+2.17.1. 2.16.1 (2026-12-10, `cac3311a4`): Gemini 4 Live routing, mTLS and token
+reloads, nothing in `evaluation/`, `cli/`, `workflow/` or `plugins/`. 2.16.0
+(2026-12-03, `90c839560`): frozen `Workflow.retry_config` (`AGT091`), judge labels
+read case-insensitively by `final_response_match_v2` (`CFG080` for older runners),
+the pytest detail-table fix (`ENV016`), `GroundingPlugin`, the grid-search optimizer.
 2.15.1 (2026-11-24, `4798b7fe4`) was a four-fix patch on 2.15.0: Claude sampling
 settings (`AGT090`), dynamic-instruction routing limited to models that handle it,
 the streamed `RemoteA2aAgent` persistence reverted, malformed Apigee tool calls
 reported as `MALFORMED_FUNCTION_CALL`. 2.15.0 (2026-11-19, `802db43ab`) carried
 every main fix cited before it (pass@k criteria, `tool_parameter_match`, the
 trajectory and per-turn rubric fixes). 2.14.1 (2026-11-12) added only an Agent
-Engine tracing fix (`87e53990a`). Notes marked "main after 2.16.1" are not released.
-2.15.1 pins `google-genai>=2.34,<3`; 2.16.0 (`163bfc068`) and 2.16.1 allow `<4`,
-yet `google-adk[eval]==2.16.*` still resolves google-genai 2.34.x, because the
-extra's `google-cloud-aiplatform` (2.11.0 and 2.12.0) caps it below 3; only an
+Engine tracing fix (`87e53990a`). Notes marked "main after 2.17.1" are not released.
+2.15.1 pins `google-genai>=2.34,<3`; 2.16.0 (`163bfc068`) through 2.17.1 allow `<4`,
+yet `google-adk[eval]==2.17.*` still resolves google-genai 2.34.x, because the
+extra's `google-cloud-aiplatform` (2.11.0 through 2.13.0) caps it below 3; only an
 install without the extra takes 3.x. `anthropic` is in no `eval` install: a Claude
-agent needs it added (a fresh install gets 2.x, `/adk:agent-review`
-`model-policy.md`).
+agent needs it added (a fresh install gets 2.x, `/adk:agent-review` `model-policy.md`).
 
 **tabulate for the pytest path (`ENV016`).** The `eval` extra asks only for
 `tabulate>=0.9`. With 0.9.x pinned or locked, `AgentEvaluator`'s detail table
@@ -154,7 +155,7 @@ Scripts that need ADK resolve a runner in this order:
 1. **`$ADK_PYTHON`** — an explicit interpreter path. Set this when you know best.
 2. **A virtualenv at or above the agent** — `.venv/bin/python`, `venv/bin/python`.
 3. **The interpreter that owns an `adk` on `PATH`**.
-4. **`uv run --with "google-adk[eval]==2.16.*" python`** — installs into a
+4. **`uv run --with "google-adk[eval]==2.17.*" python`** — installs into a
    throwaway environment. Needs `uv` (`brew install uv`).
 
 If none resolve, do not guess: report it and give the fix.
@@ -164,15 +165,15 @@ If none resolve, do not guess: report it and give the fix.
 python3 -c "import google.adk; print(google.adk.version.__version__)"
 
 # a project venv, when uv is unavailable
-python3 -m venv .venv && .venv/bin/pip install "google-adk[eval]==2.16.*"
+python3 -m venv .venv && .venv/bin/pip install "google-adk[eval]==2.17.*"
 ADK_PYTHON=.venv/bin/python python3 <script>
 ```
 
 A candidate found by path alone is reported as **unverified** until ADK has
 actually been imported with it. Treat unverified as unknown. A git-main install
-reports `2.16.1` too (main's `version.py` was merged back from the release), and
-the checks then treat it as 2.16.1, warning about bugs main has already fixed. Ask
-which build it is before reading a "main after 2.16.1" note as present, and pass
+reports `2.17.1` too (main's `version.py` was merged back from the release), and
+the checks then treat it as 2.17.1, warning about bugs main has already fixed. Ask
+which build it is before reading a "main after 2.17.1" note as present, and pass
 `--adk-version main` to the checks for a main build.
 
 ## Eval result storage
@@ -232,10 +233,8 @@ Sources: `adk-python: cli/utils/envs.py`, `evaluation/vertex_ai_eval_facade.py`
 on 2.9.2, 2.13.0 and 2.14.0) and `cli/cli_create.py` (`3655990f6`, `adk create`
 measured on 2.13.0 and 2.14.0); `utils/feature_decorator.py`, `utils/env_utils.py`,
 `features/_feature_registry.py` (48 `@experimental` decorations counted on 2.14.0,
-121 on 2.13.0; `799fc94`); the 2.14.0 wheel's `METADATA` (extras); `adk-recipes: core/python/adk-voice-agent/docs/evals.md`
-(`584a7e634`);
-`adk-docs: docs/evaluate/criteria.md`, `docs/get-started/*`;
-A2A and YAML warnings: `a2a/experimental.py` measured on 2.9.2, 2.13.0 and
+121 on 2.13.0; `799fc94`); the 2.14.0 wheel's `METADATA` (extras); `adk-recipes: core/python/adk-voice-agent/docs/evals.md` (`584a7e634`);
+`adk-docs: docs/evaluate/criteria.md`, `docs/get-started/*`; A2A and YAML warnings: `a2a/experimental.py` measured on 2.9.2, 2.13.0 and
 2.14.0 (on instantiation, silenced by the variable through 2.13.0, absent on 2.14.0;
 `95d4a5660`). Startup: `1754b3eeb` (in `v2.12.0`), module loading measured on 2.9.2
 and 2.13.0 after `from google.adk import Agent, Runner`; Weale, Yang and Biernat,
@@ -247,4 +246,4 @@ https://developers.googleblog.com/optimizing-a-200000-line-python-codebase-overn
 `adk-docs: docs/api-reference/cli/` (`2af9bb10d`, the `agent_engine` default),
 `docs/integrations/bigquery.md` and `gke-code-executor.md` (`ba6f5f826`; the shim warning measured on 2.9.2 and 2.14.0).
 Session hosting: Drake Williams and Ivan Nardini, "Agents are sessions, not requests: size GKE node pools for AI agent sessions", Google Developers Blog, 2026-11-16, https://developers.googleblog.com/agents-are-sessions-not-requests-size-gke-node-pools-for-ai-agent-sessions/ (no ADK content; credited for the measurement advice; paraphrased, no figures reproduced).
-2.14.1: `git diff v2.14.0 v2.14.1 -- src` (tag `ae1265b13`) touches only `cli/api_server.py` (`87e53990a`) and `version.py`. 2.15.0: tag `v2.15.0` = `802db43ab`, forked from main at `ecc6b6e01`; main then read at `2b90353cd`. 2.15.1: tag `v2.15.1` = `4798b7fe4` (2026-11-24), `v2.15.0` plus `debf43da4`, `347dca6b2`, `c4bdc846f`, `6a4ba6adf` and the release commit, on the branch that forks at `ecc6b6e01`, merged back by `4e3aff79a`; main read at `bee78e7ce` and again at `a7a1f24f5` (2026-12-01, no new tag), whose `version.py` reads 2.15.1; `pyproject.toml` pins at both (`163bfc068`); `anthropic` only in the `all`, `extensions` and `test` extras. `ENV016`: `evaluation/agent_evaluator.py` `_print_details`, the `tabulate>=0.9` extras pin at `v2.15.1`, tabulate 0.9.0 and 0.10.0 measured on 2.9.2 and 2.11.0-2.15.1 and main `a7a1f24f5` (`0cbbe7ca4`). Agent Builder removal: `cli/built_in_agents/`, `cli/api_server.py` (`e2a21ac23`) and `cli/dev_server.py` (`c890aa317`; the `ModuleNotFoundError` measured on 2.15.0, the import on 2.14.1); `adk-docs: docs/visual-builder/index.md` (`1fb25c4db`). 2.16.0: tag `v2.16.0` = `90c839560` (2026-12-03), 75 commits after `v2.15.1`, forked from main at `5697bbd80`; main read at `b454d287d` (12 commits after the fork) and again at `edf3caa80` (2026-12-08, 49 after it, no new tag), `version.py` 2.16.0 at both; `pyproject.toml` at the tag (`google-genai>=2.34,<4`); `pip install "google-adk[eval]==2.16.0"` measured to resolve google-genai 2.34.0 (`google-cloud-aiplatform` 2.11.0 requires `<3.0.0`), and the 2.16.0 runner probed with `detail_table_fixed` true. 2.16.1: tag `v2.16.1` = `cac3311a4` (2026-12-09), `v2.16.0` plus `3e4a6a732`, `2cd85304c`, `7296be460`, same fork point; `git diff v2.16.0 v2.16.1` empty under `evaluation/`, `cli/`, `workflow/`, `plugins/`; main read at `ca937f769` and `328df69ee` (2026-12-15, no new tag), `version.py` 2.16.1; `pip install "google-adk[eval]==2.16.1"` measured to resolve google-genai 2.34.0 with `google-cloud-aiplatform` 2.12.0 (still `<3.0.0`), tabulate 0.10.0, and the runner probed as 2.16.1 with `detail_table_fixed` true.
+2.14.1: `git diff v2.14.0 v2.14.1 -- src` (tag `ae1265b13`) touches only `cli/api_server.py` (`87e53990a`) and `version.py`. 2.15.0: tag `v2.15.0` = `802db43ab`, forked from main at `ecc6b6e01`; main then read at `2b90353cd`. 2.15.1: tag `v2.15.1` = `4798b7fe4` (2026-11-24), `v2.15.0` plus `debf43da4`, `347dca6b2`, `c4bdc846f`, `6a4ba6adf` and the release commit, on the branch that forks at `ecc6b6e01`, merged back by `4e3aff79a`; main read at `bee78e7ce` and again at `a7a1f24f5` (2026-12-01, no new tag), whose `version.py` reads 2.15.1; `pyproject.toml` pins at both (`163bfc068`); `anthropic` only in the `all`, `extensions` and `test` extras. `ENV016`: `evaluation/agent_evaluator.py` `_print_details`, the `tabulate>=0.9` extras pin at `v2.15.1`, tabulate 0.9.0 and 0.10.0 measured on 2.9.2 and 2.11.0-2.15.1 and main `a7a1f24f5` (`0cbbe7ca4`). Agent Builder removal: `cli/built_in_agents/`, `cli/api_server.py` (`e2a21ac23`) and `cli/dev_server.py` (`c890aa317`; the `ModuleNotFoundError` measured on 2.15.0, the import on 2.14.1); `adk-docs: docs/visual-builder/index.md` (`1fb25c4db`). 2.16.0: tag `v2.16.0` = `90c839560` (2026-12-03), 75 commits after `v2.15.1`, forked from main at `5697bbd80`; main read at `b454d287d` (12 commits after the fork) and again at `edf3caa80` (2026-12-08, 49 after it, no new tag), `version.py` 2.16.0 at both; `pyproject.toml` at the tag (`google-genai>=2.34,<4`); `pip install "google-adk[eval]==2.16.0"` measured to resolve google-genai 2.34.0 (`google-cloud-aiplatform` 2.11.0 requires `<3.0.0`), and the 2.16.0 runner probed with `detail_table_fixed` true. 2.16.1: tag `v2.16.1` = `cac3311a4` (2026-12-09), `v2.16.0` plus `3e4a6a732`, `2cd85304c`, `7296be460`, same fork point; `git diff v2.16.0 v2.16.1` empty under `evaluation/`, `cli/`, `workflow/`, `plugins/`; main read at `ca937f769` and `328df69ee` (2026-12-15), `version.py` 2.16.1; `pip install "google-adk[eval]==2.16.1"` measured to resolve google-genai 2.34.0 with `google-cloud-aiplatform` 2.12.0 (still `<3.0.0`), tabulate 0.10.0, and the runner probed as 2.16.1 with `detail_table_fixed` true. 2.17.0: tag `v2.17.0` = `afe0a2529` (2026-12-16), main up to the fork `a293753e4` plus four cherry-picks; 2.17.1: tag `v2.17.1` = `a30fa28f4`, `v2.17.0` plus `8921b94f3` and `012496b02`; main read at `0a39bd4e6` (2026-12-18), `version.py` 2.17.1; `pip install "google-adk[eval]==2.17.1"` measured to resolve google-genai 2.34.0 with `google-cloud-aiplatform` 2.13.0 (still `<3.0.0`), tabulate 0.10.0, the runner probed as 2.17.1 with `detail_table_fixed` true, and `adk eval --help` byte-identical to 2.16.1.

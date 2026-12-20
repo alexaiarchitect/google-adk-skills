@@ -134,20 +134,24 @@ graph read `nodeInfo.path` in traces; a node may set its output once.
   every release through 2.14.1 refuses it at construction (`AGT085`); `parallel_worker=True`
   alone is fine, and `@node(parallel_worker=True, max_parallel_workers=N)` caps a
   function node since 2.4.0.
-- **Target ADK 2.16 (`google-adk[eval]>=2.16,<3`).** On 2.13.0 an `AgentTool`'s
-  `load_memory` searches a fresh, empty store (`AGT082`); 2.14.0 shares the
-  parent's ([context-engineering.md](references/context-engineering.md)). From
-  2.16.0 `Workflow.retry_config` is frozen: pass it to `Workflow(...)`, never
-  assign it afterwards (`AGT091`, [workflow-graphs.md](references/workflow-graphs.md)).
-  Build a `Workflow` with `edges=`, not `graph=` (`AGT093`), and list
-  `MultimodalToolResultsPlugin` after every other plugin (`AGT092`,
-  [app-and-plugins.md](references/app-and-plugins.md)). Give a function node its
-  `auth_config` where the function becomes a node, not through `node()` around
-  something already a node: 2.16.1 drops it there without an error (`AGT095`).
+- **Target ADK 2.17 (`google-adk[eval]>=2.17.1,<3`).** 2.14.0 shares the parent's
+  memory with an `AgentTool` (`AGT082`). Pass `Workflow.retry_config` to
+  `Workflow(...)`, never assign it (`AGT091`), and give `RetryConfig(exceptions=)`
+  a list, not a string or a bare class (`AGT101`,
+  [workflow-graphs.md](references/workflow-graphs.md)); build with `edges=`
+  (`AGT093`); list `MultimodalToolResultsPlugin` last (`AGT092`); put a node's
+  `auth_config` where the function becomes a node (`AGT095`; 2.16.1 drops it).
+  A search tool beside sub-agents it can transfer to needs 2.17.1 on a `-latest`
+  alias, or `bypass_multi_tools_limit=True` (`AGT099`).
+- **Limits go in callbacks, not the instruction.** Loop breakers, spend caps and
+  bounded retries live in code and get their own eval case; an agent callback
+  that only sets `escalate` is dropped through 2.17.1 (`AGT100`); a tool takes
+  the caller's identity from `tool_context`, not an argument (`AGT102`;
+  [runtime-controls.md](references/runtime-controls.md)).
 - **A routing or gating decision is a classifier, evaluated on its own.**
   `OpenAIDecisionsClassifier` and `TypesafeClassifier` come from
   `google.adk.integrations.*`, not `labs.classifiers` (`AGT096`); several
-  questions per node and Vertex AI are main-only (`AGT097`); a gate whose
+  questions per node and Vertex AI need 2.17.0 (`AGT097`); a gate whose
   classifier fails must ask, not run (`AGT098`, info). Label a set of decisions
   for each one ([workflow-graphs.md](references/workflow-graphs.md)).
 - **An `Enum`-typed tool parameter receives the member from 2.14.0.** Compare
@@ -167,6 +171,7 @@ graph read `nodeInfo.path` in traces; a node may set its output once.
 | Why each structural choice makes an agent evaluable; `Enum` arguments from 2.14.0 | [eval-ready-architecture.md](references/eval-ready-architecture.md) |
 | Writing the instruction so its branches are testable | [instruction-design.md](references/instruction-design.md) |
 | App, plugins, callbacks and where guardrails belong; BigQuery eval views; deferred capacity | [app-and-plugins.md](references/app-and-plugins.md) |
+| Runtime controls: loop breaker, spend cap, bounded retries, identity from `tool_context`, and the eval case for each | [runtime-controls.md](references/runtime-controls.md) |
 | State, memory and what persists | [state-and-memory.md](references/state-and-memory.md) |
 | Workflow graphs: nodes, edges, joins, human input, remote A2A steps, classifier routing, testing them | [workflow-graphs.md](references/workflow-graphs.md) |
 | Live and voice agents: streaming and non-blocking tools, `stop_streaming`, barge-in, scheduling | [live-agents.md](references/live-agents.md) |

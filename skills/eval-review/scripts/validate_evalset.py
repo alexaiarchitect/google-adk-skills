@@ -24,7 +24,7 @@ below or when the version is unknown. A multi-turn case whose invocations carry
 different rubric lists (case-level plus the invocation's own, kept by `type` the
 way the judge keeps them) is EVS121: a warning through 2.14.1, since the judge
 then drops an earlier turn's verdicts; info from 2.15.0 (`e4f6c3a9c`), on
-`main`, or when the version is unknown (the 2.16 target). With a config, only the rubric types its rubric-based metrics
+`main`, or when the version is unknown (the 2.17 target). With a config, only the rubric types its rubric-based metrics
 read count. Invocation rubrics get the same shape checks as case-level ones
 (EVS080-085), and a `rubric_id` repeated across the case/invocation merge is
 EVS122.
@@ -41,8 +41,8 @@ EVS125 (info, a heuristic): `session_input.state` seeds keys named like the
 answer (`ground_truth`, `answer_key`, `expected_answer`, `gold_label`, ...; whole
 name tokens, any case, nested keys too), which the agent can read. EVS126: a case
 seeds `session_input.events` (legacy `initial_session.events`): a warning through
-2.16.1 or unprobed, where ADK ignores the field and the session starts empty; an
-info from 2.16.2 or on `main` (`9101195ae`), which seeds the session with them.
+2.16.1, where ADK ignores the field and the session starts empty; an info from
+2.17.0, on `main` or unprobed (`9101195ae`), which seeds the session with them.
 
 Exit codes: 0 clean, 1 findings, 2 bad target.
 """

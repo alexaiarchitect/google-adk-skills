@@ -807,8 +807,8 @@ DROPPED_CLIENT_CALLS = ("adk_request_confirmation", "adk_request_credential")
 CLIENT_CALLS_FIX = "825a3747e"
 NONE_ARGS_FIX = "6e448cf59"
 #: The first release that carries `6e448cf59` and `825a3747e`. 2.14.1 does not
-#: (it ships only `87e53990a`). Main's version.py reads 2.16.1, and an
-#: unprobed runner is the 2.16 target, so both take the fixed branch
+#: (it ships only `87e53990a`). Main's version.py reads 2.17.1, and an
+#: unprobed runner is the 2.17 target, so both take the fixed branch
 #: (`unprobed=True`, the way the 2.14.0 fixes moved with the 2.14 target).
 TRAJECTORY_FIXES_SINCE = "2.15.0"
 _SRC_NONE_ARGS = (
@@ -838,7 +838,7 @@ def _runner_words(adk_version: str | None) -> str:
     return (
         f"runner {adk_version}"
         if adk_version is not None
-        else "runner not probed, so written for the 2.16 target"
+        else "runner not probed, so written for the 2.17 target"
     )
 
 
@@ -951,7 +951,7 @@ def _check_confirmation_calls(
     through 2.14.1 and is ignored after. (b) An invocation that expects a
     confirmation-gated tool without the framework call is a warning through
     2.14.1 when the built-in metric scores it with EXACT, else an info
-    (2.15.0 and later, unparsable or unprobed: the 2.16 target).
+    (2.15.0 and later, unparsable or unprobed: the 2.17 target).
     """
     gated = set(confirmation_tools or ())
     for turn, invocation in enumerate(iter_invocations(case)):
@@ -1416,7 +1416,7 @@ def _check_invocation_rubrics(
         lost = sorted(lists[first] - lists[last])
         from .env import runner_at_least  # local import: keeps this module light
 
-        # Broken through 2.14.1, fixed in 2.15.0. Unprobed is the 2.16 target,
+        # Broken through 2.14.1, fixed in 2.15.0. Unprobed is the 2.17 target,
         # so it takes the fixed branch (as the 2.14.0 fixes did under the 2.14
         # target); an unparsable version (`main`) is taken as newer too.
         newer = runner_at_least(adk_version, "2.15.0", unprobed=True)
@@ -1433,7 +1433,7 @@ def _check_invocation_rubrics(
                 "evalset",
                 f"invocations carry different {rubric_type} rubric lists{detail}: 2.15.0 and "
                 f"later (`{PER_INVOCATION_RUBRICS_FIX}`) score each invocation against its "
-                f"own list (runner {adk_version or 'not probed, so written for the 2.16 target'}); "
+                f"own list (runner {adk_version or 'not probed, so written for the 2.17 target'}); "
                 "2.14.1 and earlier drop an earlier turn's verdicts",
                 path=path,
                 locator=locator,
@@ -1611,16 +1611,16 @@ def _check_answer_key_state(case: dict[str, Any], index: int, report: GapReport,
     )
 
 
-#: `SessionInput.events` (main after 2.16.1): events that seed the eval session.
+#: `SessionInput.events` (2.17.0): events that seed the eval session.
 SESSION_EVENTS_COMMIT = "9101195ae"
-#: Main after 2.16.1 still reads 2.16.1 in version.py, so the first release that can
-#: carry it is 2.16.2; `main` (unparsable) counts as having it.
-SESSION_EVENTS_SINCE = "2.16.2"
+#: Fixed in 2.17.0 (2026-12-17); an unprobed runner (the 2.17 target) and `main`
+#: (unparsable) count as having it.
+SESSION_EVENTS_SINCE = "2.17.0"
 _SRC_SESSION_EVENTS = (
     "adk-python v2.16.1: evaluation/eval_case.py (SessionInput: app_name, user_id, "
     "session_id, state; extra keys kept and ignored), evaluation/evaluation_generator.py "
     "(_get_or_create_eval_session), evaluation/local_eval_sets_manager.py (legacy loader); "
-    "9101195ae (main after 2.16.1); measured on 2.9.2, 2.14.1, 2.16.1 and main"
+    "9101195ae (2.17.0); measured on 2.9.2, 2.14.1, 2.16.1, 2.17.1 and main"
 )
 
 
@@ -1634,10 +1634,10 @@ def _check_session_events(
     legacy: bool = False,
 ) -> None:
     """EVS126: a case seeds its session with `session_input.events` (legacy
-    `initial_session.events`). Through 2.16.1 and unprobed (warn) ADK keeps the
-    key as an unknown extra and ignores it, and the legacy loader drops it, so
-    the session starts empty. From 2.16.2 or on `main` (info) `9101195ae`
-    appends them to the eval session."""
+    `initial_session.events`). Through 2.16.1 (warn) ADK keeps the key as an
+    unknown extra and ignores it, and the legacy loader drops it, so the session
+    starts empty. From 2.17.0, on `main` or unprobed (info) `9101195ae` appends
+    them to the eval session."""
     from .env import runner_at_least  # local import: keeps this module light
 
     session_input = case.get("session_input")
@@ -1652,18 +1652,18 @@ def _check_session_events(
         field_name = "session_input.events"
         locator = f"eval_cases[{index}]" + (f" ({eval_id})" if isinstance(eval_id, str) else "")
     count = f"{len(events)} event{'s' if len(events) != 1 else ''}"
-    runner = adk_version or "not probed, so written for the 2.16 target"
-    if runner_at_least(adk_version, SESSION_EVENTS_SINCE, unprobed=False):
+    runner = adk_version or "not probed, so written for the 2.17 target"
+    if runner_at_least(adk_version, SESSION_EVENTS_SINCE, unprobed=True):
         severity = "info"
         message = (
             f"`{field_name}` seeds the eval session with {count} (`{SESSION_EVENTS_COMMIT}`, "
-            "main after 2.16.1): they are appended as restored events, `partial` ones are "
+            "ADK 2.17.0): they are appended as restored events, `partial` ones are "
             "dropped, and nothing is seeded when a pinned `session_id` names a session that "
             "already exists. ADK 2.16.1 and older ignore the field and start from an empty "
             f"session (runner {runner})"
         )
         fix = (
-            "keep the case on a runner newer than 2.16.1; to run it on 2.16.1 as well, seed the "
+            "keep the case on 2.17.0 or later; to run it on 2.16.1 as well, seed the "
             "state the events leave behind through `session_input.state`"
         )
     else:
@@ -1677,12 +1677,12 @@ def _check_session_events(
             f"`{field_name}` holds {count}, and through ADK 2.16.1 {ignored} without an error: "
             "the eval session starts empty, without those earlier turns or the state their "
             "`state_delta` would set, so the case tests a fresh conversation. "
-            f"`{SESSION_EVENTS_COMMIT}` (main after 2.16.1) seeds them (runner {runner})"
+            f"`{SESSION_EVENTS_COMMIT}` (ADK 2.17.0) seeds them (runner {runner})"
         )
         fix = (
             "through 2.16.1 put the state the events would leave in `session_input.state`, or "
             "replay the earlier turns as invocations in `conversation`; keep `events` only for a "
-            "runner newer than 2.16.1"
+            "runner on 2.17.0 or later"
         )
     report.add(
         "EVS126",
@@ -2337,7 +2337,7 @@ def migrate_legacy(
             "user_id": initial.get("user_id") or user_id,
             "state": initial.get("state") or {},
         }
-        # Seeded events are kept (main after 2.16.1 reads them as
+        # Seeded events are kept (2.17.0 and later read them as
         # `session_input.events`, `9101195ae`; 2.16.1 and older ignore them either
         # way): dropping them would lose the case's earlier turns without a word.
         events = initial.get("events")

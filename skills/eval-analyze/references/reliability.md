@@ -174,6 +174,35 @@ folding them into misses understates the detector and dropping them overstates
 it. False alarms come from the benign baseline runs, per agent, because they
 move with the tools each agent uses every day.
 
+## Comparing two versions of an agent
+
+Before ranking a candidate against the current agent, run the **unchanged** agent
+several times on the same cases and look at the spread of its pass rate. That
+spread is the noise floor: a gain smaller than it cannot be told from luck, so
+one run per side ranks nothing, and a search (by hand or automated) that keeps
+the best of many single runs mostly keeps noise (Nawalgaria et al., below).
+Then, for the comparison itself:
+
+- **Same cases, same harness.** Record which revision of the evalset each run
+  used (its commit, or a hash of the case ids and contents) and compare only runs
+  on the same one; `compare_runs.py` lists cases present in one run only, and a
+  score from a different case set is a different measurement (Melnyk, Tang and
+  Zheng, below). Keep the config, judge and ADK version fixed across both sides.
+- **Efficiency among correct runs only.** A version that answers fast and wrong
+  looks cheaper. Compare tokens, tool calls and model calls per case on the cases
+  both versions pass; `compare_runs.py`'s cost lines average over every case, so
+  read the per-case counts (`summarize_results.py --eval-id`) for that claim.
+- **Counters that say how the score moved**, next to the pass rate, all read from
+  the trajectory: turns where the agent called no tool at all, cases answered
+  without the tool that produces the answer ever running (a query, a lookup),
+  and cases solved on the first call of that tool. A retry after an error or an
+  empty result is recovery, not waste; count the calls beyond it.
+- **A paired test before claiming a gain.** Each case is a pair of outcomes, so
+  test the pairs: for pass/fail, count the cases that flipped each way and apply
+  McNemar's test (or an exact binomial test on the flips); for scores, a paired
+  sign or permutation test. With few flipped cases, no claim (Bodapati et al.,
+  below).
+
 ## After a fix
 
 Re-run the same number of times and compare. One green run after a change proves
@@ -199,4 +228,20 @@ scores on benchmarks we didn't write", Google Developers Blog, 2026-11-12,
 https://developers.googleblog.com/how-agent-anomaly-detection-scores-on-benchmarks-we-didnt-write/
 (paraphrased; no figures reproduced; the article reports its rates without the
 no-result sessions and gives the effect of counting them as misses; this page
-keeps them apart).
+keeps them apart). Comparing versions: noise of the unchanged agent first,
+Anant Nawalgaria, Sri Gourisetti, Douglas Gebert, Ashish Chauhan, George Rooney,
+David Stone, Juan Bustos and Ivan Nardini, "Self evolving AI in practice: Six
+emerging enterprise patterns", Google Developers Blog, 2026-12-18,
+https://developers.googleblog.com/self-evolving-ai-in-practice-six-emerging-enterprise-patterns/;
+pinned case-set revisions, Dima Melnyk, Jonah Tang and Bo Zheng, "Evaluating
+sandbox agents with Harbor on Gemini platform", Google Developers Blog,
+2026-12-16, https://developers.googleblog.com/evaluating-sandbox-agents-with-harbor-on-gemini-platform/;
+efficiency among correct runs, behaviour counters and paired tests, Sravan
+Bodapati, Shashwat Singh Jamwal, Ganesh Kumar Gella, Tianshu Bao, Weiren Yu and
+Shadi Noghabi, "Thinking Less, Answering Faster: RL Fine-Tuning Gemma 4 for
+BigQuery Conversational Analytics with Tunix on TPUs", Google Developers Blog,
+2026-12-18,
+https://developers.googleblog.com/thinking-less-answering-faster-rl-fine-tuning-gemma-4-for-bigquery-conversational-analytics-with-tunix-on-tpus/
+(a training post, no ADK content; the comparison practices only). All three
+paraphrased, no phrase quoted, no figures reproduced; the statistical tests named
+here are this plugin's choice.

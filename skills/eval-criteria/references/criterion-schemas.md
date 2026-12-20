@@ -167,7 +167,7 @@ four at a time.
 | `parallelism` | integer ≥ 1 | eval cases at once (inference and scoring); `adk eval --parallelism` or `AgentEvaluator.evaluate(parallelism=)` overrides it; unset → 4. Unrelated to `parallelism_limit`. `0` fails the load: `Input should be greater than or equal to 1` (`CFG077`) |
 | `num_runs` | integer ≥ 1 | runs per case; `adk eval --num_runs` overrides it; unset → 1 |
 | `max_crashed_runs` | integer ≥ 0 (0) | runs allowed to crash before the case fails |
-| `cross_run_scoring` | method name | combines each metric's per-run scores: `mean_over_invocations` (default), `mean_of_runs`, `min_over_runs` (the worst run; through 2.16.1 an efficiency metric, which has no threshold to give it a direction, keeps its lowest value, the best run, while main after 2.16.1, `5d9f3dfc2`, keeps the highest), or a `custom_methods` name |
+| `cross_run_scoring` | method name | combines each metric's per-run scores: `mean_over_invocations` (default), `mean_of_runs`, `min_over_runs` (the worst run; through 2.16.1 an efficiency metric, which has no threshold to give it a direction, keeps its lowest value, the best run, while 2.17.0, `5d9f3dfc2`, keeps the highest), or a `custom_methods` name |
 | `cross_run_scoring_by_metric` | `{metric: method}` | per-metric override; every key must also be in `criteria` |
 | `cross_run_criteria` | list of rules | verdicts over the runs (next table) |
 | `custom_methods` | `{name: {code_config, uses_scores}}` | your own combining or counting methods |
@@ -211,7 +211,8 @@ criterion does, so `tool_trajectory_avg_score` still compares arguments exactly;
 2.15.0 adds `tool_parameter_match` (`04ba41209`), which scores arguments with it.
 Its `semantic` matcher, left on its default thinking config, sends
 `thinking_level=LOW` to a Gemini 4 model instead of the 512-token budget
-(`fa7b20458`, 2.15.0); other models keep the budget, a config you set is untouched. Four scores
+(`fa7b20458`, 2.15.0), and from 2.17.1 to the unnumbered `-latest` aliases too (`8921b94f3`;
+through 2.17.0 they get the budget: `SIM035`, info); other models keep the budget, a config you set is untouched. Four scores
 change in 2.14.0 without a shape change (`token_usage_v1`, `response_match_score`,
 `final_response_match_v2`, the multi-turn trajectory judge), and an unanswered
 rubric leaves its sample unscored (`d1f2add4f`): `metric-catalog.md`.
@@ -238,4 +239,4 @@ pass^k, "ignore these keys for now");
 `adk-docs: docs/evaluate/criteria.md`, `docs/evaluate/custom_metrics.md`.
 Judge-label parsing: `evaluation/final_response_match_v2.py` (`f9c5331fb`, in 2.16.0), measured on the 2.15.1 and 2.16.0 wheels.
 The `gemini-2.5-flash` judgement is this plugin's policy, from
-`adk-recipes: AGENTS.md`. `min_over_runs` on an efficiency metric: `evaluation/_eval_case_result_multi_run_aggregator.py` and `_efficiency_evaluators.py`, three `token_usage_v1` runs measured on 2.16.1 (the lowest kept) and main `ca937f769` (`5d9f3dfc2`, the highest).
+`adk-recipes: AGENTS.md`. `min_over_runs` on an efficiency metric: `evaluation/_eval_case_result_multi_run_aggregator.py` and `_efficiency_evaluators.py`, three `token_usage_v1` runs measured on 2.16.1 (the lowest kept) and main `ca937f769` (`5d9f3dfc2`, the highest; in tag `v2.17.0`). The matcher's thinking config for `gemini-flash-latest` measured on 2.16.1, 2.17.0 (budget 512) and 2.17.1 (`LOW`).

@@ -27,10 +27,17 @@ info when the agent project calls `register_arg_matcher`), and IN_ORDER, the
 default, is an info. `final_response_match_v2` on a probed or given runner
 through 2.15.1 (CFG080, info) discards judge samples whose label is capitalised
 or several words ("Valid", "partially valid"); 2.16.0 (`f9c5331fb`) reads them,
-and `main` or an unprobed runner stays silent.
+and `main` or an unprobed runner stays silent. `rubric_based_final_response_quality_v1`
+with an agent whose `before_agent_callback` can return content (CFG081, info,
+needs the agent directory): from 2.10.0 through 2.17.1 and unprobed, the cases
+that callback answers come back NOT_EVALUATED; `e75abd740` (main after 2.17.1)
+scores them. A user simulator or `semantic` argument-matcher `model` that is an
+unnumbered Gemini alias (`gemini-flash-latest`, ...) with no thinking config of
+its own (SIM035, info) on a probed or given runner from 2.15.0 through 2.17.0,
+which sends it the default thinking budget; 2.17.1 (`8921b94f3`) sends a level.
 
 Without a probed runner or `--adk-version`, version-aware findings (CFG071,
-CFG072, CFG076, CFG077, CFG078, CFG079) are written for the 2.16 target.
+CFG072, CFG076, CFG077, CFG078, CFG079, CFG081) are written for the 2.17 target.
 
     validate_config.py <config.json> [--agent-dir DIR] [--adk-version V]
                        [--num-runs N] [--format json|md]
@@ -131,7 +138,7 @@ def main(argv: list[str] | None = None) -> int:
     # 2.14.0), CFG078 (pass-k criteria exist from 2.15.0) and CFG079
     # (`tool_parameter_match`, 2.15.0 and later), CFG080 (judge labels
     # `final_response_match_v2` discards through 2.15.1). An unprobed runner is
-    # taken to be the 2.16 target.
+    # taken to be the 2.17 target.
     adk_version = args.adk_version
     if adk_version is None and not args.no_probe:
         runner = resolve_runner(agent_dir or layout.agent_dir, layout.project_root)

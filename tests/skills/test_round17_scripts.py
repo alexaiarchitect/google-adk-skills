@@ -168,6 +168,6 @@ def test_test_eval_template_keeps_the_table_and_names_tabulate(plugin_root, temp
 def test_recipes_dependencies_pin_tabulate(plugin_root):
     base = plugin_root / "skills/agent-create/assets/templates/recipes"
     assert '"tabulate>=0.10",' in (base / "pyproject.toml.tmpl").read_text(encoding="utf-8")
-    assert '"google-adk[eval]>=2.16,<3" "tabulate>=0.10" pytest' in (
+    assert '"google-adk[eval]>=2.17.1,<3" "tabulate>=0.10" pytest' in (
         base / "README.md.tmpl"
     ).read_text(encoding="utf-8")

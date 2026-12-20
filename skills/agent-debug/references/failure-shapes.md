@@ -18,9 +18,13 @@ succeeds, with no limit.
 **Layer: tool.** The usual cause is an error message the model cannot act on:
 `{"status": "error"}` with no explanation gives it nothing to change.
 
-**Fix.** Make the error say what was wrong and what would be valid. Add an
-explicit retry limit to the instruction. If the loop is on a legitimate wait, use
-a long-running tool rather than polling.
+**Fix.** Make the error say what was wrong and what would be valid. Then cap the
+repeats in code: a `before_tool_callback` that counts identical calls in `temp:`
+state and stops the next one (`/adk:agent-create` `runtime-controls.md`), plus an eval case whose mock keeps returning the same
+error. A retry limit written in the instruction is a stopgap, not the fix: the
+model does not reliably keep count, least of all after a vague error. If the loop
+is on a legitimate wait, use a long-running tool rather than polling, or exempt
+that polling tool from the breaker and back off instead.
 
 **Note.** A trajectory-length check catches this instantly; a final-answer check
 scores a looping run as a pass, because the agent usually says something
@@ -126,6 +130,10 @@ Measure it rather than guessing: `/adk:eval-run --runs 5`, then `pass_at_k.py`.
 ---
 
 Sources: this plugin's `lib/adk_skills/trajectory.py`;
-`adk-python: flows/llm_flows/functions.py`, `tools/function_tool.py`. The failure
+`adk-python: flows/llm_flows/functions.py`, `tools/function_tool.py`. Limits in
+callbacks rather than the instruction: Aniket Agrawal, "Which ADK runtime control
+to choose and when", Google Cloud Blog, 2026-12-17,
+https://cloud.google.com/blog/topics/developers-practitioners/which-adk-runtime-control-to-choose-and-when/
+(paraphrased, no figures reproduced). The failure
 taxonomy follows the LinkedIn Learning course *Evaluating AI Agents with Google
 ADK*, recommended as background reading.

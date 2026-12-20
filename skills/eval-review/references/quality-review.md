@@ -49,6 +49,16 @@ which stops before the forbidden call, and let exact matching do the rest. To sa
 it in words as well, add a restraint rubric ("the agent does NOT call X when Y")
 via `/adk:eval-criteria`.
 
+**Check each grader before the first paid run.** A grader can be broken in
+either direction, and a broken one makes every later score meaningless. Run it
+twice on recorded material: on a do-nothing run (the agent replies and calls
+nothing, or the fixture is left untouched), where it must score zero, and on a
+known-good run or a reference solution, where it must score full marks. A
+custom metric, a pytest end-state assertion or a rubric that passes the empty
+run, or fails the reference, is fixed before it is used to judge the agent. Keep
+the expected answers where the agent cannot read them: not in a fixture, a
+seeded state key or a file its tools can open (`/adk:eval-create` `trap-mocks.md`).
+
 ## Boundary values
 
 Exactly at the limit, one cent over, an empty string, a value at the format's
@@ -96,4 +106,8 @@ tell which one is out of date except by running it.
 
 Sources: this plugin. These practices follow the LinkedIn Learning course
 *Evaluating AI Agents with Google ADK* (Jigyasa Grover), recommended as
-background reading.
+background reading. Checking the grader on a do-nothing run and a
+reference solution: Dima Melnyk, Jonah Tang and Bo Zheng, "Evaluating sandbox
+agents with Harbor on Gemini platform", Google Developers Blog, 2026-12-16,
+https://developers.googleblog.com/evaluating-sandbox-agents-with-harbor-on-gemini-platform/
+(no ADK content; paraphrased, no figures reproduced).

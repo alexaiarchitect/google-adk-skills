@@ -106,7 +106,7 @@ are at `${CLAUDE_SKILL_DIR}/../<skill>/scripts/`.
   rubric judges are told to answer yes when a property does not apply, so
   "every payment uses the chosen method" passes a case with no payment: add a
   case or trajectory check that the condition happened (`rubric-authoring.md`).
-  Through 2.16.1 any verdict containing "yes" counts as yes; main reads only the
+  Through 2.16.1 any verdict containing "yes" counts as yes; 2.17.0 reads only the
   first word and leaves the rest unscored (`metric-catalog.md`).
 - **Through 2.14.1 keep one rubric list on every turn.** The judge parses every
   reply against the last turn's list, so an earlier turn's own rubrics are
@@ -120,6 +120,10 @@ are at `${CLAUDE_SKILL_DIR}/../<skill>/scripts/`.
   capitalised or multi-word judge label is read as not found and the sample is
   discarded, not scored, so one "valid" among four "Invalid" passes (`CFG080`,
   info); 2.16.0 reads them. Keep `num_samples` odd.
+- **A callback's reply is not scored by the final-response rubric judge.** On
+  2.10.0-2.17.1 a case answered by a `before_agent_callback` comes back not
+  evaluated under `rubric_based_final_response_quality_v1` (`CFG081`, info, with
+  `--agent-dir`); grade those cases with another metric (`metric-catalog.md`).
 - **Restraint needs its own metric.** Trajectory matching and response quality
   both pass an agent that does too much. `rubric_based_tool_use_quality_v1` at
   threshold **1.0** with "does NOT call X when Y" is the only check that fails it.

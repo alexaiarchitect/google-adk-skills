@@ -97,8 +97,9 @@ fail, a branch in the instruction with no case at all.
   tool expected without `adk_request_confirmation` under EXACT (`EVS124`, warn;
   an expected framework call itself is info). 2.15.0 fixes both.
 - **Two ways a case is not testing what it says.** `EVS126` (warn through
-  2.16.1): `session_input.events` seeds earlier turns that 2.16.1 and older
-  ignore, so the case starts from an empty session; seed their state instead.
+  2.16.1, info from 2.17.0): `session_input.events` seeds earlier turns that
+  2.16.1 and older ignore, so the case starts from an empty session; seed their
+  state instead, or require 2.17.0.
   `EVS125` (info, a name heuristic): seeded state named like the answer
   (`expected_answer`, `ground_truth`) that the agent can read.
 - **Never edit a golden trace to make a check pass.** If a case looks wrong, say

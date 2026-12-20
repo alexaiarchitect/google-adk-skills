@@ -63,7 +63,7 @@ rather than what they do. First check that the model was offered the tool at all
 `gen_ai.tool.definitions` on the `generate_content` span. Through 2.16.1
 `McpToolset` reads only the first page of an MCP server's tool list, so a tool on
 a later page is missing with no error, and no description fixes that; raise the
-server's page size or split it (main after 2.16.1, `f17b433b6`, reads
+server's page size or split it (2.17.0, `f17b433b6`, reads
 every page).
 
 **The trajectory looks right and the outcome is wrong → cascading error.**
@@ -116,7 +116,7 @@ Four things, and skipping the last two is how the same bug comes back:
 ---
 
 Sources: this plugin; `adk-python: tools/mcp_tool/mcp_toolset.py` at tags `v2.16.0`,
-`v2.16.1` and main `edf3caa80` (`f17b433b6`). The case that must fail without the fix and
+`v2.16.1` and main `edf3caa80` (`f17b433b6`, in tag `v2.17.0`). The case that must fail without the fix and
 notes kept per defect class: Bill Jia, Ting Liu and Daniel Jacobson, "Building a bug-fixing agent that proves its patches and gets better as it learns", Google Cloud Blog, 2026-12-08, https://cloud.google.com/blog/topics/systems/bugfixagent-uses-gemini-to-automate-patch-remediation-at-scale/
 (not an ADK post; paraphrased, no phrase quoted, no figures reproduced). The three-layer triage and the decision tree follow the
 LinkedIn Learning course *Evaluating AI Agents with Google ADK*, recommended as

@@ -1,5 +1,6 @@
 """Scripts for sync round 19: AGT092, AGT093 and AGT094 in lint_agent.py and
-discover.py, and `--adk-version 2.16` read as 2.16.0."""
+discover.py, and `--adk-version 2.16` read as 2.16.0. Round 21: all three are
+fixed in 2.17.0, so an unprobed run (the 2.17 target) takes the fixed branch."""
 
 import json
 
@@ -47,12 +48,18 @@ def test_validate_config_reads_2_16_as_2_16_0(run_script, tmp_path):
 
 MATRIX = [
     # fixture, id, unprobed, 2.16, 2.15.0, 2.14.1, main
-    ("plugin_order", "AGT092", ["warn"], ["warn"], ["warn"], ["warn"], []),
-    ("plugin_order_save_files", "AGT092", ["info"], ["info"], ["info"], ["info"], []),
+    ("plugin_order", "AGT092", [], ["warn"], ["warn"], ["warn"], []),
+    ("plugin_order_save_files", "AGT092", [], ["info"], ["info"], ["info"], []),
     ("plugin_order_ok", "AGT092", [], [], [], [], []),
-    ("workflow_graph_nested", "AGT093", *[["warn", "warn", "info"]] * 4, ["info"] * 3),
+    (
+        "workflow_graph_nested",
+        "AGT093",
+        ["info"] * 3,
+        *[["warn", "warn", "info"]] * 3,
+        ["info"] * 3,
+    ),
     ("workflow_graph_ok", "AGT093", [], [], [], [], []),
-    ("results_manager", "AGT094", *[["error"] * 2] * 3, [], ["info"] * 2),
+    ("results_manager", "AGT094", ["info"] * 2, *[["error"] * 2] * 2, [], ["info"] * 2),
 ]
 
 
@@ -72,7 +79,8 @@ def test_lint_matrix(run_script, agent_dir, row, column, version):
 
 
 def test_lint_strict_fails_on_the_warning(run_script, agent_dir):
-    assert _lint(run_script, agent_dir("plugin_order"), None, "--strict").returncode == 1
+    assert _lint(run_script, agent_dir("plugin_order"), "2.16.1", "--strict").returncode == 1
+    assert _lint(run_script, agent_dir("plugin_order"), None, "--strict").returncode == 0
     assert _lint(run_script, agent_dir("plugin_order"), "main", "--strict").returncode == 0
 
 
@@ -88,10 +96,12 @@ def test_discover_reports_them(run_script, agent_dir, fixtures, monkeypatch):
         "workflow_graph_nested": "AGT093",
         "results_manager": "AGT094",
     }
-    for fixture, fid in cases.items():
-        result = run_script(DISCOVER, agent_dir(fixture), "--json", "--no-probe")
-        assert _by_id(result, fid), fixture
     monkeypatch.setenv("ADK_PYTHON", str(fixtures / "bin" / "fake_adk.py"))
+    monkeypatch.setenv("FAKE_ADK_VERSION", "2.16.1")
+    for fixture, fid in cases.items():
+        result = run_script(DISCOVER, agent_dir(fixture), "--json")
+        assert "warn" in {f["severity"] for f in _by_id(result, fid)} or fid == "AGT094", fixture
+        assert _by_id(result, fid), fixture
     monkeypatch.setenv("FAKE_ADK_VERSION", "2.14.1")
     result = run_script(DISCOVER, agent_dir("results_manager"), "--json")
     assert not _by_id(result, "AGT094")
@@ -108,6 +118,6 @@ def test_lint_help_names_the_rules(run_script):
         "2fbd38dfb",
         "AGT094",
         "0d3e18583",
-        "2.16 = 2.16.0",
+        "2.17 = 2.17.0",
     ):
         assert needle in text, needle

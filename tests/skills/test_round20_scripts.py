@@ -1,7 +1,8 @@
 """Scripts for sync round 20: AGT095-AGT098 in lint_agent.py and discover.py,
 EVS125 / EVS126 in validate_evalset.py and discovery, the EVS042 fix in
 crosscheck_tools.py, the round-19 gate at 2.16.1, and the legacy migration
-keeping seeded events."""
+keeping seeded events. Round 21: those fixes ship in 2.17.0, so an unprobed run
+takes the fixed branch and the live paths are pinned to 2.16.1."""
 
 import json
 import shutil
@@ -36,18 +37,18 @@ def _lint(run_script, path, version=None, *extra):
 # -- the new AGT rules --------------------------------------------------------------------------
 
 MATRIX = [
-    # fixture, id, unprobed, 2.16.1, 2.16.2, main
-    ("node_auth", "AGT095", ["warn"] * 4, ["warn"] * 4, ["error"] * 3, ["error"] * 3),
+    # fixture, id, unprobed, 2.16.1, 2.17.0, main
+    ("node_auth", "AGT095", ["error"] * 3, ["warn"] * 4, ["error"] * 3, ["error"] * 3),
     ("node_auth_ok", "AGT095", [], [], [], []),
     ("classifier_imports", "AGT096", *[["error"] * 2] * 4),
-    ("classifier_args", "AGT097", *[["warn", "error", "warn"]] * 2, ["error"], ["error"]),
+    ("classifier_args", "AGT097", ["error"], ["warn", "error", "warn"], ["error"], ["error"]),
     ("fail_open_gate", "AGT098", *[["info"] * 3] * 4),
-    ("plugin_order", "AGT092", ["warn"], ["warn"], [], []),
-    ("results_manager", "AGT094", ["error"] * 2, ["error"] * 2, ["info"] * 2, ["info"] * 2),
+    ("plugin_order", "AGT092", [], ["warn"], [], []),
+    ("results_manager", "AGT094", ["info"] * 2, ["error"] * 2, ["info"] * 2, ["info"] * 2),
 ]
 
 
-@pytest.mark.parametrize("column, version", list(enumerate([None, "2.16.1", "2.16.2", "main"])))
+@pytest.mark.parametrize("column, version", list(enumerate([None, "2.16.1", "2.17.0", "main"])))
 @pytest.mark.parametrize("row", MATRIX, ids=lambda row: f"{row[0]}-{row[1]}")
 def test_lint_matrix(run_script, agent_dir, row, column, version):
     fixture, fid, *bands = row
@@ -77,10 +78,14 @@ def test_discover_reports_them(run_script, agent_dir, fixtures, monkeypatch):
         result = run_script(DISCOVER, agent_dir(fixture), "--json", "--no-probe")
         assert _by_id(result, fid), fixture
     monkeypatch.setenv("ADK_PYTHON", str(fixtures / "bin" / "fake_adk.py"))
-    monkeypatch.delenv("FAKE_ADK_VERSION", raising=False)
+    monkeypatch.setenv("FAKE_ADK_VERSION", "2.16.1")
     result = run_script(DISCOVER, agent_dir("node_auth"), "--json")
     assert [f["severity"] for f in _by_id(result, "AGT095")] == ["warn"] * 4
     assert "(runner 2.16.1)" in _by_id(result, "AGT095")[0]["message"]
+    monkeypatch.delenv("FAKE_ADK_VERSION", raising=False)
+    result = run_script(DISCOVER, agent_dir("node_auth"), "--json")
+    assert [f["severity"] for f in _by_id(result, "AGT095")] == ["error"] * 3
+    assert "(runner 2.17.1)" in _by_id(result, "AGT095")[0]["message"]
     monkeypatch.setenv("FAKE_ADK_VERSION", "main")
     result = run_script(DISCOVER, agent_dir("node_auth"), "--json")
     assert [f["severity"] for f in _by_id(result, "AGT095")] == ["error"] * 3
@@ -115,7 +120,7 @@ def test_validate_reports_the_answer_key(run_script, fixtures):
 
 
 @pytest.mark.parametrize(
-    "version, severity", [(None, "warn"), ("2.16.1", "warn"), ("2.16.2", "info"), ("main", "info")]
+    "version, severity", [(None, "info"), ("2.16.1", "warn"), ("2.17.0", "info"), ("main", "info")]
 )
 def test_validate_reports_seeded_events(run_script, fixtures, version, severity):
     path = fixtures / "evalsets" / "session_events.evalset.json"
@@ -133,9 +138,12 @@ def test_discover_reports_seeded_events_with_the_probed_runner(
     shutil.copytree(agent_dir("flat_good"), project)
     shutil.copy(fixtures / "evalsets" / "session_events.evalset.json", project)
     monkeypatch.setenv("ADK_PYTHON", str(fixtures / "bin" / "fake_adk.py"))
-    monkeypatch.delenv("FAKE_ADK_VERSION", raising=False)
+    monkeypatch.setenv("FAKE_ADK_VERSION", "2.16.1")
     result = run_script(DISCOVER, project, "--json")
     assert [f["severity"] for f in _by_id(result, "EVS126")] == ["warn", "warn"]
+    monkeypatch.delenv("FAKE_ADK_VERSION", raising=False)
+    result = run_script(DISCOVER, project, "--json")
+    assert [f["severity"] for f in _by_id(result, "EVS126")] == ["info", "info"]
     monkeypatch.setenv("FAKE_ADK_VERSION", "main")
     result = run_script(DISCOVER, project, "--json")
     assert [f["severity"] for f in _by_id(result, "EVS126")] == ["info", "info"]

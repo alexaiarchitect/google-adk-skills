@@ -120,6 +120,31 @@ event compaction and resumability only reach a run — including an eval run —
 through an `App`. An agent exporting only `root_agent` cannot use any of them in
 evaluation.
 
+## 6. Built-in tools beside function tools and sub-agents
+
+A Gemini built-in tool (`google_search`, `url_context`, code execution) is run by
+the model service, not by ADK, and older models cannot combine it with function
+calling. Two shapes fail before any eval case scores:
+
+- **A search tool on an agent with sub-agents it can transfer to.** ADK adds a
+  `transfer_to_agent` function, and for a model it parses as older than Gemini 3
+  it raises `ValueError` on the first turn when the agent holds `google_search`,
+  `GoogleSearchTool()` or `VertexAiSearchTool()` without
+  `bypass_multi_tools_limit=True`, or `EnterpriseWebSearchTool`. Numbered
+  Gemini 1.x and 2.x ids raise on every version; the unnumbered `-latest`
+  aliases (this plugin's default) raise through 2.17.0 and run from 2.17.1
+  (`8921b94f3`, measured). Sub-agents in `mode="task"` or `"single_turn"` are
+  not transfer targets. A search agent that is itself a sub-agent gets no
+  `transfer_to_agent` on such models, so it cannot hand back to its parent.
+  `lint_agent.py` reports both (`AGT099`: error; info for the sub-agent shape).
+  Fix: `bypass_multi_tools_limit=True` (ADK then wraps search in its own agent),
+  a Gemini 3 or later id, or ADK 2.17.1 on an alias.
+- **Built-in and function tools in one request to Gemini 3+ through the Gemini
+  API.** Through 2.16.1 ADK did not ask the API to accept the mix, which it
+  refuses (per the commit; not measured here); 2.17.0 (`84b0a441c`) sets the flag
+  for every model it does not parse as Gemini 1.x or 2.x. Vertex AI requests are
+  unchanged.
+
 ## And one thing not to rely on
 
 If an evaluation depends on behaviour the model *chose* rather than behaviour it
@@ -143,7 +168,7 @@ passing test and assume it will hold.
 Sources: `adk-python: tools/function_tool.py` (`_preprocess_args`, Enum members
 measured on 2.9.2, 2.13.0 and 2.14.0; `_enum_members_to_values` for
 `require_confirmation`), `agents/llm_agent.py`,
-`apps/app.py`, `flows/llm_flows/functions.py`;
+`apps/app.py`, `flows/llm_flows/functions.py`; built-in tools: `flows/llm_flows/extensions/_agent_transfer.py` (`_get_incompatible_builtin_tool_error`, `_get_transfer_targets`), `utils/_model_name_utils.py` (`8921b94f3`, tag `v2.17.1`; the `ValueError` and the transfer tool measured on 2.16.1, 2.17.0 and 2.17.1 with a fake model), `models/google_llm.py` (`_mixes_server_side_and_function_tools`, `84b0a441c` in tag `v2.17.0`; the request flag measured, the API's refusal read in the commit only);
 `adk-docs: docs/tools-custom/function-tools.md`, `docs/agents/llm-agents.md`,
 `docs/apps/index.md`. The eval-ready framing follows the LinkedIn Learning course
 *Evaluating AI Agents with Google ADK*, recommended as background reading.

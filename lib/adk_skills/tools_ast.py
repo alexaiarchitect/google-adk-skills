@@ -25,6 +25,7 @@ caller that reports "the agent does not define this tool" reports the same set.
 from __future__ import annotations
 
 import ast
+import builtins
 import json
 import re
 from collections.abc import Iterable
@@ -3784,7 +3785,7 @@ def agent_tool_memory_findings(
     `load_memory` / `preload_memory` in the wrapped agent (or anywhere in its
     sub-agent tree) search an empty store. 2.14.0 (4e0ac64e3) passes the
     parent's memory service down. Warn on a runner through 2.13.0; info from
-    2.14.0, on an unparsable version, or unprobed (the 2.16 target).
+    2.14.0, on an unparsable version, or unprobed (the 2.17 target).
     """
     by_var = {a.var: a for a in facts.agents if a.var}
     by_name: dict[str, AgentSpec] = {}
@@ -3806,7 +3807,7 @@ def agent_tool_memory_findings(
     runner = (
         f"runner {adk_version}"
         if adk_version is not None
-        else "runner not probed, so written for the 2.16 target"
+        else "runner not probed, so written for the 2.17 target"
     )
 
     findings: list[Finding] = []
@@ -3898,9 +3899,9 @@ def parallel_worker_findings(
     and later (`5e4f0e18c`) add it with `ge=1`, and only together with
     `parallel_worker=True`. `@node(...)` / `Node(...)` accept the kwarg since
     2.4.0 (`199d95481`) and are not agents here, so they are never flagged.
-    An unprobed runner is the 2.16 target, which has the field, so it takes the
+    An unprobed runner is the 2.17 target, which has the field, so it takes the
     newer branch (as the 2.14.0 fixes did when the target moved to 2.14); main's
-    version.py reads 2.16.1 too.
+    version.py reads 2.17.1 too.
     """
     newer = runner_at_least(adk_version, "2.15.0", unprobed=True)
 
@@ -3961,7 +3962,7 @@ def parallel_worker_findings(
                 area="agent",
                 message=(
                     f"{who}: {'; '.join(problems)} (ValidationError at construction on ADK "
-                    f"2.15.0 and later, `{PARALLEL_WORKERS_COMMIT}`; runner {adk_version or 'not probed, so written for the 2.16 target'})"
+                    f"2.15.0 and later, `{PARALLEL_WORKERS_COMMIT}`; runner {adk_version or 'not probed, so written for the 2.17 target'})"
                 ),
                 path=agent.file,
                 locator=locator,
@@ -4072,7 +4073,7 @@ def workflow_retry_findings(facts: ModuleFacts, *, adk_version: str | None = Non
     subclass (in `model_post_init` that is at construction, so the module fails
     to import) raise `ValidationError ... Field is frozen`. 2.15.1 and earlier
     accept them. Error from 2.16.0, on an unparsable runner or unprobed (the
-    2.16 target); info on a probed 2.15.1 or earlier. Never: the constructor
+    2.17 target); info on a probed 2.15.1 or earlier. Never: the constructor
     kwarg, `node(wf, retry_config=...)`, `model_copy(update=...)`,
     `object.__setattr__`, a receiver not known to be a Workflow, or a subclass
     that redeclares `retry_config` as its own (unfrozen) field.
@@ -4085,7 +4086,7 @@ def workflow_retry_findings(facts: ModuleFacts, *, adk_version: str | None = Non
     subclasses = _workflow_classes(trees)
     workflow_calls = {"Workflow", *subclasses}
     frozen_now = runner_at_least(adk_version, WORKFLOW_RETRY_FROZEN_SINCE, unprobed=True)
-    runner = adk_version or "not probed, so written for the 2.16 target"
+    runner = adk_version or "not probed, so written for the 2.17 target"
 
     # name -> per-file bindings: (call or None for anything else, Workflow name or None)
     def bindings(tree: ast.Module) -> dict[str, list[tuple[str | None, str | None]]]:
@@ -4209,12 +4210,11 @@ def workflow_retry_findings(facts: ModuleFacts, *, adk_version: str | None = Non
 
 # -- shared by AGT092-AGT094: names, classes and callbacks across files ----------------
 
-#: The first version these three fixes can ship in: 2.16.1 (2026-12-10) carries
-#: none of them, so they stay live through 2.16.1. A git build of main reads
-#: "2.16.1" in version.py as well and is therefore treated like the release (warned,
-#: the conservative side); only `--adk-version main` or another unparsable version
-#: counts as fixed.
-LIVE_2_16_BUGS_FIXED_SINCE = "2.16.2"
+#: The bugs AGT092-AGT095 and AGT097 describe are live through 2.16.1 and fixed in
+#: 2.17.0 (2026-12-17, tag `afe0a2529`; every fixing sha checked with `git
+#: merge-base --is-ancestor`). An unprobed runner is the 2.17 target (the pin
+#: installs 2.17.1) and counts as fixed, as do `main` and any unparsable version.
+LIVE_2_16_BUGS_FIXED_SINCE = "2.17.0"
 
 
 class _Project:
@@ -4364,7 +4364,7 @@ SAVE_FILES_PLUGIN = "SaveFilesAsArtifactsPlugin"
 _SRC_PLUGIN_CHAIN = (
     "adk-python v2.16.0, v2.16.1: plugins/multimodal_tool_results_plugin.py, "
     "plugins/save_files_as_artifacts_plugin.py, plugins/plugin_manager.py (_run_callbacks); "
-    "fixed by 372c89a1a (main after 2.16.1)"
+    "fixed by 372c89a1a (2.17.0)"
 )
 #: ADK plugins that define the two affected callbacks, with the first release
 #: that does (read from 2.9.2 to 2.16.1 and main edf3caa80).
@@ -4478,22 +4478,22 @@ def plugin_order_findings(facts: ModuleFacts, *, adk_version: str | None = None)
     the user message when the runner has no artifact service. `PluginManager`
     stops at the first value that is not None, so the plugins listed after it
     lose that callback, and for tool results so does the agent. `372c89a1a`
-    (main after 2.16.1) returns None on both paths.
+    (2.17.0) returns None on both paths.
 
     Read from a literal `plugins=[...]` of App, Runner or InMemoryRunner (names
     followed). Warn: a later plugin defines `after_tool_callback`, or an agent
     in the project sets its own. Info: the only later plugins are classes that
     cannot be read; `SaveFilesAsArtifactsPlugin` before a plugin that defines
     `on_user_message_callback`, unless an artifact service is certain. Nothing
-    from 2.16.2, on an unparsable version (`main`), or when every later plugin
-    is known to leave the callback alone.
+    from 2.17.0, on an unparsable version (`main`), unprobed (the 2.17 target),
+    or when every later plugin is known to leave the callback alone.
     """
-    if runner_at_least(adk_version, LIVE_2_16_BUGS_FIXED_SINCE, unprobed=False):
+    if runner_at_least(adk_version, LIVE_2_16_BUGS_FIXED_SINCE, unprobed=True):
         return []
     if not any(name.startswith("google.adk") for name in facts.imports):
         return []
     project = _Project(_parse_files(facts.files))
-    runner = adk_version or "not probed, so written for the 2.16 target"
+    runner = adk_version or "not probed, so written for the 2.17 target"
 
     sites: list[tuple[str, ast.Call, str]] = []
     runners: list[tuple[str, ast.Call, str]] = []
@@ -4548,7 +4548,7 @@ def plugin_order_findings(facts: ModuleFacts, *, adk_version: str | None = None)
                     id="AGT092",
                     severity=severity,
                     area="agent",
-                    message=f"{message}; `{PLUGIN_CHAIN_COMMIT}` (main after 2.16.1) fixes it "
+                    message=f"{message}; `{PLUGIN_CHAIN_COMMIT}` (ADK 2.17.0) fixes it "
                     f"(runner {runner})",
                     path=path,
                     locator=f"line {element.lineno}",
@@ -4623,7 +4623,7 @@ def plugin_order_findings(facts: ModuleFacts, *, adk_version: str | None = None)
 WORKFLOW_GRAPH_COMMIT = "2fbd38dfb"
 _SRC_WORKFLOW_GRAPH = (
     "adk-python v2.16.0, v2.16.1: workflow/_workflow.py (model_post_init, model_copy, _finalize), "
-    "workflow/_graph.py (validate_graph); changed by 2fbd38dfb (main after 2.16.1)"
+    "workflow/_graph.py (validate_graph); changed by 2fbd38dfb (2.17.0)"
 )
 WORKFLOW_GRAPH_FIX = (
     "pass `edges=[...]` instead: it is validated and its terminal nodes are computed on every "
@@ -4665,20 +4665,20 @@ def workflow_graph_findings(facts: ModuleFacts, *, adk_version: str | None = Non
     Through 2.16.1 `Workflow(graph=g)` and `model_copy(update={"graph": g})`
     skip `validate_graph()`, which is also what computes the terminal nodes. The
     workflow runs, but as a node of another workflow (or through
-    `ctx.run_node`) it hands on None instead of its output. `2fbd38dfb` (main
-    after 2.16.1) validates the graph there, so an invalid one raises at
+    `ctx.run_node`) it hands on None instead of its output. `2fbd38dfb`
+    (2.17.0) validates the graph there, so an invalid one raises at
     construction and several terminal nodes with output fail at run time.
 
-    Warn when the workflow is seen nested, through 2.16.1 or unprobed; info
-    otherwise, and on 2.16.2+/`main` (about the validation). Never: `edges=`,
+    Warn when the workflow is seen nested, through 2.16.1; info otherwise, and
+    on 2.17.0+, `main` or unprobed (about the validation). Never: `edges=`,
     `graph=None`, a graph on which the project calls `validate_graph()`, or
     another workflow's `.graph`.
     """
     if not any(name.startswith("google.adk") for name in facts.imports):
         return []
     project = _Project(_parse_files(facts.files))
-    fixed = runner_at_least(adk_version, LIVE_2_16_BUGS_FIXED_SINCE, unprobed=False)
-    runner = adk_version or "not probed, so written for the 2.16 target"
+    fixed = runner_at_least(adk_version, LIVE_2_16_BUGS_FIXED_SINCE, unprobed=True)
+    runner = adk_version or "not probed, so written for the 2.17 target"
 
     def workflow_call(file: str, node: ast.AST | None) -> ast.Call | None:
         """`Workflow(...)` or a project subclass that does not validate itself."""
@@ -4787,8 +4787,8 @@ def workflow_graph_findings(facts: ModuleFacts, *, adk_version: str | None = Non
         if fixed:
             severity = "info"
             message = (
-                f"{label}: {how} is validated like `edges=` from `{WORKFLOW_GRAPH_COMMIT}` (main "
-                "after 2.16.1): an unreachable node or an unconditional cycle raises when the "
+                f"{label}: {how} is validated like `edges=` from `{WORKFLOW_GRAPH_COMMIT}` (ADK "
+                "2.17.0): an unreachable node or an unconditional cycle raises when the "
                 "workflow is built, and more than one terminal node with output fails at run time "
                 "(`multiple terminal nodes produced output`). Through 2.16.1 neither was checked"
             )
@@ -4799,14 +4799,14 @@ def workflow_graph_findings(facts: ModuleFacts, *, adk_version: str | None = Non
                 f"terminal nodes are not computed, so nested in {holder} this workflow hands on "
                 "None instead of its output: the next node works on None, or fails its input "
                 "validation when it is typed; "
-                f"`{WORKFLOW_GRAPH_COMMIT}` (main after 2.16.1) validates it"
+                f"`{WORKFLOW_GRAPH_COMMIT}` (ADK 2.17.0) validates it"
             )
         else:
             severity = "info"
             message = (
                 f"{label}: {how} is taken as given through ADK 2.16.1: never validated, and its "
                 "terminal nodes are not computed. On its own it runs; nested in another workflow "
-                f"it would hand on None. `{WORKFLOW_GRAPH_COMMIT}` (main after 2.16.1) validates "
+                f"it would hand on None. `{WORKFLOW_GRAPH_COMMIT}` (ADK 2.17.0) validates "
                 "it, so an invalid graph then raises when the workflow is built, and more than "
                 "one terminal node with output fails at run time"
             )
@@ -4836,7 +4836,7 @@ RESULTS_MANAGERS = (
 )
 _SRC_RESULTS_MANAGER = (
     "adk-python v2.15.0-v2.16.1: evaluation/local_eval_service.py (evaluate), "
-    "evaluation/eval_set_results_manager.py; fixed by 0d3e18583 (main after 2.16.1)"
+    "evaluation/eval_set_results_manager.py; fixed by 0d3e18583 (2.17.0)"
 )
 RESULTS_MANAGER_FIX = (
     "add `multi_run_case_summaries=None` to `save_eval_set_result` (or accept `**kwargs`) and "
@@ -4854,11 +4854,11 @@ def eval_results_manager_findings(
     whenever a case ran more than once (`AgentEvaluator` runs each twice by
     default) or a `multi_run_config` is set, so such an override raises
     TypeError after every run was paid for, and nothing is saved. `0d3e18583`
-    (main after 2.16.1) leaves the keyword out for it.
+    (2.17.0) leaves the keyword out for it.
 
     `files` is the whole project (:func:`adk_skills.layout.project_python_files`),
     not the agent directory: these classes live in tests or eval helpers. Error
-    on 2.15.0-2.16.1 and unprobed, info on 2.16.2+/`main` (the summaries are
+    on 2.15.0-2.16.1, info on 2.17.0+, `main` or unprobed (the summaries are
     dropped), nothing before 2.15.0.
     """
     if not runner_at_least(adk_version, RESULTS_MANAGER_SINCE, unprobed=True):
@@ -4874,8 +4874,8 @@ def eval_results_manager_findings(
     else:
         return []
     project = _Project(_parse_files(files))
-    fixed = runner_at_least(adk_version, LIVE_2_16_BUGS_FIXED_SINCE, unprobed=False)
-    runner = adk_version or "not probed, so written for the 2.16 target"
+    fixed = runner_at_least(adk_version, LIVE_2_16_BUGS_FIXED_SINCE, unprobed=True)
+    runner = adk_version or "not probed, so written for the 2.17 target"
 
     findings: list[Finding] = []
     for file, tree in project.trees.items():
@@ -4906,7 +4906,7 @@ def eval_results_manager_findings(
             if fixed:
                 severity = "info"
                 message = (
-                    f"{who}; from `{RESULTS_MANAGER_COMMIT}` (main after 2.16.1) it is called "
+                    f"{who}; from `{RESULTS_MANAGER_COMMIT}` (ADK 2.17.0) it is called "
                     "without them, so the results are saved and the per-case summaries of a "
                     "multi-run eval are dropped. ADK 2.15.0-2.16.1 raise TypeError there"
                 )
@@ -4917,7 +4917,7 @@ def eval_results_manager_findings(
                     "once (`AgentEvaluator` defaults to `num_runs=2`) or a `multi_run_config` is "
                     "set, so the eval ends in `TypeError: ... got an unexpected keyword argument "
                     "'multi_run_case_summaries'` after every run was paid for, with nothing saved; "
-                    f"`{RESULTS_MANAGER_COMMIT}` (main after 2.16.1) fixes it"
+                    f"`{RESULTS_MANAGER_COMMIT}` (ADK 2.17.0) fixes it"
                 )
             findings.append(
                 Finding(
@@ -4973,7 +4973,7 @@ NODE_BUILDERS = ("node", "build_node")
 _SRC_NODE_AUTH = (
     "adk-python v2.16.1: workflow/_node.py (node), workflow/utils/_workflow_graph_utils.py "
     "(build_node: auth_config reaches only a FunctionNode it builds from a plain callable); "
-    "changed by 137176d22 (main after 2.16.1)"
+    "changed by 137176d22 (2.17.0)"
 )
 #: ADK tool classes a node can wrap, for project subclasses (ADK's own are any
 #: `...Tool` class but `NodeTool`, which unwraps to the node inside).
@@ -5108,11 +5108,11 @@ def node_auth_findings(facts: ModuleFacts, *, adk_version: str | None = None) ->
     Through 2.16.1 `build_node` passes `auth_config` only to the FunctionNode it
     builds around a plain callable. Given an existing `FunctionNode`, an `@node`
     function, an `LlmAgent` or a tool, it drops it without an error, so the node
-    runs without asking for credentials (measured on 2.16.1). `137176d22` (main
-    after 2.16.1) keeps it on a FunctionNode that reruns on resume and raises
+    runs without asking for credentials (measured on 2.16.1). `137176d22`
+    (2.17.0) keeps it on a FunctionNode that reruns on resume and raises
     `WorkflowConfigurationError` for the rest.
 
-    Warn through 2.16.1 and unprobed; error from 2.16.2 or on an unparsable
+    Warn through 2.16.1; error from 2.17.0, unprobed or on an unparsable
     version (`main`), except a FunctionNode whose `rerun_on_resume` is True
     (kept: silent) or unreadable (silent). Never: a plain function (the
     documented way), `@node(auth_config=...)` on a function, or a target this
@@ -5121,8 +5121,8 @@ def node_auth_findings(facts: ModuleFacts, *, adk_version: str | None = None) ->
     if not any(name.startswith("google.adk") for name in facts.imports):
         return []
     project = _Project(_parse_files(facts.files))
-    fixed = runner_at_least(adk_version, LIVE_2_16_BUGS_FIXED_SINCE, unprobed=False)
-    runner = adk_version or "not probed, so written for the 2.16 target"
+    fixed = runner_at_least(adk_version, LIVE_2_16_BUGS_FIXED_SINCE, unprobed=True)
+    runner = adk_version or "not probed, so written for the 2.17 target"
     findings: list[Finding] = []
     for file, tree in project.trees.items():
         for call in ast.walk(tree):
@@ -5148,7 +5148,7 @@ def node_auth_findings(facts: ModuleFacts, *, adk_version: str | None = None) ->
                 error = _NODE_AUTH_ERRORS[kind].format(cls=cls)
                 severity = "error"
                 message = (
-                    f"{who} wraps {label}; from `{NODE_AUTH_COMMIT}` (main after 2.16.1) building "
+                    f"{who} wraps {label}; from `{NODE_AUTH_COMMIT}` (ADK 2.17.0) building "
                     f"the workflow raises `WorkflowConfigurationError: {error}`. Through 2.16.1 "
                     "the config was dropped without an error"
                 )
@@ -5165,7 +5165,7 @@ def node_auth_findings(facts: ModuleFacts, *, adk_version: str | None = None) ->
                     "`build_node` hands `auth_config` only to a plain function it wraps "
                     "itself, so here it is dropped without an error and the node runs "
                     "without asking for credentials. "
-                    f"`{NODE_AUTH_COMMIT}` (main after 2.16.1) {later}"
+                    f"`{NODE_AUTH_COMMIT}` (ADK 2.17.0) {later}"
                 )
             findings.append(
                 Finding(
@@ -5256,7 +5256,7 @@ def classifier_import_findings(facts: ModuleFacts) -> list[Finding]:
     return findings
 
 
-# -- AGT097: classifier arguments that exist only on main (through 2.16.1) -----------------
+# -- AGT097: classifier arguments that exist from 2.17.0 (dropped through 2.16.1) ----------
 
 CLASSIFIER_NODE_COMMIT = "2b46f6625"
 DECISIONS_VERTEX_COMMIT = "72988bf4b"
@@ -5269,7 +5269,7 @@ DECISIONS_CLASSIFIER_SINCE = "2.16.0"
 _SRC_CLASSIFIER_ARGS = (
     "adk-python v2.13.0-v2.16.1: labs/classifiers/_classifier_node.py, "
     "_gemini_decisions_classifier.py (unknown keyword arguments ignored, measured); "
-    "main after 2.16.1: 2b46f6625 (ClassifierNode._validate), 72988bf4b"
+    "2.17.0: 2b46f6625 (ClassifierNode._validate), 72988bf4b"
 )
 CLASSIFIER_QUESTIONS_FIX = (
     "through 2.16.1 a `ClassifierNode` asks one question: pass `question=Choice(...)` (or "
@@ -5292,7 +5292,7 @@ def classifier_argument_findings(
     facts: ModuleFacts, *, adk_version: str | None = None
 ) -> list[Finding]:
     """AGT097: `ClassifierNode` / `GeminiDecisionsClassifier` arguments that
-    exist only on main after 2.16.1.
+    exist only from 2.17.0.
 
     Measured on 2.13.0-2.16.1: both classes ignore unknown keyword arguments.
     `ClassifierNode(questions=...)` without `question=` then fails `question
@@ -5301,18 +5301,18 @@ def classifier_argument_findings(
     asks `question` and drops the rest (warn).
     `GeminiDecisionsClassifier(vertexai=..., project=..., ...)` drops them and
     still calls the Gemini Developer API with an API key (warn). On 2.16.1 or
-    older and unprobed.
+    older.
 
-    From 2.16.2 and on an unparsable version (`main`) only the combination with
+    From 2.17.0, unprobed and on an unparsable version (`main`) only the combination with
     `question=` is reported: `2b46f6625` raises `ValueError` for each of those
     arguments next to `question` (error). Silent otherwise.
     """
     if not any(name.startswith("google.adk") for name in facts.imports):
         return []
-    fixed = runner_at_least(adk_version, LIVE_2_16_BUGS_FIXED_SINCE, unprobed=False)
+    fixed = runner_at_least(adk_version, LIVE_2_16_BUGS_FIXED_SINCE, unprobed=True)
     project = _Project(_parse_files(facts.files))
-    runner = adk_version or "not probed, so written for the 2.16 target"
-    release = adk_version or "2.16.1"
+    runner = adk_version or "not probed, so written for the 2.17 target"
+    release = adk_version or "2.17.1"
     findings: list[Finding] = []
     for file, tree in project.trees.items():
         for call in ast.walk(tree):
@@ -5332,8 +5332,8 @@ def classifier_argument_findings(
                         continue
                     severity = "error"
                     message = (
-                        f"{who} next to `question=`; from `{CLASSIFIER_NODE_COMMIT}` (main after "
-                        "2.16.1) building the node raises `ValidationError` (`Set exactly one of "
+                        f"{who} next to `question=`; from `{CLASSIFIER_NODE_COMMIT}` (ADK "
+                        "2.17.0) building the node raises `ValidationError` (`Set exactly one of "
                         "question and questions.` / `... only applies to questions`): with "
                         "`question=` the question's own labels pick the route"
                     )
@@ -5343,7 +5343,7 @@ def classifier_argument_findings(
                 ):
                     severity = "warn"
                     message = (
-                        f"{who}, which {verb} only on main after 2.16.1 "
+                        f"{who}, which {verb} only from ADK 2.17.0 "
                         f"(`{CLASSIFIER_NODE_COMMIT}`); ADK {release} has no `ClassifierNode` at "
                         f"all (`google.adk.labs.classifiers` first shipped in {CLASSIFIERS_SINCE}), "
                         "so the import fails first"
@@ -5352,16 +5352,16 @@ def classifier_argument_findings(
                 elif has_question or splat:
                     severity = "warn"
                     message = (
-                        f"{who}, which {verb} only on main after 2.16.1 "
+                        f"{who}, which {verb} only from ADK 2.17.0 "
                         f"(`{CLASSIFIER_NODE_COMMIT}`); ADK {release} drops them without an "
                         "error, so the node asks only `question=` and routes on its labels. "
-                        "Main raises for them next to `question=`"
+                        "2.17.0 raises for them next to `question=`"
                     )
                     fix = CLASSIFIER_EXTRA_FIX
                 else:
                     severity = "error"
                     message = (
-                        f"{who}, which {verb} only on main after 2.16.1 "
+                        f"{who}, which {verb} only from ADK 2.17.0 "
                         f"(`{CLASSIFIER_NODE_COMMIT}`); ADK {release} ignores them and requires "
                         "`question=`, so building the node raises `ValidationError: ... question "
                         "Field required`"
@@ -5389,7 +5389,7 @@ def classifier_argument_findings(
                     )
                 message = (
                     f"`{_name_of(call.func)}(...)` passes {listed}, which "
-                    f"{'exists' if len(vertex_args) == 1 else 'exist'} only on main after 2.16.1 "
+                    f"{'exists' if len(vertex_args) == 1 else 'exist'} only from ADK 2.17.0 "
                     f"(`{DECISIONS_VERTEX_COMMIT}`); ADK {release} {effect}"
                 )
                 fix = DECISIONS_ARGS_FIX
@@ -6177,7 +6177,7 @@ def enum_tool_arg_findings(
     runner = (
         f"runner {adk_version}"
         if adk_version is not None
-        else "runner not probed, so written for the 2.16 target"
+        else "runner not probed, so written for the 2.17 target"
     )
     findings: list[Finding] = []
     for tool in tools:
@@ -6334,7 +6334,7 @@ def thought_grading_findings(
     and later (`dd7161f7a`) skip them. `configs` are the project's eval
     configs (LoadedConfig objects or config dicts); None means they were not
     looked for, an empty list that there are none. Warn through 2.14.1; info
-    from 2.15.0, on an unparsable runner, or unprobed (the 2.16 target has the
+    from 2.15.0, on an unparsable runner, or unprobed (the 2.17 target has the
     fix); info naming the metrics when the project has no eval config.
     """
     trees = _parse_files(facts.files)
@@ -6363,7 +6363,7 @@ def thought_grading_findings(
     runner = (
         f"runner {adk_version}"
         if adk_version is not None
-        else "runner not probed, so written for the 2.16 target"
+        else "runner not probed, so written for the 2.17 target"
     )
     unaffected = (
         "`response_match_score` (skips thoughts from 2.14.0) and the Vertex "
@@ -6612,7 +6612,7 @@ def mcp_prompt_argument_findings(
 
     2.9.2 through 2.14.1 list the prompt and fill every declared argument from
     `context.state`, so nothing fires there. From 2.15.0 (`889ddd313`), on an
-    unparsable version or unprobed (the 2.16 target) the provider sends no
+    unparsable version or unprobed (the 2.17 target) the provider sends no
     arguments unless `arguments=` is passed, and ADK raises nothing: whether a
     prompt that declares arguments fails or renders without them is the MCP
     server's call. A `**kwargs` splat may carry `arguments`, so it is left
@@ -6724,14 +6724,14 @@ def claude_sampling_findings(
     anthropic 1.0 and later (a fresh install gets 2.x) no longer accept:
     every request raises `TypeError` (measured on 2.9.2, 2.14.1 and 2.15.0 with
     anthropic 1.17.0, 2.0.0 and 2.14.0) -> error. 2.15.1 (`debf43da4`), main
-    and an unprobed runner (the `==2.16.*` pin installs 2.16.1) drop them with
+    and an unprobed runner (the `==2.17.*` pin installs 2.17.1) drop them with
     a UserWarning on API version 2026-10-21 or later, else send them through
     `extra_body` -> warn. With thinking or effort on in the same config every
     version already drops them -> info. A wrapper or config this extractor
     cannot read is left alone.
     """
     fixed = runner_at_least(adk_version, CLAUDE_SAMPLING_SINCE, unprobed=True)
-    runner = f"runner {adk_version}" if adk_version else "unprobed: the 2.16 target"
+    runner = f"runner {adk_version}" if adk_version else "unprobed: the 2.17 target"
     findings: list[Finding] = []
     for agent in facts.agents:
         if agent.call not in LLM_AGENT_CALLS or not agent.gcc_sampling:
@@ -6785,3 +6785,773 @@ def claude_sampling_findings(
             )
         )
     return sorted(findings, key=lambda f: (f.path or "", int((f.locator or "line 0").split()[-1])))
+
+
+# -- shared by AGT099 and SIM035: Gemini names the way ADK reads them ------------------------
+
+#: `_PRE_GEMINI_3_UNNUMBERED_NAME` of adk-python v2.17.1 `utils/_model_name_utils.py`:
+#: unnumbered names that predate Gemini 3 and keep counting as older on 2.17.1.
+_PRE_GEMINI_3_UNNUMBERED = re.compile(
+    r"gemini-(?:(?:pro|ultra)(?:-vision)?|exp-\d+|live-2\.5-.+|robotics-er-1\.5-.+)"
+)
+#: What `packaging.version.Version` accepts for the part after `gemini-` (a
+#: release number, optionally with a pre/post/dev suffix), enough for model ids.
+_GEMINI_VERSION = re.compile(
+    r"v?(\d+)(?:\.\d+)*(?:[-_.]?(?:a|b|c|rc|alpha|beta|pre|preview)[-_.]?\d*)?"
+    r"(?:[-_.]?(?:post|rev|r)[-_.]?\d*)?(?:[-_.]?dev[-_.]?\d*)?",
+    re.IGNORECASE,
+)
+#: The release that counts the unnumbered aliases as current models (`8921b94f3`).
+GEMINI_ALIAS_FIX_SINCE = "2.17.1"
+GEMINI_ALIAS_COMMIT = "8921b94f3"
+
+
+def gemini_model_name(model: str) -> str:
+    """`extract_model_name` of adk-python v2.17.1: the id without a Vertex AI
+    path, a `models/` prefix or a LiteLLM provider prefix."""
+    for pattern in (
+        r"^projects/[^/]+/locations/[^/]+/publishers/[^/]+/models/(.+)$",
+        r"^apigee/(?:[^/]+/)?(?:[^/]+/)?(.+)$",
+    ):
+        match = re.match(pattern, model)
+        if match:
+            return match.group(1)
+    if model.startswith("models/"):
+        return model[len("models/") :]
+    if model.startswith("projects/"):
+        return model
+    if "/" in model:
+        name = model.rsplit("/", 1)[1]
+        if name.startswith("gemini-"):
+            return name
+    return model
+
+
+def gemini_generation(model: str | None) -> str | None:
+    """How ADK 2.17.1 places a model id: "pre3" (numbered 1.x / 2.x, or an
+    unnumbered name that predates Gemini 3: `gemini-pro`, `gemini-ultra`,
+    `gemini-exp-*`, `gemini-live-2.5-*`, `gemini-robotics-er-1.5-*`), "alias"
+    (an unnumbered current name such as `gemini-flash-latest`, which 2.17.0 and
+    older place before Gemini 3), "current" (numbered 3 or later), or None for
+    a model that is not Gemini."""
+    if not model or not isinstance(model, str):
+        return None
+    name = gemini_model_name(model.strip())
+    if not name.startswith("gemini-"):
+        return None
+    version = name[len("gemini-") :].split("-", 1)[0]
+    match = _GEMINI_VERSION.fullmatch(version)
+    if match:
+        return "current" if int(match.group(1)) >= 3 else "pre3"
+    if re.match(r"gemini-[a-z]", name) and not _PRE_GEMINI_3_UNNUMBERED.fullmatch(name):
+        return "alias"
+    return "pre3"
+
+
+# -- AGT099: a search tool next to transfer targets ----------------------------------------
+
+SEARCH_TOOL_CLASSES = ("GoogleSearchTool", "VertexAiSearchTool", "EnterpriseWebSearchTool")
+#: ADK's ready-made instances (`google.adk.tools`), with their class.
+SEARCH_TOOL_INSTANCES = {
+    "google_search": "GoogleSearchTool",
+    "enterprise_web_search": "EnterpriseWebSearchTool",
+    "enterprise_web_search_tool": "EnterpriseWebSearchTool",
+}
+#: Sub-agents in these modes are not transfer targets (`DELEGATED_TASK_MODES`).
+DELEGATED_MODES = ("task", "single_turn")
+#: Before 2.12.0 (`6d52a23b8`) the check ignored the model: every model raised.
+SEARCH_GEMINI3_SINCE = "2.12.0"
+SEARCH_GEMINI3_COMMIT = "6d52a23b8"
+_SRC_SEARCH_TRANSFER = (
+    "adk-python v2.17.1: flows/llm_flows/extensions/_agent_transfer.py "
+    "(_get_incompatible_builtin_tool_error, _get_transfer_targets), utils/_model_name_utils.py "
+    "(8921b94f3, 2.17.1); 6d52a23b8 (2.12.0); reproduced with a fake model on 2.16.1, "
+    "2.17.0 and 2.17.1"
+)
+SEARCH_TRANSFER_FIX = (
+    "pass `bypass_multi_tools_limit=True` to `GoogleSearchTool(...)` / `VertexAiSearchTool(...)` "
+    "(ADK then runs the search through a sub-agent call), move an `EnterpriseWebSearchTool` "
+    'into a `mode="single_turn"` sub-agent, or use a Gemini 3+ id; for a `-latest` alias, '
+    "google-adk 2.17.1 or later is enough"
+)
+SEARCH_CHILD_FIX = (
+    "if the agent should answer on its own, say so with `disallow_transfer_to_parent=True` "
+    "(and `disallow_transfer_to_peers=True`); to let it hand back, pass "
+    "`bypass_multi_tools_limit=True` to its search tool or use a Gemini 3+ id (for a `-latest` "
+    "alias, google-adk 2.17.1 or later)"
+)
+
+
+def _mode_of(call: ast.Call, project: _Project, file: str) -> str | None:
+    """`mode=` of an agent call: the literal value, "" when unset, None when unreadable."""
+    node = _kwarg(call, "mode")
+    if node is None or _none_constant(node):
+        return ""
+    _, node = project.value(file, node)
+    literal = _literal(node)
+    if isinstance(literal, str):
+        return literal.lower()
+    if isinstance(node, ast.Attribute):
+        return node.attr.lower()
+    return None
+
+
+def _literal_true(project: _Project, file: str, node: ast.AST | None) -> bool | None:
+    """True / False for a readable literal, None for an unreadable expression."""
+    if node is None:
+        return False
+    _, node = project.value(file, node)
+    literal = _literal(node)
+    return literal if isinstance(literal, bool) else None
+
+
+def _model_expr_id(
+    project: _Project, file: str, node: ast.AST | None, env_model: str | None, _depth: int = 0
+) -> tuple[str | None, bool]:
+    """(model id, readable) for a `model=` expression: a literal, a module
+    constant, `os.getenv("MODEL_NAME", "<default>")` (the agent's MODEL_NAME
+    when given), or a wrapper such as `Gemini(model=...)`."""
+    if node is None or _depth > 8:
+        return None, False
+    file, node = project.value(file, node)
+    literal = _literal(node)
+    if isinstance(literal, str):
+        return literal, True
+    if isinstance(node, ast.Call):
+        if _name_of(node) in ("getenv", "get") and _env_lookup(node):
+            return (env_model or _env_fallback(node)), bool(env_model or _env_fallback(node))
+        inner = _kwarg(node, "model")
+        if inner is None and node.args:
+            inner = node.args[0]
+        return _model_expr_id(project, file, inner, env_model, _depth + 1)
+    if isinstance(node, ast.Subscript) and "environ" in (_unparse(node.value) or ""):
+        return (env_model, bool(env_model))
+    return None, False
+
+
+def _search_tools(
+    project: _Project, file: str, tools: ast.AST | None
+) -> list[tuple[str, ast.AST, str | None]]:
+    """The search tools in an agent's `tools=` that clash with transfer:
+    (class, element, the tool's own `model=`). A `GoogleSearchTool` /
+    `VertexAiSearchTool` with a literal `bypass_multi_tools_limit=True`, or an
+    unreadable one, is left out."""
+    if tools is None:
+        return []
+    list_file, value = project.value(file, tools)
+    if not isinstance(value, (ast.List, ast.Tuple)):
+        return []
+    items: list[tuple[str, ast.AST]] = []
+    for element in value.elts:
+        if isinstance(element, ast.Starred):
+            starred_file, starred = project.value(list_file, element.value)
+            if isinstance(starred, (ast.List, ast.Tuple)):
+                items.extend((starred_file, e) for e in starred.elts)
+            continue
+        items.append((list_file, element))
+    found: list[tuple[str, ast.AST, str | None]] = []
+    for item_file, element in items:
+        value_file, item = project.value(item_file, element)
+        if isinstance(item, (ast.Name, ast.Attribute)):
+            if _is_adk_ref(project, value_file, item, SEARCH_TOOL_INSTANCES):
+                _, name, _ = project.symbol(value_file, item)
+                found.append((SEARCH_TOOL_INSTANCES[name], element, None))
+            continue
+        if not isinstance(item, ast.Call):
+            continue
+        cls = next(
+            (
+                c
+                for c in SEARCH_TOOL_CLASSES
+                if project.derives(value_file, item.func, (c,)) is not None
+            ),
+            None,
+        )
+        if cls is None:
+            continue
+        if cls != "EnterpriseWebSearchTool":
+            bypass = _literal_true(project, value_file, _kwarg(item, "bypass_multi_tools_limit"))
+            if bypass is not False:
+                continue  # True, or unreadable
+        own_model, _ = _model_expr_id(project, value_file, _kwarg(item, "model"), None)
+        found.append((cls, element, own_model))
+    return found
+
+
+def search_transfer_findings(
+    facts: ModuleFacts, *, adk_version: str | None = None, env_model: str | None = None
+) -> list[Finding]:
+    """AGT099: a built-in search tool on an `LlmAgent` that also has transfer targets.
+
+    ADK checks, on each turn of an agent with transfer targets, whether the
+    model can combine built-in search with function calling (Gemini 3+). If it
+    cannot, a `GoogleSearchTool` / `VertexAiSearchTool` without
+    `bypass_multi_tools_limit=True` or an `EnterpriseWebSearchTool` makes it
+    raise `ValueError` when a sub-agent is a transfer target (shape A, error),
+    and silently drop `transfer_to_agent` otherwise, so a search agent under an
+    `LlmAgent` cannot hand back (shape B, info). Gemini 1.x/2.x ids and the
+    pre-3 unnumbered names: every version. The unnumbered current aliases
+    (`gemini-flash-latest`, ...): through 2.17.0, fixed by `8921b94f3` (2.17.1;
+    nothing unprobed or on `main`). Gemini 3+: only before 2.12.0
+    (`6d52a23b8`), where every model raised. A model that is not Gemini, or
+    that cannot be read, is skipped.
+    """
+    if not any(name.startswith("google.adk") for name in facts.imports):
+        return []
+    project = _Project(_parse_files(facts.files))
+    runner = adk_version or "not probed, so written for the 2.17 target"
+    alias_fixed = runner_at_least(adk_version, GEMINI_ALIAS_FIX_SINCE, unprobed=True)
+    gemini3_fixed = runner_at_least(adk_version, SEARCH_GEMINI3_SINCE, unprobed=True)
+
+    llm: dict[int, tuple[str, ast.Call]] = {}
+    for file, tree in project.trees.items():
+        for call in ast.walk(tree):
+            if isinstance(call, ast.Call) and (
+                project.derives(file, call.func, ("Agent", "LlmAgent")) is not None
+            ):
+                llm[id(call)] = (file, call)
+
+    #: child call id -> parent call id, and each LLM agent's sub-agents:
+    #: (call or None when unresolved, mode).
+    parent: dict[int, int] = {}
+    children: dict[int, list[tuple[ast.Call | None, str | None, str]]] = {}
+    for key, (file, call) in llm.items():
+        node = _kwarg(call, "sub_agents")
+        if node is None:
+            continue
+        list_file, value = project.value(file, node)
+        if not isinstance(value, (ast.List, ast.Tuple)):
+            continue
+        entries = []
+        for element in value.elts:
+            if isinstance(element, ast.Starred):
+                continue
+            child_file, child = project.value(list_file, element)
+            label = _unparse(element) or "?"
+            if isinstance(child, ast.Call) and project.function(child_file, child.func) is None:
+                name = _literal(_kwarg(child, "name"))
+                if isinstance(element, ast.Call) and isinstance(name, str):
+                    label = name
+                entries.append((child, _mode_of(child, project, child_file), label))
+                parent.setdefault(id(child), key)
+            else:
+                entries.append((None, "", label))  # a factory or an import: mode unknown, default
+        children[key] = entries
+
+    def label(call: ast.Call) -> str:
+        name = _literal(_kwarg(call, "name"))
+        head = _name_of(call.func) or "Agent"
+        return f"{head} {name!r}" if isinstance(name, str) else f"{head}(...)"
+
+    def model_of(key: int, depth: int = 0) -> tuple[str | None, bool]:
+        file, call = llm[key]
+        node = _kwarg(call, "model")
+        if node is not None:
+            return _model_expr_id(project, file, node, env_model)
+        if any(kw.arg is None for kw in call.keywords):
+            return None, False
+        up = parent.get(key)
+        if up is not None and up in llm and depth < 32:
+            return model_of(up, depth + 1)
+        return None, False  # ADK's default model differs by release
+
+    def verdict(model: str | None) -> str | None:
+        """Why the model cannot take search plus function calling here, or None."""
+        generation = gemini_generation(model)
+        if generation == "pre3":
+            return (
+                "Gemini models before 3 cannot combine built-in search with function calling, "
+                "on every ADK version"
+            )
+        if generation == "alias" and not alias_fixed:
+            return (
+                f"through ADK 2.17.0 an unnumbered alias counts as older than Gemini 3; "
+                f"2.17.1 (`{GEMINI_ALIAS_COMMIT}`) counts it as current"
+            )
+        if generation in ("alias", "current") and not gemini3_fixed:
+            return (
+                f"before ADK {SEARCH_GEMINI3_SINCE} (`{SEARCH_GEMINI3_COMMIT}`) the check "
+                "ignores the model, so every model fails it"
+            )
+        return None
+
+    findings: list[Finding] = []
+    flagged: set[int] = set()
+    for key, (file, call) in llm.items():
+        searches = _search_tools(project, file, _kwarg(call, "tools"))
+        if not searches:
+            continue
+        agent_model, readable = model_of(key)
+        targets = [
+            entry
+            for entry in children.get(key, [])
+            if entry[1] is not None and entry[1] not in DELEGATED_MODES
+        ]
+        for cls, element, own_model in searches:
+            model = own_model or agent_model
+            if not model or (not own_model and not readable):
+                continue
+            why = verdict(model)
+            if why is None:
+                continue
+            tool = f"{cls}(...)" if isinstance(element, ast.Call) else (_unparse(element) or cls)
+            if targets:
+                flagged.add(key)
+                names = ", ".join(f"`{entry[2]}`" for entry in targets)
+                findings.append(
+                    Finding(
+                        id="AGT099",
+                        severity="error",
+                        area="tool",
+                        message=(
+                            f"{label(call)} has `{tool}` and transfer-target sub-agents "
+                            f"({names}) on `{model}`: ADK raises `ValueError: Agent ... has "
+                            f"sub-agent transfer targets but is configured with {cls}` on the "
+                            f"agent's first turn, before any model call; {why} (runner {runner})"
+                        ),
+                        path=file,
+                        locator=f"line {call.lineno}",
+                        fix=SEARCH_TRANSFER_FIX,
+                        source=_SRC_SEARCH_TRANSFER,
+                    )
+                )
+                break
+            up = parent.get(key)
+            if up is None or up not in llm or key in flagged:
+                continue
+            _, parent_call = llm[up]
+            mode = _mode_of(call, project, file)
+            if mode is None or mode in DELEGATED_MODES:
+                continue
+            if (
+                _literal_true(project, file, _kwarg(call, "disallow_transfer_to_parent"))
+                is not False
+            ):
+                continue  # True, or unreadable
+            findings.append(
+                Finding(
+                    id="AGT099",
+                    severity="info",
+                    area="tool",
+                    message=(
+                        f"{label(call)} has `{tool}` on `{model}` and is a transfer target of "
+                        f"{label(parent_call)}: ADK sends it no "
+                        "`transfer_to_agent`, without an error, so once the conversation "
+                        "reaches it, it cannot hand back to its parent or a sibling; "
+                        f"{why} (runner {runner})"
+                    ),
+                    path=file,
+                    locator=f"line {call.lineno}",
+                    fix=SEARCH_CHILD_FIX,
+                    source=_SRC_SEARCH_TRANSFER,
+                )
+            )
+            break
+    return sorted(findings, key=lambda f: (f.path or "", int((f.locator or "line 0").split()[-1])))
+
+
+# -- AGT100: an agent callback that only sets an event action (through 2.17.1) ---------------
+
+ACTION_ONLY_COMMIT = "9cce97796"
+#: Main after 2.17.1 reads 2.17.1 in version.py, so the first release that can
+#: carry the fix is 2.17.2; `main` (unparsable) counts as having it.
+ACTION_ONLY_FIXED_SINCE = "2.17.2"
+AGENT_CALLBACKS = ("before_agent_callback", "after_agent_callback")
+ACTION_FIELDS = ("escalate", "transfer_to_agent", "skip_summarization")
+_SRC_ACTION_ONLY = (
+    "adk-python v2.17.1: agents/base_agent.py (_handle_agent_callbacks: an event only for "
+    "content, a state delta or an artifact delta); 9cce97796 (main after 2.17.1); measured "
+    "with a LoopAgent on 2.16.1, 2.17.1 and main"
+)
+ACTION_ONLY_FIX = (
+    "also write a state key in the same callback (for example "
+    '`callback_context.state["stop_reason"] = "done"`): with a state delta ADK emits the event '
+    "and the action with it (measured), or return content; on a runner after 2.17.1 the "
+    "action alone is enough"
+)
+ACTION_ONLY_INFO_FIX = (
+    "nothing to change for this runner; to run on 2.17.1 or older as well, also write a state "
+    "key in the same callback"
+)
+_STATE_METHODS = ("update", "setdefault", "pop", "__setitem__", "__delitem__")
+
+
+def _is_state(node: ast.AST | None) -> bool:
+    return isinstance(node, ast.Attribute) and node.attr == "state"
+
+
+def _action_only(function: ast.FunctionDef | ast.AsyncFunctionDef) -> list[tuple[str, int]]:
+    """The event actions `function` sets, when it sets nothing else that makes
+    ADK emit an event (state, artifacts, returned content); else []."""
+    actions: list[tuple[str, int]] = []
+    for node in _own_nodes(function):
+        if isinstance(node, ast.Return) and not _none_constant(node.value):
+            return []
+        if isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign, ast.Delete)):
+            targets = node.targets if isinstance(node, (ast.Assign, ast.Delete)) else [node.target]
+            value = getattr(node, "value", None)
+            for target in targets:
+                if isinstance(target, ast.Subscript) and _is_state(target.value):
+                    return []
+                if (
+                    isinstance(node, (ast.Assign, ast.AnnAssign))
+                    and isinstance(target, ast.Attribute)
+                    and target.attr in ACTION_FIELDS
+                    and isinstance(target.value, ast.Attribute)
+                    and target.value.attr in ("actions", "_event_actions")
+                    and not (isinstance(value, ast.Constant) and value.value in (None, False))
+                ):
+                    actions.append((target.attr, node.lineno))
+        elif isinstance(node, ast.Attribute) and node.attr in ("state_delta", "artifact_delta"):
+            return []
+        elif isinstance(node, ast.Call):
+            func = node.func
+            if (_name_of(func) or "") in ("save_artifact", "save_artifact_async"):
+                return []
+            if (
+                isinstance(func, ast.Attribute)
+                and func.attr in _STATE_METHODS
+                and _is_state(func.value)
+            ):
+                return []
+    return actions
+
+
+def _agent_callback_functions(
+    project: _Project,
+) -> list[tuple[str, ast.FunctionDef | ast.AsyncFunctionDef, str, str]]:
+    """Functions bound as `before_agent_callback` / `after_agent_callback`:
+    (file, def, which, owner), from an agent keyword (a function or a list of
+    them) or a `BasePlugin` subclass method of that name."""
+    found: list[tuple[str, Any, str, str]] = []
+    seen: set[tuple[int, str]] = set()
+
+    def functions_of(file: str, expr: ast.AST | None) -> list[tuple[str, Any]]:
+        value_file, value = project.value(file, expr)
+        items = value.elts if isinstance(value, (ast.List, ast.Tuple)) else [value]
+        out = []
+        for item in items:
+            item_file, item = project.value(value_file, item)
+            if isinstance(item, ast.Name):
+                function = project.function(item_file, item)
+                if function is not None:
+                    out.append(function)
+        return out
+
+    for file, tree in project.trees.items():
+        if not _imports_adk(project, file):
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call):
+                for keyword in node.keywords:
+                    if keyword.arg not in AGENT_CALLBACKS:
+                        continue
+                    owner = _call_label(node, _name_of(node.func) or "agent")
+                    for function_file, function in functions_of(file, keyword.value):
+                        if (id(function), keyword.arg) in seen:
+                            continue
+                        seen.add((id(function), keyword.arg))
+                        found.append((function_file, function, keyword.arg, owner))
+            elif isinstance(node, ast.ClassDef):
+                if all(project.derives(file, b, ("BasePlugin",)) is None for b in node.bases):
+                    continue
+                for item in node.body:
+                    if (
+                        isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
+                        and item.name in AGENT_CALLBACKS
+                        and (id(item), item.name) not in seen
+                    ):
+                        seen.add((id(item), item.name))
+                        found.append((file, item, item.name, f"plugin `{node.name}`"))
+    return found
+
+
+def action_only_callback_findings(
+    facts: ModuleFacts, *, adk_version: str | None = None
+) -> list[Finding]:
+    """AGT100: a before/after agent callback that only sets an event action.
+
+    Through 2.17.1 ADK turns an agent callback into an event only when it
+    returned content or changed state or artifacts, so `escalate`,
+    `transfer_to_agent` or `skip_summarization` set on their own are dropped
+    without an error: a `LoopAgent` runs on to `max_iterations` (measured on
+    2.16.1 and 2.17.1; writing a state key as well makes it stop). `9cce97796`
+    (main after 2.17.1) emits them. Warn through 2.17.1 and unprobed; info on
+    2.17.2+/`main`. A state write through a helper the reader cannot see makes
+    this a false positive, so only direct writes count.
+    """
+    if not any(name.startswith("google.adk") for name in facts.imports):
+        return []
+    project = _Project(_parse_files(facts.files))
+    fixed = runner_at_least(adk_version, ACTION_ONLY_FIXED_SINCE, unprobed=False)
+    runner = adk_version or "not probed, so written for the 2.17 target"
+    findings: list[Finding] = []
+    for file, function, which, owner in _agent_callback_functions(project):
+        actions = _action_only(function)
+        if not actions:
+            continue
+        fields = ", ".join(f"`actions.{name}`" for name in dict.fromkeys(a for a, _ in actions))
+        if owner.startswith("plugin `"):
+            who = f"plugin `{owner[len('plugin `') : -1]}.{function.name}` sets only {fields}"
+        else:
+            who = f"`{function.name}` ({which} of {owner}) sets only {fields}"
+        escalates = any(name == "escalate" for name, _ in actions)
+        if fixed:
+            severity, fix = "info", ACTION_ONLY_INFO_FIX
+            message = (
+                f"{who}, without a state write or returned content: from `{ACTION_ONLY_COMMIT}` "
+                "(main after 2.17.1) ADK emits such an action as its own event; through ADK "
+                "2.17.1 it was dropped"
+            )
+            if which == "before_agent_callback" and escalates:
+                message += (
+                    ". An `escalate` from a before-agent callback still lets the agent run once"
+                )
+        else:
+            severity, fix = "warn", ACTION_ONLY_FIX
+            message = (
+                f"{who}, without a state write or returned content: through ADK 2.17.1 an "
+                "agent callback becomes an event only when it returns content or changes state "
+                "or artifacts, so the action is dropped without an error"
+            )
+            if escalates:
+                message += (
+                    ": an `escalate` meant to end a `LoopAgent` does not, and the loop runs on "
+                    "to `max_iterations` (measured on 2.16.1 and 2.17.1: four model calls "
+                    "instead of one)"
+                )
+            message += f". `{ACTION_ONLY_COMMIT}` (main after 2.17.1) emits it"
+        findings.append(
+            Finding(
+                id="AGT100",
+                severity=severity,
+                area="agent",
+                message=f"{message} (runner {runner})",
+                path=file,
+                locator=f"line {actions[0][1]}",
+                fix=fix,
+                source=_SRC_ACTION_ONLY,
+            )
+        )
+    return sorted(findings, key=lambda f: (f.path or "", int((f.locator or "line 0").split()[-1])))
+
+
+# -- AGT101: `RetryConfig(exceptions=...)` that is not a collection --------------------------
+
+RETRY_EXCEPTIONS_COMMIT = "0b1ab1175"
+RETRY_EXCEPTIONS_FIXED_SINCE = "2.17.2"
+_SRC_RETRY_EXCEPTIONS = (
+    "adk-python v2.17.1: workflow/_retry_config.py (_normalize_exceptions iterates the value; "
+    "same since 2.9.0); 0b1ab1175 (main after 2.17.1) rejects bare strings and non-collections; "
+    "measured on 2.16.1, 2.17.1 and main"
+)
+RETRY_EXCEPTIONS_FIX = (
+    'pass a list: `exceptions=["TimeoutError"]` or `exceptions=[TimeoutError]` (a one-element '
+    'tuple needs its comma: `("TimeoutError",)`)'
+)
+_BUILTIN_EXCEPTIONS = frozenset(
+    name
+    for name in dir(builtins)
+    if isinstance(getattr(builtins, name), type)
+    and issubclass(getattr(builtins, name), BaseException)
+)
+
+
+def _exception_class(project: _Project, file: str, node: ast.AST, _depth: int = 0) -> bool:
+    """Is a bare name or attribute clearly an exception class? A builtin
+    exception, a name ending in `Error` / `Exception`, or a project class that
+    derives from one."""
+    name = _name_of(node) or ""
+    if name in _BUILTIN_EXCEPTIONS or name.endswith(("Error", "Exception")):
+        return True
+    if not isinstance(node, ast.Name) or _depth > 8:
+        return False
+    for _, cls in project.classes.get(name, []):
+        if any(_exception_class(project, file, base, _depth + 1) for base in cls.bases):
+            return True
+    return False
+
+
+def retry_exception_findings(
+    facts: ModuleFacts, *, adk_version: str | None = None
+) -> list[Finding]:
+    """AGT101: `RetryConfig(exceptions=...)` given a string, a class or a dict.
+
+    `RetryConfig` iterates `exceptions`. A string is split into characters
+    through 2.17.1, so no exception name matches and the node is never retried
+    (warn; `ValidationError` from `0b1ab1175`, main after 2.17.1: error). A
+    bare exception class raises `TypeError: 'type' object is not iterable`
+    through 2.17.1 and `ValidationError` on main (error on every version). A
+    dict works by accident through 2.17.1, its keys being the names (info), and
+    is rejected on main (error). A variable or a call is not judged.
+    """
+    if not any(name.startswith("google.adk") for name in facts.imports):
+        return []
+    project = _Project(_parse_files(facts.files))
+    fixed = runner_at_least(adk_version, RETRY_EXCEPTIONS_FIXED_SINCE, unprobed=False)
+    runner = adk_version or "not probed, so written for the 2.17 target"
+    findings: list[Finding] = []
+    for file, tree in project.trees.items():
+        for call in ast.walk(tree):
+            if not isinstance(call, ast.Call) or not _is_adk_ref(
+                project, file, call.func, ("RetryConfig",)
+            ):
+                continue
+            node = _kwarg(call, "exceptions")
+            if node is None:
+                continue
+            value_file, value = project.value(file, node)
+            shown = _unparse(node) or "..."
+            if len(shown) > 60:
+                shown = shown[:57] + "..."
+            who = f"`RetryConfig(exceptions={shown})`"
+            if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                chars = ", ".join(repr(c) for c in value.value[:3])
+                if fixed:
+                    severity = "error"
+                    message = (
+                        f"{who} passes a string, not a list: from `{RETRY_EXCEPTIONS_COMMIT}` "
+                        "(main after 2.17.1) building it raises `ValidationError`. Through "
+                        "ADK 2.17.1 it was split into characters and never matched"
+                    )
+                else:
+                    severity = "warn"
+                    message = (
+                        f"{who} passes a string, not a list: through ADK 2.17.1 it is split "
+                        f"into characters ([{chars}, ...]), so no exception name matches and the "
+                        "node is never retried, without an error (measured on 2.16.1 and 2.17.1 with "
+                        '`exceptions="TimeoutError"`). '
+                        f"`{RETRY_EXCEPTIONS_COMMIT}` (main after 2.17.1) raises `ValidationError`"
+                    )
+            elif isinstance(value, ast.Dict):
+                if fixed:
+                    severity = "error"
+                    message = (
+                        f"{who} passes a dict: from `{RETRY_EXCEPTIONS_COMMIT}` (main after "
+                        "2.17.1) building it raises `ValidationError`. Through ADK 2.17.1 "
+                        "its keys were taken as the exception names"
+                    )
+                else:
+                    severity = "info"
+                    message = (
+                        f"{who} passes a dict: through ADK 2.17.1 its keys are taken as the "
+                        f"exception names, which works by accident; `{RETRY_EXCEPTIONS_COMMIT}` "
+                        "(main after 2.17.1) raises `ValidationError` for it"
+                    )
+            elif isinstance(value, (ast.Name, ast.Attribute)) and _exception_class(
+                project, value_file, value
+            ):
+                severity = "error"
+                message = (
+                    f"{who} passes the class itself, not a list: building it raises "
+                    "`TypeError: 'type' object is not iterable` through ADK 2.17.1 and "
+                    f"`ValidationError` from `{RETRY_EXCEPTIONS_COMMIT}` (main after 2.17.1), "
+                    "so the module fails to load"
+                )
+            else:
+                continue
+            findings.append(
+                Finding(
+                    id="AGT101",
+                    severity=severity,
+                    area="agent",
+                    message=f"{message} (runner {runner})",
+                    path=file,
+                    locator=f"line {call.lineno}",
+                    fix=RETRY_EXCEPTIONS_FIX,
+                    source=_SRC_RETRY_EXCEPTIONS,
+                )
+            )
+    return sorted(findings, key=lambda f: (f.path or "", int((f.locator or "line 0").split()[-1])))
+
+
+# -- AGT102: a tool that takes the caller's identity from the model (heuristic) ----------------
+
+CALLER_ID_PARAMS = ("user_id", "account_id", "tenant_id", "customer_id")
+_SRC_CALLER_ID = (
+    "Bobby Power, Google Cloud Blog, 2026-12-18, 'From 24 hours to 6 seconds: Support agents "
+    "with ADK and Cloud SQL' (identity from ToolContext); adk-python: agents/readonly_context.py "
+    "(user_id), tools/tool_context.py"
+)
+CALLER_ID_FIX = (
+    "if the value identifies the caller, drop the parameter and read it in the tool from "
+    "`tool_context` (`tool_context.user_id`, or a key the app put in `tool_context.state`); if "
+    "the tool looks up other people on purpose (an admin or support lookup), keep it and check "
+    "inside the tool that the caller may see that record"
+)
+
+
+def caller_id_param_findings(facts: ModuleFacts) -> list[Finding]:
+    """AGT102 (heuristic, info): a bound function tool with a parameter named
+    `user_id`, `account_id`, `tenant_id` or `customer_id`. The model fills
+    every tool argument, so a prompt can name someone else's id. One finding
+    per tool."""
+    findings: list[Finding] = []
+    for name in sorted(facts.bound_tool_names):
+        binding = resolve_tool(facts, name)
+        if binding.status != "defined" or binding.spec is None:
+            continue
+        tool = binding.spec
+        params = [p.name for p in tool.schema_params if p.name in CALLER_ID_PARAMS]
+        if not params:
+            continue
+        listed = ", ".join(f"`{p}`" for p in params)
+        findings.append(
+            Finding(
+                id="AGT102",
+                severity="info",
+                area="tool",
+                message=(
+                    f"tool {tool.name!r} takes {listed} as {'an argument' if len(params) == 1 else 'arguments'}, "
+                    "and the model fills every tool argument: a user can ask for someone else's "
+                    "record by naming their id, and the tool cannot tell"
+                ),
+                path=tool.file,
+                locator=f"line {tool.lineno}",
+                fix=CALLER_ID_FIX,
+                source=_SRC_CALLER_ID,
+            )
+        )
+    return findings
+
+
+# -- CFG081 (eval_config.py): a before_agent_callback that answers ------------------------------
+
+CONTENT_CALLS = ("Content", "ModelContent", "UserContent")
+
+
+def _returns_content(function: ast.FunctionDef | ast.AsyncFunctionDef) -> int | None:
+    """The line of a `return types.Content(...)` (or `ModelContent(...)`, or a
+    local name bound to one) in `function`, else None."""
+    bound: set[str] = set()
+    nodes = list(_own_nodes(function))
+    for node in nodes:
+        if (
+            isinstance(node, ast.Assign)
+            and isinstance(node.value, ast.Call)
+            and _name_of(node.value.func) in CONTENT_CALLS
+        ):
+            bound.update(t.id for t in node.targets if isinstance(t, ast.Name))
+    for node in sorted((n for n in nodes if isinstance(n, ast.Return)), key=lambda n: n.lineno):
+        value = node.value
+        if isinstance(value, ast.Call) and _name_of(value.func) in CONTENT_CALLS:
+            return node.lineno
+        if isinstance(value, ast.Name) and value.id in bound:
+            return node.lineno
+    return None
+
+
+def before_agent_reply_callbacks(facts: ModuleFacts) -> list[tuple[str, str, str, int]]:
+    """`before_agent_callback`s (agent keyword or plugin method) that can return
+    content: (file, function, owner, line of the return)."""
+    if not any(name.startswith("google.adk") for name in facts.imports):
+        return []
+    project = _Project(_parse_files(facts.files))
+    found = []
+    for file, function, which, owner in _agent_callback_functions(project):
+        if which != "before_agent_callback":
+            continue
+        line = _returns_content(function)
+        if line is not None:
+            found.append((file, function.name, owner, line))
+    return sorted(found)

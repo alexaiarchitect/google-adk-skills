@@ -99,7 +99,7 @@ Three worth memorising, because they cover most first reports:
 
 | Shape | Signature | Layer | First fix |
 |---|---|---|---|
-| **loop** | the same call with the same arguments, three or more times | tool | nothing new is coming back: make the error response say what to change, and cap retries in the instruction |
+| **loop** | the same call with the same arguments, three or more times | tool | nothing new is coming back: make the error response say what to change, and cap identical retries in a `before_tool_callback` (`/adk:agent-create` `runtime-controls.md`); a limit in the instruction alone is a stopgap |
 | **stall** | model text where a call was required | prompt | no safe path for this input; define the default action for an ambiguous request |
 | **varies per run** | passes sometimes | model | lower the temperature, then make the requirement explicit, then reconsider the model |
 
@@ -117,7 +117,7 @@ all, so read the script's output rather than matching by eye.
 - right arguments, wrong sequence → **prompt layer**: add the ordering rule.
 - a tool that should have been called never is → **prompt layer**: the
   descriptions do not distinguish it. For an MCP tool, check first that the model
-  was offered it (through 2.16.1 only the first page of the list is read).
+  was offered it (through 2.16.1 only the first page of the list is read; 2.17.0 reads every page).
 - everything looks right and the outcome is wrong → **cascade**: work backwards
   to the first divergence.
 

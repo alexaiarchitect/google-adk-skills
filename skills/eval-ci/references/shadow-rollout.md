@@ -109,7 +109,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install "google-adk[eval]==2.16.*"
+      - run: pip install "google-adk[eval]==2.17.*"
       - uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ vars.WIF_PROVIDER }}
@@ -149,6 +149,26 @@ never-scored cases. The same rules as the other
 tiers apply: pin the ADK version, upload `.adk/eval_history/` with
 `if: always()`, fail on `NOT_EVALUATED`.
 
+## After the switch: scoring live turns
+
+Once a revision takes traffic, scoring its turns continuously is the L4 step
+(`maturity.md`), and the scoring pipeline then needs the same care as the
+agent (Jain and Patil, below):
+
+- **Off the request path.** After a turn ends, hand a copy of its events (the
+  user text, the tool calls and results, the reply) to a queue and return to the
+  user; a separate worker runs the judges and writes the scores. A low score
+  then points at one stored invocation you can reopen and replay as a case.
+- **Each score once.** Queues redeliver after a timeout, so the original and the
+  retry can both write a row and inflate or deflate a rate. Key every scored
+  record by invocation id, and check for it before scoring and again just before
+  writing; results loaded from `adk eval` runs need the same key (eval set,
+  case and repetition).
+- **Load-test the pipeline before launch** at the concurrency you expect,
+  changing one setting per test (worker size, concurrency, backoff, timeouts),
+  so each failure has one cause. Run a turn's metrics in parallel inside the
+  worker rather than one after another.
+
 ## When it is worth it
 
 For an agent that already has a PR tier and a nightly tier, takes real traffic,
@@ -174,3 +194,11 @@ continuous evaluation: engineering reliable AI agents", Google Cloud blog,
 https://cloud.google.com/blog/topics/developers-practitioners/from-vibe-checks-to-continuous-evaluation-engineering-reliable-ai-agents.
 The refused caller: Madhav Sood and Neeraj Agrawal, "Securing machine-to-machine access to Gemini Enterprise agents", Google Developers Blog, 2026-12-08, https://developers.googleblog.com/securing-machine-to-machine-access-to-gemini-enterprise-agents/
 (paraphrased, no phrase quoted, no code or figures reproduced).
+Live scoring off the request path, one score per invocation, load tests one
+change at a time: Ankul Jain and Hema Patil, "How our field engineers fixed
+production issues faster with real-time agent evaluation", Google Cloud Blog,
+2026-12-19 (the blog's feed date is 2026-12-18),
+https://cloud.google.com/blog/topics/consulting/fix-production-issues-faster-with-real-time-agent-evaluation/
+(about the Gen AI evaluation service, no ADK content; its loss-clustering and SDK
+evaluation calls are Gemini platform tools, not ADK; paraphrased, no phrase
+quoted, no figures reproduced).

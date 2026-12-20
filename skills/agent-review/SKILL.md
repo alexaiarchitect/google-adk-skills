@@ -60,9 +60,9 @@ are at `${CLAUDE_SKILL_DIR}/../<skill>/scripts/`.
 | # | Dimension | What goes wrong |
 |---|---|---|
 | 1 | loader and naming | nothing loadable exported; a name that is not an identifier, or is `user`; two agents in the tree with one name (`AGT015`); an app directory `adk` cannot load (`ENV015`) |
-| 2 | model policy | retiring `gemini-2.0-flash` / `gemini-2.5-flash` (a plugin policy, so a warning), preview ids, hardcoded dated ids; a `max_output_tokens` below 1024 on a thinking model (`AGT084`); thoughts graded by a judge metric (`AGT087`); sampling settings on a Claude model (`AGT090`) |
-| 3 | agent configuration | sampling kwargs passed directly; `generate_content_config` carrying tools, system_instruction, response_schema or `http_options.base_url` (`AGT003`); `max_parallel_workers=` on an `LlmAgent` (`AGT085`) |
-| 4 | tool contracts | no docstring, no `Args:`, untyped parameters, raising instead of returning, no `status`; an `Enum` parameter used as a string (`AGT086`) |
+| 2 | model policy | retiring `gemini-2.0-flash` / `gemini-2.5-flash` (a plugin policy, so a warning), preview ids, hardcoded dated ids; a `max_output_tokens` below 1024 on a thinking model (`AGT084`); thoughts graded by a judge metric (`AGT087`); sampling settings on a Claude model (`AGT090`); a search tool beside transfer targets on a model ADK treats as pre-Gemini-3 (`AGT099`) |
+| 3 | agent configuration | sampling kwargs passed directly; `generate_content_config` carrying tools, system_instruction, response_schema or `http_options.base_url` (`AGT003`); `max_parallel_workers=` on an `LlmAgent` (`AGT085`); an agent callback whose `escalate` is dropped (`AGT100`); `RetryConfig(exceptions=)` not a list (`AGT101`) |
+| 4 | tool contracts | no docstring, no `Args:`, untyped parameters, raising instead of returning, no `status`; an `Enum` parameter used as a string (`AGT086`); the caller's identity as a model-filled parameter (`AGT102`) |
 | 5 | state | `session.state[...] = ...` on a service-fetched session; an instruction `{key}` nothing writes or seeds (`AGT080`) |
 | 6 | App wiring | no `App`, so plugins, caching and resumability cannot reach a run; a plugin order that skips later callbacks (`AGT092`) |
 | 7 | 2.x drift | `SequentialAgent` / `ParallelAgent` / `LoopAgent`, `global_instruction`, YAML config agents |
@@ -93,7 +93,7 @@ are at `${CLAUDE_SKILL_DIR}/../<skill>/scripts/`.
   `run_async` run, on 2.9 its body never runs. As an info it means the agent is
   live but no eval config sets `live_model_config`, so evals never exercise the
   streaming. Point at `../agent-create/references/live-agents.md`.
-- **Released behaviour decides the severity; the target is 2.16.** `AGT082`
+- **Released behaviour decides the severity; the target is 2.17.** `AGT082`
   (memory tools inside an `AgentTool`) warns only for `--adk-version` ≤ 2.13.0,
   where they search a fresh, empty store; 2.14.0 shares the parent's memory.
   `ENV015` is an error when the loader refuses the app directory name (a hyphen,
@@ -118,23 +118,35 @@ are at `${CLAUDE_SKILL_DIR}/../<skill>/scripts/`.
   `retry_config` assigned to a built `Workflow` (or in its `model_post_init`),
   an error from 2.16.0 (frozen field, pydantic `ValidationError`), info on
   2.15.1 or older; pass it to the constructor, `node(wf, retry_config=)` or `model_copy(update=)`.
-- **Four bugs still live in 2.16.1, fixed only on main.** `AGT092`: a bundled plugin
-  listed before others ends the plugin chain, so list it last. `AGT093`:
-  `Workflow(graph=...)` nested in another workflow hands on `None`; use `edges=`.
-  `AGT094` (error): a custom `EvalSetResultsManager` without
-  `multi_run_case_summaries` fails a multi-run eval after the last run. `AGT095`
-  (warn): `auth_config` given to `node()` / `build_node()` around something
-  already a node is dropped, so the node runs without credentials; put it on the
-  function's own `@node` or `FunctionNode`. Only `AGT094` raises; `AGT093` raises
-  only when the next node types its input. A git-main build reports 2.16.1 too:
-  pass `--adk-version main` for one.
+- **Four bugs live through 2.16.1, fixed in 2.17.0.** They warn only on a runner
+  at 2.16.1 or older. `AGT092`: a bundled plugin listed before others ends the
+  plugin chain, so list it last. `AGT093`: `Workflow(graph=...)` nested in
+  another workflow hands on `None`; use `edges=`. `AGT094` (error): a custom
+  `EvalSetResultsManager` without `multi_run_case_summaries` fails a multi-run
+  eval after the last run. `AGT095` (warn): `auth_config` given to `node()` /
+  `build_node()` around something already a node is dropped, so the node runs
+  without credentials; put it on the function's own `@node` or `FunctionNode`
+  (2.17.0 raises for the shapes it cannot keep, so an error there).
+- **One check for 2.17.1, two for main, one heuristic.** `AGT099` (error): `google_search`,
+  `VertexAiSearchTool` without `bypass_multi_tools_limit=True` or
+  `EnterpriseWebSearchTool` on an agent with sub-agents it can transfer to raises
+  on the first turn for Gemini 1.x/2.x ids, and for the `-latest` aliases through
+  2.17.0; info for a search sub-agent that cannot transfer back.
+  `AGT100` (warn through 2.17.1): an agent callback that only sets
+  `actions.escalate`, `transfer_to_agent` or `skip_summarization` loses it, so a
+  `LoopAgent` runs to `max_iterations`; write a state key in the same callback.
+  `AGT101`: `RetryConfig(exceptions=)` as a string (never retries through 2.17.1),
+  a bare class (raises everywhere) or a dict; pass a list. `AGT102` (info,
+  heuristic): a tool parameter `user_id`, `account_id`, `tenant_id` or
+  `customer_id` the model fills; read identity from `tool_context`, or authorise
+  inside the tool. A git-main build reports 2.17.1: pass `--adk-version main`.
 - **Classifiers (labs).** `AGT096` (error): `OpenAIDecisionsClassifier` or
   `TypesafeClassifier` imported from `google.adk.labs.classifiers`, which never
   exports them; import from `google.adk.integrations.*`. `AGT097`: `questions=`,
   `route_fn=`, `routes=` on `ClassifierNode` or Vertex arguments on
-  `GeminiDecisionsClassifier`, main-only and ignored by 2.16.1 (warn), or an error
-  when `questions=` replaces `question=`; on main, an error for `route_fn=` or
-  `routes=` beside `question=`, which raises there. `AGT098` (info): a confirmation
+  `GeminiDecisionsClassifier`, new in 2.17.0 and ignored by 2.16.1 (warn), or an
+  error when `questions=` replaces `question=`; from 2.17.0, an error for
+  `route_fn=` or `routes=` beside `question=`, which raises there. `AGT098` (info): a confirmation
   predicate or blocking `before_tool_callback` whose `except` handler lets the
   call run; a failed check should ask or block.
 - **Two infos that read like style notes and are not.** `AGT083`: the model
@@ -168,7 +180,7 @@ The 1.x-to-2.x drift table lives in the router skill:
 
 | Command | Does | Exit codes |
 |---|---|---|
-| `scripts/lint_agent.py <agent-dir> [--strict] [--no-backend] [--adk-version V] [--json]` | the static review, fourteen dimensions (streaming tools: `AGT081`, warn on a text model, info on a live one whose evals lack `live_model_config`); `--adk-version` stands in for the resolved runner in version-gated checks (`AGT066`, `AGT074`, `AGT082`, `AGT085`, `AGT086`, `AGT087`, `AGT089`, `AGT090`, `AGT091`, `AGT092`, `AGT093`, `AGT094`, `AGT095`, `AGT097`; without it the review is written for the 2.16 target, and `main` stands for a git-main build) | 0 clean, 1 findings, 2 no agent |
+| `scripts/lint_agent.py <agent-dir> [--strict] [--no-backend] [--adk-version V] [--json]` | the static review, fourteen dimensions (streaming tools: `AGT081`, warn on a text model, info on a live one whose evals lack `live_model_config`); `--adk-version` stands in for the resolved runner in version-gated checks (`AGT066`, `AGT074`, `AGT082`, `AGT085`, `AGT086`, `AGT087`, `AGT089`, `AGT090`, `AGT091`, `AGT092`, `AGT093`, `AGT094`, `AGT095`, `AGT097`, `AGT099`, `AGT100`, `AGT101`; without it the review is written for the 2.17 target, and `main` stands for a git-main build) | 0 clean, 1 findings, 2 no agent |
 | `scripts/load_agent.py <agent-dir> [--json]` | imports it the way ADK does | 0 loaded, 1 did not load, 2 no runner |
 
 ## Completion checklist

@@ -1,7 +1,8 @@
 """Rules for sync round 19: three bugs that exist in ADK 2.16.0 and are fixed
 on main after it (edf3caa80), each reproduced on a real install, and the
 two-part version comparison. Round 20 found all three still live in 2.16.1, so
-the gate moved to 2.16.2.
+the gate moved to 2.16.2; round 21 found all three fixed in 2.17.0, so the gate
+is 2.17.0 and an unprobed runner (the 2.17 target) counts as fixed.
 
 AGT092, a plugin order that silently skips callbacks (`372c89a1a`); AGT093, a
 graph handed to a `Workflow` without validation (`2fbd38dfb`); AGT094, an
@@ -36,10 +37,10 @@ from adk_skills.tools_ast import (
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[2]
 AGENTS = PLUGIN_ROOT / "tests" / "fixtures" / "agents"
-#: Runners with the bugs (None = unprobed, written for the 2.16 target).
-BUGGY = [None, "2.16.1", "2.16", "2.16.0", "2.15.1", "2.15.0", "2.15"]
+#: Runners with the bugs (round 21: unprobed is the 2.17 target, which has the fixes).
+BUGGY = ["2.16.1", "2.16.2", "2.16", "2.16.0", "2.15.1", "2.15.0", "2.15"]
 OLD = ["2.14.1", "2.9.2"]
-FIXED = ["2.16.2", "2.17", "main", "2.16.0.dev1", "edf3caa80"]
+FIXED = [None, "2.17.0", "2.17", "2.17.1", "main", "2.16.0.dev1", "edf3caa80"]
 OWN = {"plugin_order", "plugin_order_save_files", "workflow_graph_nested", "results_manager"}
 
 
@@ -132,8 +133,8 @@ def test_agt092_warns_about_the_plugin_and_the_agent(version):
     )
     assert "`after_tool_callback` of `AuditPlugin` (listed later)" in finding.message
     assert "('receipt_reader' (agent.py line 43))" in finding.message
-    runner = version or "not probed, so written for the 2.16 target"
-    assert finding.message.endswith(f"`372c89a1a` (main after 2.16.1) fixes it (runner {runner})")
+    runner = version or "not probed, so written for the 2.17 target"
+    assert finding.message.endswith(f"`372c89a1a` (ADK 2.17.0) fixes it (runner {runner})")
     assert finding.fix == f"{MULTIMODAL_ORDER_FIX}; {MULTIMODAL_AGENT_FIX}"
 
 
@@ -181,7 +182,7 @@ root_agent = LlmAgent(name="a", model="gemini-flash-latest", instruction="Answer
 """
 
 
-def _plugins(tmp_path, body, version=None, **more):
+def _plugins(tmp_path, body, version="2.16.1", **more):
     facts = _project(tmp_path, **{"agent.py": PLUGIN_HEAD + textwrap.dedent(body), **more})
     return plugin_order_findings(facts, adk_version=version)
 
@@ -327,7 +328,7 @@ def test_agt092_a_foreign_class_of_the_same_name_is_not_adk(tmp_path):
             """
         },
     )
-    assert plugin_order_findings(facts) == []
+    assert plugin_order_findings(facts, adk_version="2.16.1") == []
 
 
 def test_agt092_model_armor_defines_the_callback_from_2_12(tmp_path):
@@ -337,7 +338,7 @@ def test_agt092_model_armor_defines_the_callback_from_2_12(tmp_path):
     app = App(name="x", root_agent=root_agent, plugins=[MultimodalToolResultsPlugin(), ModelArmorPlugin()])
     """
     facts = _project(tmp_path, **{"agent.py": PLUGIN_HEAD + textwrap.dedent(body)})
-    for version, severities in ((None, ["warn"]), ("2.12", ["warn"]), ("2.11.0", [])):
+    for version, severities in (("2.16.1", ["warn"]), ("2.12", ["warn"]), ("2.11.0", [])):
         found = plugin_order_findings(facts, adk_version=version)
         assert [f.severity for f in found] == severities, version
 
@@ -385,7 +386,7 @@ def test_agt093_warns_when_nested(version):
     for finding in found:
         assert finding.id == "AGT093" and finding.area == "agent"
         assert finding.fix == WORKFLOW_GRAPH_FIX and "`2fbd38dfb`" in finding.message
-        runner = version or "not probed, so written for the 2.16 target"
+        runner = version or "not probed, so written for the 2.17 target"
         assert finding.message.endswith(f"(runner {runner})")
     assert found[0].message.startswith("Workflow 'normalize': `graph=` is taken as given")
     assert "nested in Workflow 'invoice_intake' this workflow hands on None" in found[0].message
@@ -423,7 +424,7 @@ def step(node_input: str) -> str:
 """
 
 
-def _graphs(tmp_path, body, version=None, **more):
+def _graphs(tmp_path, body, version="2.16.1", **more):
     facts = _project(tmp_path, **{"agent.py": GRAPH_HEAD + textwrap.dedent(body), **more})
     return [f.severity for f in workflow_graph_findings(facts, adk_version=version)]
 
@@ -485,7 +486,7 @@ def test_agt093_keeps_function_scopes_apart(tmp_path):
         return Workflow(name="o", edges=[(START, inner, step)])
     """
     facts = _project(tmp_path, **{"agent.py": GRAPH_HEAD + textwrap.dedent(body)})
-    found = workflow_graph_findings(facts)
+    found = workflow_graph_findings(facts, adk_version="2.16.1")
     assert [(f.severity, f.message.split(":")[0]) for f in found] == [
         ("warn", "Workflow 'broken'"),
         ("info", "Workflow 'alone'"),
@@ -540,7 +541,7 @@ def test_agt093_follows_imports(tmp_path):
     ],
 )
 def test_agt093_never_list(tmp_path, body):
-    for version in (None, "main"):
+    for version in (None, "2.16.1", "main"):
         assert _graphs(tmp_path, body, version) == []
 
 
@@ -556,13 +557,14 @@ def test_agt093_another_librarys_workflow(tmp_path):
             """
         },
     )
+    assert workflow_graph_findings(facts, adk_version="2.16.1") == []
     assert workflow_graph_findings(facts) == []
 
 
 # -- AGT094 -----------------------------------------------------------------------------------
 
 
-def _agt094(path, version=None):
+def _agt094(path, version="2.16.1"):
     files = project_python_files(detect_layout(path))
     return eval_results_manager_findings(files, adk_version=version)
 
@@ -579,7 +581,7 @@ def test_agt094_error_from_2_15(version):
     assert first.message.startswith("class MemoryResults(EvalSetResultsManager): ")
     assert second.message.startswith("class CountingResults(LocalEvalSetResultsManager): ")
     assert "TypeError" in first.message and "num_runs=2" in first.message
-    assert "`0d3e18583` (main after 2.16.1) fixes it" in first.message
+    assert "`0d3e18583` (ADK 2.17.0) fixes it" in first.message
 
 
 @pytest.mark.parametrize("version", FIXED)
@@ -618,7 +620,7 @@ def test_agt094_reads_the_signature(tmp_path, signature, flagged):
         "class Store(m.EvalSetResultsManager):\n"
         f"    def save_eval_set_result({signature}):\n        pass\n"
     )
-    found = eval_results_manager_findings([str(path)])
+    found = eval_results_manager_findings([str(path)], adk_version="2.16.1")
     assert [f.severity for f in found] == (["error"] if flagged else [])
 
 
@@ -641,7 +643,7 @@ def test_agt094_follows_bases_and_ignores_others(tmp_path):
     )
     (tmp_path / "broken.py").write_text("def save_eval_set_result(:\n")
     files = sorted(str(p) for p in tmp_path.glob("*.py"))
-    [finding] = eval_results_manager_findings(files)
+    [finding] = eval_results_manager_findings(files, adk_version="2.16.1")
     assert finding.message.startswith("class Store(Base): ") and finding.locator == "line 3"
 
 
@@ -649,7 +651,7 @@ def test_agt094_follows_bases_and_ignores_others(tmp_path):
 
 
 def test_the_three_fixes_share_one_gate():
-    assert LIVE_2_16_BUGS_FIXED_SINCE == "2.16.2"
+    assert LIVE_2_16_BUGS_FIXED_SINCE == "2.17.0"
 
 
 @pytest.mark.parametrize(
@@ -657,8 +659,8 @@ def test_the_three_fixes_share_one_gate():
 )
 def test_other_agent_fixtures_have_none_of_them(name):
     facts = extract_module(AGENTS / name)
-    assert plugin_order_findings(facts) == []
-    assert workflow_graph_findings(facts) == []
+    assert plugin_order_findings(facts, adk_version="2.16.1") == []
+    assert workflow_graph_findings(facts, adk_version="2.16.1") == []
     assert _agt094(AGENTS / name) == []
 
 

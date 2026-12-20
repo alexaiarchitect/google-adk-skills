@@ -102,6 +102,10 @@ same fixture prints the same table on both. 2.16.0 leaves `adk eval --help` unch
 `evaluation/` it reads capitalised judge labels in `final_response_match_v2` (`CFG080`) and
 splits Thai, Lao, Khmer and Myanmar words from digits in `response_match_score`
 (`/adk:eval-criteria` `metric-catalog.md`), so either score can move on upgrade.
+2.17.0 and 2.17.1 leave `adk eval --help` and `adk --help` byte-identical to 2.16.1, and result
+files load both ways between those releases; in `evaluation/` 2.17.0 reads a rubric verdict from
+its first word and lets a case seed earlier turns (`session_input.events`, `EVS126`), so judge
+scores can move on upgrade too (`metric-catalog.md`).
 
 ### Troubleshooting: a traceback and no summary
 
@@ -187,4 +191,4 @@ Agent Development Lifecycle with any framework, from ADK to LangChain and beyond
 "One Agent Development Kit, five languages"
 (https://cloud.google.com/blog/topics/developers-practitioners/one-agent-development-kit-five-languages),
 "Driving the Agent Quality Flywheel from Your Coding Agent"
-(https://developers.googleblog.com/driving-the-agent-quality-flywheel-from-your-coding-agent/).
+(https://developers.googleblog.com/driving-the-agent-quality-flywheel-from-your-coding-agent/). 2.17.x: `adk eval --help` and `adk --help` compared on the 2.16.1 and 2.17.1 venvs (identical); `git diff v2.16.1 v2.17.1 -- evaluation/eval_metrics.py evaluation/eval_result.py` empty.

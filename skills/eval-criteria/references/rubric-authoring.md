@@ -132,7 +132,7 @@ Rules for them:
 ## Conditional rubrics pass when the condition never comes up
 
 ADK's rubric judges are told that "yes" means the property holds **or does not
-apply** (all three rubric metrics, through 2.16.1 and on main). So "every payment
+apply** (all three rubric metrics, through 2.17.1 and on main). So "every payment
 uses the method the user chose" passes a case in which no payment was made, and
 the restraint rubric above passes a run that never checked the cost centre at
 all. A conditional rubric only means something next to evidence that its
@@ -144,7 +144,7 @@ condition occurred:
   case rather than in the rubric.
 
 The verdict itself is parsed loosely through 2.16.1: any verdict containing
-"yes" counts as yes and "Not applicable" as no, which main after 2.16.1 changes
+"yes" counts as yes and "Not applicable" as no, which 2.17.0 changes
 (`metric-catalog.md`). Write each rubric so its verdict can quote the transcript:
 the judge's rationale is stored with each per-invocation rubric score
 (`eval_metric_result_per_invocation[].eval_metric_results[].details.rubric_scores[].rationale`;
@@ -236,6 +236,6 @@ Sood, "Tuning evaluation metrics to your agent's domain", Google Developers Blog
 (paraphrased, no phrase quoted); "yes" for a property that does not apply:
 `rubric_based_final_response_quality_v1.py`, `rubric_based_tool_use_quality_v1.py`
 and `rubric_based_multi_turn_trajectory_evaluator.py` (the prompts) at tag
-`v2.16.1` and main `328df69ee`. The rubric-design practices follow the LinkedIn
+`v2.16.1` and main `328df69ee` (the prompts unchanged in tag `v2.17.1`). The rubric-design practices follow the LinkedIn
 Learning course *Evaluating AI Agents with Google ADK*, recommended as background
 reading.

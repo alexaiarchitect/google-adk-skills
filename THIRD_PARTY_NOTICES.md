@@ -14,7 +14,26 @@ tree it came from.
     Licensed under the Apache License, Version 2.0
     https://github.com/google/adk-python
 
-Snapshot (sync of 2026-12-15, checked 2026-12-15): release **2.16.1** (released
+Snapshot (sync of 2026-12-20, checked 2026-12-20): releases **2.17.0** and
+**2.17.1** (both released 2026-12-17). Tag `v2.17.0` = `afe0a2529`: `main` up to
+the fork `a293753e4` plus four cherry-picks (`84b0a441c` built-in and function
+tools on Gemini 3+ through the Gemini API, `56beb33bb` `gemini-decision-2` as the
+decisions default, `8aac65ed2` the workflow credential re-prompt, `4f5da8aa8` =
+`42151c7d1`). Tag `v2.17.1` = `a30fa28f4`: `v2.17.0` plus `8921b94f3` (unnumbered
+`-latest` Gemini aliases treated as current models) and `012496b02` (LiteLLM proxy
+session id). Every sha the pages labelled "main after 2.16.1" is an ancestor of
+`v2.17.0` (checked with `git merge-base --is-ancestor`), so those labels now read
+"2.17.0"; `cf5334bf6` (judge rationale in result files) and `ebdb2f0cc`
+(per-operation OpenAPI servers) are not in 2.17.x and read "main after 2.17.1".
+`main` at `0a39bd4e6` (2026-12-18), 106 commits after the fork; its `version.py`
+reads 2.17.1, so the checks treat a git-main build as 2.17.1. New main-only facts
+the plugin acts on: `9cce97796` (`AGT100`), `0b1ab1175` (`AGT101`), `e75abd740`
+(`CFG081`), `cb2629cf9` (YAML tool arguments), `4959b1851` (LiteLLM reasoning
+tokens), `5c12a7feb` (MCP resources and confirmation, read only). Measured against
+the 2.17.1 wheel (google-genai 2.34.0, google-cloud-aiplatform 2.13.0, tabulate
+0.10.0), `git archive`s of `v2.17.0` and `0a39bd4e6`, and the 2.16.1 wheel, with
+fake models and no model API call; `8aac65ed2`, `5c12a7feb` and `012496b02` read
+only. Before that (sync of 2026-12-15): release **2.16.1** (released
 2026-12-10; tag `v2.16.1` = `cac3311a4`, `v2.16.0` plus `3e4a6a732` (Gemini 4 Live
 models on the Gemini 3 Live path), `2cd85304c` and `7296be460` (mTLS certificate
 and service-account token reload), cut from the same fork point `5697bbd80`) and
@@ -147,7 +166,13 @@ references. No source files are redistributed.
     Licensed under the Apache License, Version 2.0
     https://github.com/google/adk-docs
 
-Snapshot: `e28a9d92b` (2026-12-15 sync; 38 commits since `4beb68c9f`: the classifier
+Snapshot: `7b4125aec` (2026-12-20 sync; 14 commits since `e28a9d92b`: the Gemini
+Decisions classifier guide `docs/agents/models/classifiers/gemini-decisions.md`
+(`02bb2ea00`, cited in `workflow-graphs.md`; its configuration table still lists
+`gemini-decision-1` as the default, which 2.17.0 changed), "Agent Platform" reworded
+to "Google Cloud" / "Gemini platform" in pages the plugin cites (no fact changed),
+2.17.0 and 2.17.1 reference regenerations; none of the 46 cited paths moved);
+previously `e28a9d92b` (2026-12-15 sync; 38 commits since `4beb68c9f`: the classifier
 guide `docs/agents/models/classifiers/index.md` (`ce73a158e`, cited in
 `workflow-graphs.md` for uncalibrated `LlmClassifier` probabilities) and its TypeSafe
 page (`e28a9d92b`), the model fallback page `docs/agents/models/fallback.md`
@@ -224,7 +249,10 @@ Used as a source for the condensed reference pages, including
     Licensed under the Apache License, Version 2.0
     https://github.com/google/adk-recipes
 
-Snapshot: `c96d72207` (2026-12-15 sync; three CI and governance commits since
+Snapshot: `c3868e023` (2026-12-20 sync; three commits since `c96d72207`:
+`ambient-quality-agent` v0.6.0 (a SQL storage backend and trajectory views; the
+plugin's layout and sweep findings for it unchanged), CI and a diagram; the AQuA
+recipe's path re-checked for `diagnosis.md`, which describes its article, not its code); previously `c96d72207` (2026-12-15 sync; three CI and governance commits since
 `abe4dabd`: action bumps, a review gate, CODEOWNERS and a triage skill under
 `.agents/`; no recipe changed); previously `abe4dabd` (2026-12-08 sync; one CI-only commit since `14e4d8e3`);
 previously `14e4d8e3` (2026-12-05 sync), two commits since `c003b3c4`:
@@ -280,12 +308,12 @@ file is redistributed or derived from.
 
 ## Background reading
 
-Fifty-two Google-authored articles (one co-written with CopilotKit) informed the context-caching,
+Sixty-one Google-authored articles (one co-written with CopilotKit) informed the context-caching,
 eval-engineering, shadow-rollout, merge-gates, behavioural-tests, skills,
 context-engineering, layouts, improvement-loop, user-simulation, case-taxonomy,
 state-and-memory, workflows, maturity, rubric-authoring, live-agents,
 workflow-graphs, app-and-plugins, eval-ready-architecture, model-policy, review-rule, review-checklist, calibration, custom-metric, trap-mock and CLI
-guidance, plus the environment, environment-simulation, evidence, reliability, diagnosis, tool-crosscheck, persona, memory-test, triage, tiered-pipeline, managing-evalsets and metric-catalog notes. Nothing is reproduced from them: the references
+guidance, plus the environment, environment-simulation, evidence, reliability, diagnosis, tool-crosscheck, persona, memory-test, triage, tiered-pipeline, managing-evalsets, metric-catalog, runtime-controls, failure-shapes, golden-traces, quality-review, adversarial-case and maturity notes. Nothing is reproduced from them: the references
 paraphrase their ideas in this plugin's own words, cite them by title and URL in
 their `Sources:` footers, and quote no more than a short phrase.
 
@@ -622,6 +650,94 @@ their `Sources:` footers, and quote no more than a short phrase.
   https://cloud.google.com/blog/topics/developers-practitioners/run-langgraph-claude-agent-sdk-agents-with-agents-cli/
   (`workflows.md`; `agents-cli eval grade` gates only with `--fail-under`; about
   Agents CLI, not ADK; paraphrased, no phrase quoted).
+- Dima Melnyk and Elia Secchi, "The Outer Loop, Insights First: An Ambient
+  Quality Agent That Diagnoses Your Production Agent", Google Developers Blog,
+  2026-10-08 —
+  https://developers.googleblog.com/the-outer-loop-insights-first-an-ambient-quality-agent-that-diagnoses-your-production-agent/
+  (`diagnosis.md`, `improvement-loop.md`, `adversarial-cases.md`,
+  `memory-tests.md`, `evidence.md`, `review-checklist.md`; a failure cluster
+  checked against full transcripts before it is acted on, findings that cite
+  session ids and file lines instead of a confidence score, grading that failed
+  or was skipped never counted as clean, random sampling beside anomaly filters,
+  a value the user volunteers stored without the check, a constraint that never
+  reaches a sub-agent wrapped as a tool, replayed turns drifting from the
+  original run, an instruction that needs tools the agent was not given; the
+  `adk run --replay` file format is checked in ADK, not taken from the post;
+  paraphrased, no phrase quoted, no figures reproduced).
+- Kate Grinevskaja and Phil Meyers, "How to run evals for Conversational
+  Analytics agents", Google Cloud Blog, 2026-04-11 —
+  https://cloud.google.com/blog/products/ai-machine-learning/run-evals-for-conversational-analytics-agents-using-prism
+  (`custom-metrics.md`, one sentence: assertions on a generated query's
+  structure and on the returned rows, a judge only for nuance; about Prism, no
+  ADK content; paraphrased, no phrase quoted).
+- Remigiusz Samborski, "Behind the scenes: How we build, test, and scale Google
+  Agent Skills", Google Cloud Blog, 2026-08-03 —
+  https://cloud.google.com/blog/topics/developers-practitioners/behind-the-scenes-how-we-build-test-and-scale-google-agent-skills
+  (`maturity.md`, one sentence: a named owner acts when an eval run shows a
+  skill regressing; the rest reached the plugin through the credited follow-up;
+  paraphrased, no phrase quoted).
+- Dima Melnyk, Jonah Tang and Bo Zheng, "Evaluating sandbox agents with Harbor
+  on Gemini platform", Google Developers Blog, 2026-12-16 —
+  https://developers.googleblog.com/evaluating-sandbox-agents-with-harbor-on-gemini-platform/
+  (`golden-traces.md`, `quality-review.md`, `custom-metrics.md`,
+  `skills-and-progressive-disclosure.md`, `reliability.md`; an end-state check in
+  code plus a trajectory grader for any agent that writes, a grader checked on a
+  do-nothing run and a reference run before the first paid run, an ablation read
+  from the trajectory (never loaded, loaded and failed, passed without), only the
+  skill under test removed, scores pinned to a revision of the case set; about
+  general-purpose harness agents, no ADK content; paraphrased, no phrase quoted,
+  no figures reproduced).
+- Aniket Agrawal, "Which ADK runtime control to choose and when", Google Cloud
+  Blog, 2026-12-17 —
+  https://cloud.google.com/blog/topics/developers-practitioners/which-adk-runtime-control-to-choose-and-when/
+  (`runtime-controls.md`, `failure-shapes.md`, `app-and-plugins.md`; limits in
+  callbacks rather than the instruction, a loop breaker over `temp:` state with
+  polling tools exempt, a spend cap counted after and enforced before each model
+  call with a transaction guard, no retry-reflection in front of writes without
+  idempotency keys or for rate limits; the eval case per control, the snippets
+  and `ReflectAndRetryToolPlugin`'s defaults are this plugin's, checked in ADK
+  2.17.1; paraphrased, no phrase quoted, no code or figures reproduced).
+- Bobby Power, "From 24 hours to 6 seconds: Support agents with ADK and Cloud
+  SQL", Google Cloud Blog, 2026-12-18 —
+  https://cloud.google.com/blog/topics/developers-practitioners/from-24-hours-to-6-seconds-support-agents-with-adk-and-cloud-sql/
+  (`runtime-controls.md`, `review-checklist.md`, `adversarial-cases.md`; tools
+  that take the caller's identity from `ToolContext`, never from model-filled
+  arguments, the `AGT102` check, an adversarial case naming another person's id;
+  paraphrased, no phrase quoted, no figures reproduced).
+- Anant Nawalgaria, Sri Gourisetti, Douglas Gebert, Ashish Chauhan, George
+  Rooney, David Stone, Juan Bustos and Ivan Nardini, "Self evolving AI in
+  practice: Six emerging enterprise patterns", Google Developers Blog,
+  2026-12-18 —
+  https://developers.googleblog.com/self-evolving-ai-in-practice-six-emerging-enterprise-patterns/
+  (`maturity.md`, `reliability.md`, `user-simulation.md`, `merge-gates.md`;
+  run-to-run noise of the unchanged agent measured before ranking candidates,
+  three promotion gates (same cases, fresh cases, sealed cases under harm limits
+  fixed in advance that veto any score), a log of rejected candidates, editable
+  and locked parts, a simulated user from another model family; its list of ADK
+  trajectory metrics is not repeated, since ADK has no trajectory precision or
+  recall metric; paraphrased, no phrase quoted, no figures reproduced).
+- Sravan Bodapati, Shashwat Singh Jamwal, Ganesh Kumar Gella, Tianshu Bao,
+  Weiren Yu and Shadi Noghabi, "Thinking Less, Answering Faster: RL Fine-Tuning
+  Gemma 4 for BigQuery Conversational Analytics with Tunix on TPUs", Google
+  Developers Blog, 2026-12-18 —
+  https://developers.googleblog.com/thinking-less-answering-faster-rl-fine-tuning-gemma-4-for-bigquery-conversational-analytics-with-tunix-on-tpus/
+  (`reliability.md`, `merge-gates.md`; efficiency compared only among cases both
+  versions pass, process counters beside accuracy (turns with no tool call,
+  answers given without running the query, solved on the first call), recovery
+  calls not counted as waste, a paired significance test before claiming a gain;
+  a training post with no ADK content, only its evaluation practice is used;
+  paraphrased, no phrase quoted, no figures reproduced).
+- Ankul Jain and Hema Patil, "How our field engineers fixed production issues
+  faster with real-time agent evaluation", Google Cloud Blog, 2026-12-19 (the
+  blog's feed date is 2026-12-18) —
+  https://cloud.google.com/blog/topics/consulting/fix-production-issues-faster-with-real-time-agent-evaluation/
+  (`shadow-rollout.md`, `improvement-loop.md`; scoring live turns off the request
+  path, each scored record keyed by invocation id and checked before scoring and
+  before writing so a retry does not count twice, load tests that change one
+  setting at a time, a turn's metrics in parallel; about the Gen AI evaluation
+  service, no ADK content, and its loss-clustering and SDK evaluation calls are
+  named as Gemini platform tools, not ADK; paraphrased, no phrase quoted, no
+  figures reproduced).
 
 ## Not included
 
@@ -634,4 +750,4 @@ every reference page, template and fixture here is original work. The course is
 credited as background reading only. (Snapshot consulted for the background
 reading credit only: `17924c4`, unchanged at the 2026-10-17, 2026-10-24,
 2026-10-29, 2026-11-02, 2026-11-04, 2026-11-05, 2026-11-08, 2026-11-10, 2026-11-14 and 2026-11-17 syncs;
-not opened at the 2026-11-21, 2026-11-28, 2026-12-01, 2026-12-05, 2026-12-08 and 2026-12-15 syncs, where its head was still `17924c4`.)
+not opened at the 2026-11-21, 2026-11-28, 2026-12-01, 2026-12-05, 2026-12-08, 2026-12-15 and 2026-12-20 syncs, where its head was still `17924c4`.)

@@ -44,9 +44,9 @@ SOURCE = "adk-python f04b5fe42 (2.16.0): workflow/_workflow.py (retry_config Fie
 # -- the target -------------------------------------------------------------------------------
 
 
-def test_the_target_is_2_16():
-    assert ADK_TARGET == "2.16"
-    assert ADK_REQUIREMENT == "google-adk[eval]==2.16.*"
+def test_the_target_is_2_17():
+    assert ADK_TARGET == "2.17"
+    assert ADK_REQUIREMENT == "google-adk[eval]==2.17.*"
     assert WORKFLOW_RETRY_FROZEN_SINCE == "2.16.0" == JUDGE_LABELS_SINCE
 
 
@@ -75,7 +75,7 @@ def test_agt091_error_after_construction(version):
     )
     assert "Field is frozen [type=frozen_field]" in message
     assert "fails to load" not in message
-    runner = version or "not probed, so written for the 2.16 target"
+    runner = version or "not probed, so written for the 2.17 target"
     assert message.endswith(f"(runner {runner})")
     assert finding.fix == WORKFLOW_RETRY_FIX and finding.source == SOURCE
     assert "`node(workflow, retry_config=...)`" in finding.fix

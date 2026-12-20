@@ -1,7 +1,7 @@
 # `adk` — Claude Code skills for Google ADK agents and evaluations
 
 Eleven skills for building, reviewing and evaluating Google Agent Development Kit
-(Python) agents. Checked against **ADK 2.16** (2.16.1); 2.9 compatible. Python is where
+(Python) agents. Checked against **ADK 2.17** (2.17.1); 2.9 compatible. Python is where
 ADK's evaluation tooling lives, so these skills apply even when the production
 service is written in Go, Java, TypeScript or Kotlin: the evals stay in Python.
 
@@ -180,36 +180,80 @@ still on 2.15.x.
 **New in 2.16.1 (2026-12-10, `cac3311a4`).** Three fixes: Gemini 4 Live models
 take the Gemini 3 Live path, and `GoogleApiToolset` and `RestApiTool` reload a
 rotated mTLS certificate and service-account token. Nothing in evaluation, the
-CLI, workflows or plugins changed, so every bug below is still live in 2.16.1. A
-git build of main also reports 2.16.1, and the checks treat it as that release;
-pass `--adk-version main` to check against main instead.
+CLI, workflows or plugins changed, so the bugs fixed in 2.17.0 below are live in
+2.16.1.
 
-**Main after 2.16.1 (`328df69ee`, unreleased).** Fixes for bugs you can hit on
-2.16.1 today: an MCP server's tool list is read past its first page; two bundled
-plugins stop ending the plugin chain when they have nothing to do;
-`Workflow(graph=...)` is validated like `edges=`, instead of handing the next node
-`None` when nested; a custom `EvalSetResultsManager` with the old three arguments
-keeps working when a case runs more than once; `auth_config` given to `node()` or
-`build_node()` for something already a node is kept or refused instead of dropped.
-Checks for code on 2.16.1: `AGT092` (plugin order, warn or info), `AGT093`
-(`graph=`, warn when nested), `AGT094` (the results manager, error) and `AGT095`
-(the dropped `auth_config`, warn). Classifier routing gains several questions per
-node and Vertex AI for `GeminiDecisionsClassifier`; on 2.16.1 those arguments are
-ignored or refused (`AGT097`), and two classifiers imported from
+**New in 2.17.0 (2026-12-17, `afe0a2529`).** Everything the pages tracked as
+main after 2.16.1 shipped. Fixes for bugs live through 2.16.1: an MCP server's
+tool list is read past its first page; two bundled plugins stop ending the plugin
+chain when they have nothing to do; `Workflow(graph=...)` is validated like
+`edges=`, instead of handing the next node `None` when nested; a custom
+`EvalSetResultsManager` with the old three arguments keeps working when a case
+runs more than once; `auth_config` given to `node()` or `build_node()` for
+something already a node is kept or refused instead of dropped. The checks for
+them, `AGT092` (plugin order), `AGT093` (`graph=`), `AGT094` (the results manager)
+and `AGT095` (the dropped `auth_config`), now warn only on a runner at 2.16.1 or
+older; without a probed runner they assume 2.17. Classifier routing gains several
+questions per node and Vertex AI for `GeminiDecisionsClassifier`, whose default
+model becomes `gemini-decision-2` (thresholds tuned on `gemini-decision-1` need
+recalibrating, or pin `model="gemini-decision-1"`); on 2.16.1 the new arguments
+are ignored or refused (`AGT097`), and two classifiers imported from
 `google.adk.labs.classifiers` fail on every version (`AGT096`). For evals: a
 rubric verdict is read from its first word, so one that merely contains "yes"
 (an echoed `[yes|no]`) no longer passes; an evalset can seed earlier turns in
-`session_input.events`, which 2.16.1 ignores without an error (`EVS126`); metric
-results gain `rationale` and `metadata` for the judge's reasoning, so 2.16.1
-cannot load a result file main wrote; environment simulation keeps one state per
-session instead of one per engine. Two changes
-break callers: file URIs arriving over A2A reach the model only under a
-`FileUriPolicy`, and an OAuth answer must carry the matching `state`. Also: live
-sessions can update their instruction and tools mid-call, workflow resume no
+`session_input.events`, which 2.16.1 ignores without an error (`EVS126`);
+environment simulation keeps one state per session instead of one per engine.
+Two changes break callers: file URIs arriving over A2A reach the model only under
+a `FileUriPolicy`, and an OAuth answer must carry the matching `state`. Also:
+live sessions can update their instruction and tools mid-call, workflow resume no
 longer replays a failed attempt's result, `BaseEnvironment.release()` frees an
-environment, and MCP skips mTLS for non-HTTPS URLs. Two heuristic infos apply to
-every version: a confirmation gate whose error path lets the call through
-(`AGT098`), and seeded session state named like the expected answer (`EVS125`).
+environment, MCP skips mTLS for non-HTTPS URLs, a workflow tool that paused for
+auth and then for confirmation no longer asks for the credential again, a
+single-turn agent node runs over a buffered session service, and a request that
+mixes a built-in tool (`google_search`, `url_context`, code execution) with
+function tools goes to Gemini 3 or later through the Gemini API (per the commit,
+those requests were refused before; Vertex AI requests are unchanged). Two
+heuristic infos apply to every version: a confirmation gate whose error path lets
+the call through (`AGT098`), and seeded session state named like the expected
+answer (`EVS125`).
+
+**New in 2.17.1 (2026-12-17, `a30fa28f4`).** Two changes. Gemini names without
+a version number (`gemini-flash-latest`, `gemini-pro-latest`,
+`gemini-flash-lite-latest`) count as current models (`8921b94f3`). Two things
+follow for this plugin's own default model. An agent on one of those aliases
+with a search tool (`google_search`, `VertexAiSearchTool` without
+`bypass_multi_tools_limit=True`, `EnterpriseWebSearchTool`) and sub-agents it
+can transfer to raises `ValueError` on its first turn through 2.17.0 and runs
+from 2.17.1; on Gemini 1.x and 2.x ids it raises on every version (`AGT099`,
+error; info for a search sub-agent that cannot transfer back to its parent). And
+the user simulators, Environment Simulation and the semantic argument matcher
+send those aliases a thinking level instead of the default thinking budget,
+which upstream says Gemini 4 on Vertex AI rejects (`SIM035`, info, for a runner
+before 2.17.1; the rejection was not measured here). LiteLLM proxy models also
+receive the session id as a header (`012496b02`). A git build of main reports
+2.17.1 too, and the checks treat it as that release; pass `--adk-version main`
+to check against main instead.
+
+**Main after 2.17.1 (`0a39bd4e6`, unreleased).** What the plugin acts on. An
+`after_agent_callback` or `before_agent_callback` that only sets
+`actions.escalate`, `transfer_to_agent` or `skip_summarization` has that action
+dropped through 2.17.1, so a `LoopAgent` runs to `max_iterations`; writing a
+state key in the same callback makes it take effect (`9cce97796`; `AGT100`,
+warn through 2.17.1). `RetryConfig(exceptions=...)` given a string is split
+into characters and never retries through 2.17.1, and main rejects it; a bare
+exception class raises on every release (`0b1ab1175`; `AGT101`).
+`rubric_based_final_response_quality_v1` cannot score a reply produced by a
+`before_agent_callback` on 2.10.0-2.17.1 and the case comes back not evaluated
+(`e75abd740`; `CFG081`, info). Metric results gain `rationale` and `metadata`
+for the judge's reasoning, so 2.17.1 and older cannot load a result file main
+wrote (`cf5334bf6`). Unknown keys under a YAML tool's `args` are dropped without
+an error through 2.17.1 and refused on main (`cb2629cf9`); `token_usage_v1`
+counts a LiteLLM reasoning model's reasoning tokens twice through 2.17.1
+(`4959b1851`); `McpToolset(require_confirmation=...)` gates `load_mcp_resource`
+only on main (`5c12a7feb`, read in source). One heuristic info for every
+version: a tool parameter named `user_id`, `account_id`, `tenant_id` or
+`customer_id`, which the model fills, so the caller's identity should come from
+`tool_context` (`AGT102`).
 
 **One check for the pytest path: `ENV016`.** With tabulate older than 0.10 in
 the runner's environment (a 0.9.x pin or lock), `AgentEvaluator`'s detail table,
@@ -239,13 +283,13 @@ Anything that actually runs ADK resolves an interpreter in this order:
 1. `$ADK_PYTHON`
 2. a virtualenv at or above the agent
 3. the interpreter owning an `adk` on `PATH`
-4. `uv run --with "google-adk[eval]==2.16.*"`
+4. `uv run --with "google-adk[eval]==2.17.*"`
 
 ```bash
 # either
 brew install uv
 # or
-python3 -m venv .venv && .venv/bin/pip install "google-adk[eval]==2.16.*"
+python3 -m venv .venv && .venv/bin/pip install "google-adk[eval]==2.17.*"
 export ADK_PYTHON=.venv/bin/python
 ```
 
@@ -280,8 +324,8 @@ with main through 2026-11-04, the next two in the sync with main through
 2026-11-05, the next one in the 2.14 sync, the next two in the 2.14.1 sync, the next two
 in the 2.15 sync, the next one, covering two articles, in the 2.15.1 sync, the next two,
 covering two articles, in the sync with main through 2026-12-01, the next one in the 2.16 sync, the next four,
-covering three articles, in the sync with main through 2026-12-08, the last five, covering six articles, in the
-2.16.1 sync):
+covering three articles, in the sync with main through 2026-12-08, the next five, covering six articles, in the
+2.16.1 sync, the last eight, covering nine articles, in the 2.17 sync):
 
 | Page | Covers |
 |---|---|
@@ -325,6 +369,14 @@ covering three articles, in the sync with main through 2026-12-08, the last five
 | `skills/agent-create/references/live-agents.md` | evaluating voice and video agents: time-aligned recordings, turn-taking, state-changing actions, pronunciation, what the user heard before a barge-in |
 | `skills/eval-analyze/references/calibration.md` | tuning metrics to a domain: expert labels, a held-back set while revising rubric wording, failures caught and passes kept counted apart, rerun before editing; conditional rubrics that pass when their condition never comes up (`eval-criteria` `rubric-authoring.md`); one sub-agent per check, checks combined in code (`custom-metrics.md`); the adaptive judge as triage (`improvement-loop.md`) |
 | `skills/eval-ci/references/workflows.md` | `agents-cli eval grade` gates only with `--fail-under` |
+| `skills/agent-create/references/runtime-controls.md` (new) | limits in callbacks, not the instruction: a loop breaker over `temp:` state with polling tools exempt, a spend cap with a transaction guard, `ReflectAndRetryToolPlugin` kept away from non-idempotent writes, identity from `tool_context` (`AGT102`), the eval case and benign twin for each; the loop fix in `agent-debug` `failure-shapes.md` now points here |
+| `skills/eval-create/references/adversarial-cases.md` | someone else's id named in the request (`AGT102`), a value the user volunteers that the agent stores without its check; a constraint that never reaches a sub-agent wrapped as a tool (`memory-tests.md`) |
+| `skills/eval-create/references/golden-traces.md` | agents that write need an end-state check in code and a trajectory grader; each grader checked on a do-nothing run and a reference run before the first paid run (`eval-review` `quality-review.md`, `eval-criteria` `custom-metrics.md`); an ablation read from the trajectory (`agent-create` `skills-and-progressive-disclosure.md`) |
+| `skills/eval-analyze/references/reliability.md` | comparing two versions: the unchanged agent's run-to-run noise first, the same case-set revision, efficiency only on cases both pass, process counters (no-tool turns, answers without the query, first-call solves), a paired test before claiming a gain |
+| `skills/eval-ci/references/maturity.md` | promoting a searched candidate through three gates (same cases, fresh cases, sealed cases under harm limits that veto any score), a log of rejected candidates, a simulated user from another model family (`eval-simulation` `user-simulation.md`), a named owner who acts on a regression |
+| `skills/eval-analyze/references/diagnosis.md` | findings from production sweeps: clusters checked against full transcripts, citations instead of confidence, unchecked sessions never counted clean, random sampling beside anomaly filters; replayed turns drift once outside state moves (`agent-debug` `evidence.md`, which also corrects what `--replay` takes) |
+| `skills/eval-ci/references/shadow-rollout.md` | scoring live turns off the request path, one score per invocation id so a retried job cannot count twice, load tests that change one setting at a time |
+| `skills/eval-criteria/references/custom-metrics.md` | assertions on a generated query and its returned rows, a judge only for nuance (one sentence) |
 
 The `adk-recipes` three-layer layout and its plugin-skill `EVAL.yaml` format are
 in `skills/adk/references/layouts.md` and `skills/eval-create/references/managing-evalsets.md`.
@@ -385,7 +437,7 @@ checked.
 The context-caching, eval-engineering, shadow-rollout, merge-gates,
 behavioural-tests, skills, context-engineering, layouts, improvement-loop,
 user-simulation, case-taxonomy, state-and-memory, workflows, maturity,
-rubric-authoring, live-agents, workflow-graphs, app-and-plugins, eval-ready-architecture, model-policy, review-checklist, environment, environment-simulation, custom-metrics, metric-catalog, trap-mocks, evidence, reliability, calibration, personas, memory-tests, triage, tiered-pipeline, shadow-rollout and managing-evalsets pages draw on
+rubric-authoring, live-agents, workflow-graphs, app-and-plugins, eval-ready-architecture, model-policy, review-checklist, environment, environment-simulation, custom-metrics, metric-catalog, trap-mocks, evidence, reliability, calibration, personas, memory-tests, triage, tiered-pipeline, shadow-rollout, managing-evalsets, runtime-controls, failure-shapes, golden-traces, quality-review, adversarial-cases and diagnosis pages draw on
 Google-authored articles (on context caching in agent harnesses, continuous
 evaluation, eval-driven development at Firebase, moving past the vibe check,
 harness engineering, building ADK agents with skills, context-aware multi-agent
@@ -407,8 +459,13 @@ longitudinal simulations of a health coach, a bug-fixing agent that proves its
 patches, machine-to-machine access to Gemini Enterprise agents, decision models
 in ADK, guardrails for multi-agent coding loops, a reference architecture for
 voice and video agents, agent workloads declared once with AX, tuning evaluation
-metrics to an agent's domain, and other frameworks under Agents CLI),
-paraphrased and cited by title and URL; the list is in `THIRD_PARTY_NOTICES.md`.
+metrics to an agent's domain, other frameworks under Agents CLI, an ambient
+quality agent for production sessions, evals for Conversational Analytics agents,
+how Google builds and tests Agent Skills, sandbox agents evaluated with Harbor,
+choosing ADK runtime controls, support agents on ADK and Cloud SQL, patterns for
+self-evolving agents, RL fine-tuning Gemma 4 for conversational analytics, and
+real-time evaluation of production turns; sixty-one in all), paraphrased and
+cited by title and URL; the list is in `THIRD_PARTY_NOTICES.md`.
 
 The evaluation practices described here — trajectory over final answer, the case
 taxonomy, the branch-coverage rule, restraint rubrics, pass@k, the failure

@@ -211,10 +211,10 @@ run_live no longer uses it, there is no replacement outside run_live, and it
 will be removed in a future version.` A live eval that asserted response order
 should assert the set of responses instead.
 
-### Main after 2.16.1 (`edf3caa80`, unreleased): context updates
+### New in 2.17.0 (`edf3caa80`): context updates
 
 Through 2.16.1 a live session sends its instruction and tools once, when the
-connection opens, so a state change never reaches them. Main rebuilds both when
+connection opens, so a state change never reaches them. 2.17.0 rebuilds both when
 session state changes or a model turn ends and sends what changed on the open
 connection (`11def2b3a`; on by default, `RunConfig(enable_live_context_updates=False)`
 turns it off). Gemini takes such updates only on 3.x Live models; on others ADK
@@ -222,7 +222,7 @@ logs a warning and the model keeps what it started with. A toolset whose tools
 depend on state needs `disable_invocation_cache=True`, an agent with
 `static_instruction` still gets its `instruction` only once, and the first update
 drops what a code executor added at connect. A live case that unlocks a tool
-mid-call (verify the caller, then read the balance) can therefore pass on main
+mid-call (verify the caller, then read the balance) can therefore pass on 2.17.0
 and fail on 2.16.1: there, bind both tools and let the second check the state.
 
 ---
@@ -244,7 +244,7 @@ https://developers.googleblog.com/step-by-step-guide-build-a-voice-agent-that-ne
 (the one quoted line is theirs). `live/` (`e4a824f24`, `50ab3b5e9`) and the
 `/run_live` close codes (`3b227d6`) in 2.14.0; `live/_live_llm_flow.py` (`907414b7e`)
 and `flows/llm_flows/tools/_live_caller.py`, `_functions.py` (`e5dd820da`,
-`1a0ddabf1`) read at main `287c0b0e6`, all in tag `v2.15.0`; context updates: `docs/guides/live/context_updates/index.md` and `live/_context_updater.py` at main `edf3caa80` (`11def2b3a`; read, the `RunConfig` field checked on both, no live session run); image frames: `adk-docs:
+`1a0ddabf1`) read at main `287c0b0e6`, all in tag `v2.15.0`; context updates: `docs/guides/live/context_updates/index.md` and `live/_context_updater.py` at main `edf3caa80`, in tag `v2.17.0` (`11def2b3a`; read, the `RunConfig` field checked on both, no live session run); image frames: `adk-docs:
 docs/live/configuration.md` (`b8958e47d`). Worked example: `adk-recipes`
 `core/python/adk-voice-agent/{README.md,AGENTS.md,docs/architecture.md}` at
 `584a7e634` (Apache-2.0; described, not copied). Gemini 4 Live: `utils/model_name_utils.py` `_is_gemini_3_x_live` run on 2.16.0 (false) and 2.16.1 (true). Live evaluation: Kartik Chaudhary, "Build production-grade voice and video agents with Gemini with this reference architecture", Google Cloud Blog, 2026-12-12, https://cloud.google.com/blog/topics/consulting/a-reference-architecture-for-live-multimodal-agents/ (no ADK content; paraphrased, no phrase quoted, no figures reproduced).

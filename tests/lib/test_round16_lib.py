@@ -56,7 +56,7 @@ def _findings(fixture, version):
 
 
 def test_the_target_is_2_16_and_the_gate_is_2_15_1():
-    assert ADK_TARGET == "2.16"
+    assert ADK_TARGET == "2.17"
     assert CLAUDE_SAMPLING_SINCE == "2.15.1"
 
 
@@ -109,7 +109,7 @@ def test_agt090_error_on_2_15_0_and_older(version):
     [
         ("2.15.1", "runner 2.15.1"),
         ("main", "runner main"),
-        (None, "unprobed: the 2.16 target"),
+        (None, "unprobed: the 2.17 target"),
     ],
 )
 def test_agt090_warn_on_2_15_1_main_and_unprobed(version, runner):

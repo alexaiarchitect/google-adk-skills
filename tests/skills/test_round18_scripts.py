@@ -1,7 +1,7 @@
 """Scripts for sync round 18 (ADK 2.16.0): AGT091 in lint_agent.py and
 discover.py, CFG080 in validate_config.py and validate_sim_config.py, the
 `final_response_match_v2` caveat in metric_info.py, `transfer_to_agent` from
-`sub_agents=` in validate_evalset.py, and the 2.16 target in the templates."""
+`sub_agents=` in validate_evalset.py, and the 2.17 target in the templates."""
 
 import json
 
@@ -74,7 +74,7 @@ def test_discover_reports_agt091(run_script, agent_dir, fixtures, monkeypatch):
 
 def test_lint_help_names_agt091(run_script):
     text = " ".join(run_script(LINT, "--help").stdout.split())
-    for needle in ("AGT091", "retry_config", "f04b5fe42", "model_post_init", "2.16 target"):
+    for needle in ("AGT091", "retry_config", "f04b5fe42", "model_post_init", "2.17 target"):
         assert needle in text, needle
 
 
@@ -171,10 +171,10 @@ def test_validate_evalset_still_flags_an_unknown_tool(run_script, fixtures, agen
     assert "'refund_order'" in found[0]["message"]
 
 
-# -- the 2.16 target in the templates -----------------------------------------------------------
+# -- the 2.17 target in the templates -----------------------------------------------------------
 
 
 def test_recipes_templates_pin_2_16(plugin_root):
     base = plugin_root / "skills/agent-create/assets/templates/recipes"
-    assert '"google-adk[eval]>=2.16,<3",' in (base / "pyproject.toml.tmpl").read_text()
-    assert '"google-adk[eval]>=2.16,<3"' in (base / "README.md.tmpl").read_text()
+    assert '"google-adk[eval]>=2.17.1,<3",' in (base / "pyproject.toml.tmpl").read_text()
+    assert '"google-adk[eval]>=2.17.1,<3"' in (base / "README.md.tmpl").read_text()

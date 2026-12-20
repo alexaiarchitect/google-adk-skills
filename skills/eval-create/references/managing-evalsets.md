@@ -49,7 +49,7 @@ Two cautions, both of which follow from what the UI is for:
   the run you just had contains a mistake, the case now specifies the mistake.
   Read the trajectory before you keep it — the same rule as any golden trace.
   Through 2.16.1 a trailing state-only update adds a turn with no user text, and
-  rewound turns are kept (main after 2.16.1, `87bf5921c`, skips both); `EVS023`
+  rewound turns are kept (2.17.0, `87bf5921c`, skips both); `EVS023`
   flags the empty turn.
 
 A UI run's results land where a CLI run's do: `<agent>/.adk/eval_history/`.
@@ -141,7 +141,7 @@ is diffable, reviewable in a pull request, and impossible to lose to a bucket
 lifecycle rule. The two are not exclusive — the repository holds the
 specification, the bucket holds the run history.
 
-**Your own results manager needs a fourth argument.** An `EvalSetResultsManager` subclass passed to `AgentEvaluator.evaluate_eval_set(eval_set_results_manager=...)` whose `save_eval_set_result` takes only `app_name, eval_set_id, eval_case_results` fails on 2.15.0 to 2.16.1 with `TypeError: ... got an unexpected keyword argument 'multi_run_case_summaries'`, after every case was scored, as soon as a case runs more than once (`AgentEvaluator` repeats twice by default) or the config has a `multi_run_config`. Add `multi_run_case_summaries=None` and store it (`AGT094`, an error on 2.15.0 to 2.16.1, finds the class in any Python file of the project, `tests/` included); main after 2.16.1 (`0d3e18583`) checks the signature first and leaves the summaries out. `adk eval` uses the built-in managers and is not affected.
+**Your own results manager needs a fourth argument.** An `EvalSetResultsManager` subclass passed to `AgentEvaluator.evaluate_eval_set(eval_set_results_manager=...)` whose `save_eval_set_result` takes only `app_name, eval_set_id, eval_case_results` fails on 2.15.0 to 2.16.1 with `TypeError: ... got an unexpected keyword argument 'multi_run_case_summaries'`, after every case was scored, as soon as a case runs more than once (`AgentEvaluator` repeats twice by default) or the config has a `multi_run_config`. Add `multi_run_case_summaries=None` and store it (`AGT094`, an error on 2.15.0 to 2.16.1, finds the class in any Python file of the project, `tests/` included); 2.17.0 (`0d3e18583`) checks the signature first and leaves the summaries out, so the class works there. `adk eval` uses the built-in managers and is not affected.
 
 ## `EVAL.yaml`: the recipes' plugin-skill format
 
@@ -247,4 +247,4 @@ Background reading: the LinkedIn Learning course "Evaluating AI Agents with
 Google ADK", which covers the dev-UI evaluation workflow.
 No-argument and confirmation calls: `evaluation/trajectory_evaluator.py` and
 `evaluation/eval_case.py` (`get_all_tool_calls`), measured on 2.14.1 and main
-`287c0b0e6` (`6e448cf59`, `825a3747e`, both in 2.15.0). Results managers: `evaluation/local_eval_service.py` at tags `v2.14.1`, `v2.15.0`, `v2.15.1`, `v2.16.0` and main `edf3caa80` (`0d3e18583`); the `TypeError` measured on 2.16.0 and 2.16.1 with two runs, gone on main. Captured sessions: `evaluation/evaluation_generator.py` (`convert_events_to_eval_invocations`) on 2.16.1 and main `ca937f769` (`87bf5921c`; the empty turn measured). Classifier-gated tools: Yuhan Gao and Patrick Marlow, "Decision models in ADK", Google Cloud Blog, 2026-12-10, https://cloud.google.com/blog/topics/developers-practitioners/decision-models-in-adk/ (paraphrased, no phrase quoted).
+`287c0b0e6` (`6e448cf59`, `825a3747e`, both in 2.15.0). Results managers: `evaluation/local_eval_service.py` at tags `v2.14.1`, `v2.15.0`, `v2.15.1`, `v2.16.0` and main `edf3caa80` (`0d3e18583`); the `TypeError` measured on 2.16.0 and 2.16.1 with two runs, gone on main and in tag `v2.17.0`. Captured sessions: `evaluation/evaluation_generator.py` (`convert_events_to_eval_invocations`) on 2.16.1 and main `ca937f769` (in tag `v2.17.0`; `87bf5921c`; the empty turn measured). Classifier-gated tools: Yuhan Gao and Patrick Marlow, "Decision models in ADK", Google Cloud Blog, 2026-12-10, https://cloud.google.com/blog/topics/developers-practitioners/decision-models-in-adk/ (paraphrased, no phrase quoted).

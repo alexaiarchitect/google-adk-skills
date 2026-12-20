@@ -9,7 +9,11 @@ arguments that exist only on main), AGT098 (a gate that fails open, heuristic),
 EVS125 (session state named like the answer, heuristic) and EVS126
 (`session_input.events`, ignored through 2.16.1, `9101195ae`). EVS042 now sees a
 keyword-only parameter without a default and a pydantic `Optional[...]` field
-without one."""
+without one.
+
+Round 21: every one of those fixes ships in 2.17.0, so the gate is 2.17.0 and an
+unprobed runner (the 2.17 target) takes the fixed branch; the live paths are
+pinned to an explicit 2.16.1."""
 
 import json
 import textwrap
@@ -47,9 +51,9 @@ FIXTURES = PLUGIN_ROOT / "tests" / "fixtures"
 AGENTS = FIXTURES / "agents"
 EVALSETS = FIXTURES / "evalsets"
 #: Runners that have the bugs main fixed after 2.16.1 (None = unprobed).
-LIVE = [None, "2.16.1", "2.16", "2.16.0", "2.15.1"]
+LIVE = ["2.16.1", "2.16.2", "2.16", "2.16.0", "2.15.1"]
 #: Runners that have them fixed: the next patch, a later minor, an unparsable `main`.
-FIXED = ["2.16.2", "2.17", "main", "ca937f769"]
+FIXED = [None, "2.17.0", "2.17", "2.17.1", "main", "ca937f769"]
 OWN = {"node_auth", "classifier_args", "classifier_imports", "fail_open_gate"}
 
 
@@ -64,15 +68,15 @@ def _project(tmp_path, **files):
 # -- the gate for the round-19 bugs ---------------------------------------------------------
 
 
-def test_the_gate_moves_past_2_16_1():
-    assert LIVE_2_16_BUGS_FIXED_SINCE == "2.16.2"
+def test_the_gate_moves_to_2_17_0():
+    assert LIVE_2_16_BUGS_FIXED_SINCE == "2.17.0"
 
 
 @pytest.mark.parametrize("version", ["2.16.1", "2.16.0"])
 def test_round_19_bugs_are_reported_on_2_16_1_as_on_2_16_0(version):
     [agt092] = plugin_order_findings(extract_module(AGENTS / "plugin_order"), adk_version=version)
     assert agt092.severity == "warn" and "through ADK 2.16.1" in agt092.message
-    assert "`372c89a1a` (main after 2.16.1)" in agt092.message
+    assert "`372c89a1a` (ADK 2.17.0)" in agt092.message
     agt093 = workflow_graph_findings(
         extract_module(AGENTS / "workflow_graph_nested"), adk_version=version
     )
@@ -84,20 +88,19 @@ def test_round_19_bugs_are_reported_on_2_16_1_as_on_2_16_0(version):
     assert "ADK 2.15.0-2.16.1 pass that keyword" in agt094[0].message
 
 
-def test_round_19_bugs_count_as_fixed_from_2_16_2():
-    assert (
-        plugin_order_findings(extract_module(AGENTS / "plugin_order"), adk_version="2.16.2") == []
-    )
+@pytest.mark.parametrize("version", ["2.17.0", None])
+def test_round_19_bugs_count_as_fixed_from_2_17_0(version):
+    assert plugin_order_findings(extract_module(AGENTS / "plugin_order"), adk_version=version) == []
     found = workflow_graph_findings(
-        extract_module(AGENTS / "workflow_graph_nested"), adk_version="2.16.2"
+        extract_module(AGENTS / "workflow_graph_nested"), adk_version=version
     )
     assert [f.severity for f in found] == ["info"] * 3
-    assert "(main after 2.16.1)" in found[0].message
+    assert "(ADK 2.17.0)" in found[0].message
 
 
-def test_the_fake_runner_reports_2_16_1():
+def test_the_fake_runner_reports_2_17_1():
     text = (FIXTURES / "bin" / "fake_adk.py").read_text(encoding="utf-8")
-    assert 'os.environ.get("FAKE_ADK_VERSION", "2.16.1")' in text
+    assert 'os.environ.get("FAKE_ADK_VERSION", "2.17.1")' in text
 
 
 # -- AGT095 -----------------------------------------------------------------------------------
@@ -116,12 +119,12 @@ def test_agt095_warns_through_2_16_1(version):
         ("warn", "line 52"),
         ("warn", "line 53"),
     ]
-    runner = version or "not probed, so written for the 2.16 target"
+    runner = version or "not probed, so written for the 2.17 target"
     for finding in found:
         assert finding.id == "AGT095" and finding.area == "agent" and finding.fix == NODE_AUTH_FIX
         assert "dropped without an error" in finding.message
         assert "runs without asking for credentials" in finding.message
-        assert "`137176d22` (main after 2.16.1)" in finding.message
+        assert "`137176d22` (ADK 2.17.0)" in finding.message
         assert finding.message.endswith(f"(runner {runner})")
     assert found[0].message.startswith(
         "`node(export_node, auth_config=...)` wraps `export_node` (a FunctionNode)"
@@ -252,6 +255,7 @@ def test_agt095_ignores_a_project_node_function(tmp_path):
         },
     )
     assert node_auth_findings(facts) == []
+    assert node_auth_findings(facts, adk_version="2.16.1") == []
 
 
 # -- AGT096 -----------------------------------------------------------------------------------
@@ -301,7 +305,7 @@ def _agt097(path, version=None):
     return classifier_argument_findings(extract_module(path), adk_version=version)
 
 
-@pytest.mark.parametrize("version", [None, "2.16.1", "2.16.0"])
+@pytest.mark.parametrize("version", ["2.16.1", "2.16.0"])
 def test_agt097_through_2_16_1(version):
     found = _agt097(AGENTS / "classifier_args", version)
     assert [(f.severity, f.locator) for f in found] == [
@@ -313,15 +317,15 @@ def test_agt097_through_2_16_1(version):
     assert all(f.id == "AGT097" and f.area == "agent" for f in found)
     assert decisions.message.startswith(
         "`GeminiDecisionsClassifier(...)` passes `vertexai=`, `project=`, `location=`, which "
-        "exist only on main after 2.16.1 (`72988bf4b`)"
+        "exist only from ADK 2.17.0 (`72988bf4b`)"
     )
     assert "still calls the Gemini Developer API" in decisions.message
     assert decisions.fix == DECISIONS_ARGS_FIX
     assert "question Field required" in triage.message and "`2b46f6625`" in triage.message
     assert triage.fix == CLASSIFIER_QUESTIONS_FIX
-    assert "which exists only on main" in routed.message
+    assert "which exists only from ADK 2.17.0" in routed.message
     assert "asks only `question=`" in routed.message and routed.fix == CLASSIFIER_EXTRA_FIX
-    runner = version or "not probed, so written for the 2.16 target"
+    runner = version or "not probed, so written for the 2.17 target"
     assert all(f.message.endswith(f"(runner {runner})") for f in found)
 
 
@@ -528,8 +532,10 @@ def test_agt098_needs_an_adk_import(tmp_path):
 def test_other_agent_fixtures_have_none_of_them(name):
     facts = extract_module(AGENTS / name)
     assert node_auth_findings(facts) == []
+    assert node_auth_findings(facts, adk_version="2.16.1") == []
     assert classifier_import_findings(facts) == []
     assert classifier_argument_findings(facts) == []
+    assert classifier_argument_findings(facts, adk_version="2.16.1") == []
     assert fail_open_gate_findings(facts) == []
 
 
@@ -655,7 +661,7 @@ def _evs126(path, version=None):
     return [f for f in report.findings if f.id == "EVS126"]
 
 
-@pytest.mark.parametrize("version", [None, "2.16.1", "2.9.2"])
+@pytest.mark.parametrize("version", ["2.16.1", "2.9.2"])
 def test_evs126_warns_through_2_16_1(version):
     found = _evs126(EVALSETS / "session_events.evalset.json", version)
     assert [(f.severity, f.locator) for f in found] == [
@@ -664,11 +670,11 @@ def test_evs126_warns_through_2_16_1(version):
     ]
     assert "holds 2 events" in found[0].message and "holds 1 event," in found[1].message
     assert "the eval session starts empty" in found[0].message
-    assert "`9101195ae` (main after 2.16.1)" in found[0].message
+    assert "`9101195ae` (ADK 2.17.0)" in found[0].message
 
 
 @pytest.mark.parametrize("version", FIXED)
-def test_evs126_info_from_2_16_2(version):
+def test_evs126_info_from_2_17_0(version):
     found = _evs126(EVALSETS / "session_events.evalset.json", version)
     assert [f.severity for f in found] == ["info", "info"]
     assert "seeds the eval session with 2 events" in found[0].message
@@ -676,7 +682,7 @@ def test_evs126_info_from_2_16_2(version):
 
 
 def test_evs126_reads_the_legacy_field():
-    [finding] = _evs126(EVALSETS / "session_events_legacy.test.json")
+    [finding] = _evs126(EVALSETS / "session_events_legacy.test.json", "2.16.1")
     assert finding.severity == "warn"
     assert finding.locator == "[0] (resume_return_legacy).initial_session.events"
     assert "the legacy loader drops it" in finding.message

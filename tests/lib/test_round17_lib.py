@@ -138,7 +138,7 @@ def test_the_fake_runner_reports_tabulate_and_the_fix(monkeypatch):
     monkeypatch.delenv("FAKE_DETAIL_FIX", raising=False)
     runner = resolve_runner(FIXTURES / "agents" / "flat_good")
     assert (runner.adk_version, runner.tabulate_version, runner.detail_table_fixed) == (
-        "2.16.1",
+        "2.17.1",
         "0.10.0",
         True,
     ), "defaults keep every earlier expectation silent; 2.16.0 and later carry the fix"

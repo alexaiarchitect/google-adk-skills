@@ -127,9 +127,9 @@ def test_only_adk_2x_is_supported():
 
 
 def test_the_oldest_supported_release_is_still_supported():
-    """The plugin targets 2.16 and keeps working on 2.9: a 2.9.2 runner is not
+    """The plugin targets 2.17 and keeps working on 2.9: a 2.9.2 runner is not
     an error, it just reports fewer things (no efficiency metrics)."""
-    assert ADK_MIN_SUPPORTED == "2.9" and ADK_TARGET == "2.16"
+    assert ADK_MIN_SUPPORTED == "2.9" and ADK_TARGET == "2.17"
     assert version_is_supported("2.9.2") is True
     assert version_is_supported("2.10.0") is True
     assert version_at_least("2.9.2", ADK_TARGET) is False
@@ -138,7 +138,8 @@ def test_the_oldest_supported_release_is_still_supported():
     assert version_at_least("2.14.0", ADK_TARGET) is False
     assert version_at_least("2.14.1", ADK_TARGET) is False
     assert version_at_least("2.15.1", ADK_TARGET) is False
-    assert version_at_least("2.16.0", ADK_TARGET) is True
+    assert version_at_least("2.16.1", ADK_TARGET) is False
+    assert version_at_least("2.17.0", ADK_TARGET) is True
     assert version_at_least("2.12.0", ADK_TARGET) is False
     assert version_at_least("2.11.0", ADK_TARGET) is False
 

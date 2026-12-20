@@ -113,6 +113,33 @@ tickets, obsolete specs. Clean the source (`AGT088`; `/adk:agent-create`
 A **true** statement can be unsupported, and it should still fail: this time it
 was right by luck, next time the real value will be different.
 
+## Findings from production sessions
+
+When failures come from a sweep over production sessions rather than from a
+suite (a judge reading sampled traces, clustered by a model), three habits from
+Google's ambient quality agent keep a hypothesis from passing for a finding
+(Melnyk and Secchi, below):
+
+- **Check a cluster before acting on it.** Read a few of its full
+  transcripts, and drop it when they do not show the pattern. The usual
+  false positives: the user explicitly asked for the shortcut the judge flagged,
+  or the clustering merged look-alike failures from two different sub-agents.
+- **Cite, do not score confidence.** Write each finding as actual versus
+  expected for the one sub-agent whose instruction or tools it breaks, and attach
+  the session ids it occurred in and the file and line ranges of the code it
+  blames, at the revision that served those sessions. A citation that does not
+  resolve is a rejected finding; a model's own confidence number proves nothing.
+- **Unchecked is not clean.** Sessions whose grading errored, traces that were
+  empty or not captured, and clusters past the verification budget are listed on
+  the run as not checked. Counting them as passing hides exactly the regressions
+  the sweep exists to find. The same rule offline: a case never scored is not a
+  pass (`/adk:eval-ci`).
+
+Sample sessions at random as well as on anomalies (errors, retries, slow turns,
+thumbs-down): filters on structural signals return many copies of the same
+timeout and miss a silent failure in a slice where every signal looks normal. A
+verified finding becomes a `regression_*` case (`improvement-loop.md`).
+
 ## Deciding what to do next
 
 | Reading | Next |
@@ -133,5 +160,11 @@ Sources: this plugin's `lib/adk_skills/trajectory.py`;
 Distraction", Google Developers Blog, 2026-11-06,
 https://developers.googleblog.com/agent-distraction/ (paraphrased; no figures
 reproduced).
+Production findings: Dima Melnyk and Elia Secchi, "The Outer Loop, Insights
+First: An Ambient Quality Agent That Diagnoses Your Production Agent", Google
+Developers Blog, 2026-10-08,
+https://developers.googleblog.com/the-outer-loop-insights-first-an-ambient-quality-agent-that-diagnoses-your-production-agent/
+(paraphrased, no phrase quoted, no figures reproduced; the agent itself is the
+`adk-recipes` `core/python/ambient-quality-agent` recipe, `/adk:adk` `layouts.md`).
 The quadrant and divergence-point framing follows the LinkedIn Learning course
 *Evaluating AI Agents with Google ADK*, recommended as background reading.

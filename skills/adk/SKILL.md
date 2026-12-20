@@ -123,8 +123,8 @@ Six things, in the order they usually matter:
   dot, space or non-ASCII letter; 2.13.0's `adk create` writes such names):
   offer the rename, with every `app_name` reference, before any eval work. As an
   info (a keyword, a leading digit) it loads today; mention it and move on.
-- **The target is ADK 2.16 (2.16.1 is current); say which version a finding is
-  about.** Without a probed runner the checks are written for 2.16.1. `CFG077`
+- **The target is ADK 2.17 (2.17.1 is current); say which version a finding is
+  about.** Without a probed runner the checks are written for 2.17.1. `CFG077`
   (`parallelism`) and `AGT082` (memory in an `AgentTool`) warn only on 2.13.0 or
   older; `EVS121` (per-turn rubrics), `EVS123`/`EVS124` (expected-call shapes),
   `AGT085` (`LlmAgent(max_parallel_workers=)`) and `AGT087` (judges grading
@@ -136,10 +136,14 @@ Six things, in the order they usually matter:
   `McpInstructionProvider` change (`AGT089`). 2.15.1 stops Claude sampling
   settings from breaking every call (`AGT090`) and narrows dynamic-instruction
   routing to models that handle it. 2.16.0 freezes `Workflow.retry_config`
-  after construction (`AGT091`) and reads capitalised judge labels in
-  `final_response_match_v2`, which older runners discard (`CFG080`). 2.16.1 only
-  fixes Gemini 4 Live routing and mTLS credential reloads. Notes marked "main
-  after 2.16.1" are unreleased; a git-main build also reports 2.16.1 and is
+  (`AGT091`) and reads capitalised judge labels in `final_response_match_v2`,
+  which older runners discard (`CFG080`). 2.16.1 only fixes Gemini 4 Live routing
+  and mTLS credential reloads. 2.17.0 fixes the bugs `AGT092`-`AGT095`, `AGT097` and `EVS126`
+  describe, so those warn only on 2.16.1 or older. 2.17.1 treats the unnumbered
+  `-latest` aliases (the plugin's default model) as current Gemini: a search tool
+  beside transfer targets stops raising (`AGT099`) and simulators send a
+  thinking level (`SIM035`). Notes marked "main after 2.17.1" are unreleased
+  (`AGT100`, `AGT101`, `CFG081`); a git-main build also reports 2.17.1 and is
   checked as that release, so ask which build.
 
 ## References

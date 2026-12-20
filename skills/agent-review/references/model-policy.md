@@ -17,6 +17,13 @@ Two reasons. A dated id gets retired, and an agent that hardcodes one stops work
 wrote down. And an environment variable lets the same code run against a cheaper model in
 development and a stronger one in production, without a diff.
 
+**The alias needs ADK 2.17.1 beside a search tool (`AGT099`).** Through 2.17.0 ADK parses the
+unnumbered aliases as older than Gemini 3, so an agent on `gemini-flash-latest` that holds
+`google_search` (or `VertexAiSearchTool` without `bypass_multi_tools_limit=True`, or
+`EnterpriseWebSearchTool`) and has sub-agents it can transfer to raises `ValueError` on its first
+turn; 2.17.1 (`8921b94f3`) counts the aliases as current. On older runners set
+`bypass_multi_tools_limit=True` or name a Gemini 3+ id (`/adk:agent-create` `eval-ready-architecture.md`).
+
 ## Grades
 
 | Grade | Examples | Verdict |
@@ -63,20 +70,22 @@ default the same way):
 **Gemini 4 and the default thinking budgets (2.15.0).** When a Gemini 4 model id meets a thinking
 config still at ADK's default token budget, 2.15.0 sends a thinking level instead: `HIGH` for the
 prompt optimizers, `MEDIUM` for the user simulators and Environment Simulation (`36ac021eb`), `LOW`
-for the `SemanticArgMatcher` behind `tool_parameter_match` (`fa7b20458`). A config you set is left
-alone, and other models keep the budget. Judge metrics send no thinking config at all
-(`judge_model_config` defaults to `None`), so nothing changes there.
+for the `SemanticArgMatcher` behind `tool_parameter_match` (`fa7b20458`). From 2.17.1 the unnumbered
+`-latest` aliases get the level too (`8921b94f3`, measured); through 2.17.0 they get the budget,
+which upstream says Gemini 4 on Vertex AI rejects (not measured live; `SIM035` notes it). A config
+you set is left alone, and other models keep the budget. Judge metrics send no thinking config at
+all (`judge_model_config` defaults to `None`), so nothing changes there.
 
 **Gemini API version (2.15.0, `aa0f434a8`).** On the Gemini API (not Vertex AI), `Gemini` and
 `ApigeeLlm` now request `api_version='v1beta'` unless one is configured (the constructor's
 `api_version` or `GOOGLE_GENAI_API_VERSION`; the value `beta` counts as unset), because google-genai
 3.0 defaults to `v1`. Vertex keeps the SDK default. A model or feature that answers on one version
 and not the other can change behaviour between 2.14.1 and 2.15.0 without a code change. 2.15.1 still
-pins `google-genai>=2.34,<3`; 2.16.0 (`163bfc068`) and 2.16.1 allow `<4`, but `google-adk[eval]==2.16.*`
-still resolves 2.34.x because the extra's `google-cloud-aiplatform` (2.11.0 and 2.12.0) caps google-genai
+pins `google-genai>=2.34,<3`; 2.16.0 (`163bfc068`) through 2.17.1 allow `<4`, but `google-adk[eval]==2.17.*`
+still resolves 2.34.x because the extra's `google-cloud-aiplatform` (2.11.0 through 2.13.0) caps google-genai
 below 3; only an install without the `eval` extra gets 3.x (the suite and `adk eval --help` ran on 3.7.0).
 A `genai.Client` you build and pass in (`Gemini(client=...)`) keeps its own default: with google-genai 3.x that is `v1`, where caching,
-Live and preview models fail. Set `http_options=types.HttpOptions(api_version="v1beta")` on it; main after 2.16.1 (`19e61f794`) sends `v1beta` per request when no version was chosen.
+Live and preview models fail. Through 2.16.1 set `http_options=types.HttpOptions(api_version="v1beta")` on it; 2.17.0 (`19e61f794`) sends `v1beta` per request when no version was chosen.
 
 ## Claude and sampling settings (`AGT090`)
 
@@ -151,7 +160,8 @@ id that only resolves at runtime is skipped. To spend less, set the thinking lev
 
 Two more cost habits from the same source. **Start with a fast model at a low thinking level** and
 measure cost per passing case before building a router (`/adk:agent-create` `workflow-graphs.md`,
-"Routing with a classifier", which also covers 2.16.0's `GeminiDecisionsClassifier`). And **a context
+"Routing with a classifier", which also covers 2.16.0's `GeminiDecisionsClassifier`, whose default
+model is `gemini-decision-2` from 2.17.0: recalibrate thresholds tuned on `gemini-decision-1`). And **a context
 cache belongs to one model**: an agent tree that switches models between turns forfeits the cache
 discount, so keep long, context-heavy turns on one model (`/adk:agent-create` `context-caching.md`).
 Off-peak capacity for batch work is a run setting, not a model choice:
@@ -196,7 +206,7 @@ with a judge-metric config, and reports info when there is no config yet.
 
 `FallbackModel(models=[primary, backup, ...])` (`google.adk.models`, since 2.9.0; adk-docs marks it
 experimental) tries each model once, in order, and moves on only for an error whose status is in
-`retriable_status_codes` (default 429, 500, 502, 503 and 504; main after 2.16.1, `bd2b78bc7`, adds 529);
+`retriable_status_codes` (default 429, 500, 502, 503 and 504; 2.17.0, `bd2b78bc7`, adds 529);
 once a model has streamed part of a turn, its failure propagates. Every id in `models` falls under this
 policy. In an eval a case the backup answered says nothing about the model under test, and nothing
 fails: evaluate the primary model alone, or check each event's `model_version` in the result file
@@ -210,17 +220,7 @@ warning exists to catch the id that was typed once and forgotten.
 
 ---
 
-Sources: `adk-recipes: AGENTS.md` (the deprecation list this policy is built on
-— the sole source; ADK does not deprecate these ids);
-`adk-python: agents/llm_agent.py` (`DEFAULT_MODEL`),
-`evaluation/eval_metrics.py` (`JudgeModelOptions`),
-`evaluation/simulation/llm_backed_user_simulator.py`,
-`tools/environment_simulation/environment_simulation_config.py`;
-`adk-docs: docs/agents/models/*`; `adk-python: cli/cli_create.py`
-(`_prompt_for_model`, where `gemini-3.8-flash` appears as option 2 in 2.10.0 through
-2.12.0; `cli_create.py` is unchanged on main `a6ed859`). `adk-recipes: AGENTS.md`'s `## Models` section was re-read after the
-2026-10-11 upstream pull (`d079ffce`): still the two deprecations, with
-`gemini-3.7-flash` now named as the replacement. Output cap and cost
+Sources: `adk-recipes: AGENTS.md` (the deprecation list this policy is built on — the sole source; ADK does not deprecate these ids); `adk-python: agents/llm_agent.py` (`DEFAULT_MODEL`), `evaluation/eval_metrics.py` (`JudgeModelOptions`), `evaluation/simulation/llm_backed_user_simulator.py`, `tools/environment_simulation/environment_simulation_config.py`; `adk-docs: docs/agents/models/*`; `adk-python: cli/cli_create.py` (`_prompt_for_model`, where `gemini-3.8-flash` appears as option 2 in 2.10.0 through 2.12.0; `cli_create.py` is unchanged on main `a6ed859`). `adk-recipes: AGENTS.md`'s `## Models` section was re-read after the 2026-10-11 upstream pull (`d079ffce`): still the two deprecations, with `gemini-3.7-flash` now named as the replacement. Output cap and cost
 habits: Villani, "Cost per task: Using cheap classifiers to route across Gemini
 models and thinking levels", Google Developers Blog, 2026-11-03,
 https://developers.googleblog.com/cost-per-task-using-cheap-classifiers-to-route-across-gemini-models-and-thinking-levels/
@@ -246,4 +246,4 @@ Claude sampling: `models/anthropic_llm.py` (`_build_anthropic_kwargs`, `_client_
 patterns, probed on 2.9.2, 2.14.1, 2.15.0 and 2.15.1 with anthropic 0.78.0, 0.125.0, 1.17.0, 2.0.0 and
 2.14.0 against a closed local port; `adk-docs: docs/agents/models/anthropic.md` (thinking and effort only).
 Apigee: `models/apigee_llm.py`, `models/_malformed_function_calls.py` (`6a4ba6adf`, tag `v2.15.1`).
-Pins: `pyproject.toml` at tags `v2.15.1`, `v2.16.0` (`163bfc068`) and `v2.16.1`; `pip install "google-adk[eval]==2.16.0"` and `==2.16.1` measured to resolve google-genai 2.34.0 (aiplatform 2.11.0, then 2.12.0), and 3.7.0 tried on top of 2.16.0. Fallbacks: `models/_fallback_model.py` at tag `v2.16.1` (`DEFAULT_STATUS_CODES` measured there and on main `328df69ee`, `bd2b78bc7`), `evaluation/eval_case.py` (`InvocationEvent.model_version`, `2d428ead3`, in 2.10.0); `adk-docs: docs/agents/models/fallback.md` (`8cfb520e5`). Caller-supplied clients: `models/google_llm.py` at tag `v2.16.0` and main `edf3caa80` (`19e61f794`; the v1 failures are upstream's account, not measured here). LiteLlm signed thinking: `models/lite_llm.py` at main `a7a1f24f5` (`cd867daa9`, in 2.16.0).
+Pins: `pyproject.toml` at tags `v2.15.1`, `v2.16.0` (`163bfc068`), `v2.16.1` and `v2.17.1`; `pip install "google-adk[eval]==2.16.0"`, `==2.16.1` and `==2.17.1` measured to resolve google-genai 2.34.0 (aiplatform 2.11.0, 2.12.0, then 2.13.0), and 3.7.0 tried on top of 2.16.0. Fallbacks: `models/_fallback_model.py` at tag `v2.16.1` (`DEFAULT_STATUS_CODES` measured there and on main `328df69ee`, `bd2b78bc7`, which is in tag `v2.17.0`; 529 present on 2.17.1), `evaluation/eval_case.py` (`InvocationEvent.model_version`, `2d428ead3`, in 2.10.0); `adk-docs: docs/agents/models/fallback.md` (`8cfb520e5`). Caller-supplied clients: `models/google_llm.py` at tag `v2.16.0` and main `edf3caa80` (`19e61f794`, in tag `v2.17.0`; the v1 failures are upstream's account, not measured here). Unnumbered aliases: `utils/_model_name_utils.py` (`is_gemini_major_or_newer`, `8921b94f3`, tag `v2.17.1`), the thinking config and the search-tool `ValueError` measured on 2.16.1, 2.17.0 and 2.17.1 with fake models; the 400 on a budget is upstream's account (`36ac021eb`, `fa7b20458`). Decisions default: `labs/classifiers/_gemini_decisions_classifier.py` (`56beb33bb`, tag `v2.17.0`). LiteLlm signed thinking: `models/lite_llm.py` at main `a7a1f24f5` (`cd867daa9`, in 2.16.0).

@@ -333,7 +333,9 @@ def detect_signatures(
                     layer="tool",
                     fix=(
                         "the repeat means nothing new came back: make the tool's error response say "
-                        "what to change, and give the instruction an explicit retry limit"
+                        "what to change, and put a retry limit in code (a `before_tool_callback` "
+                        "that refuses the third identical call); a limit written only in the "
+                        "instruction is a stopgap"
                     ),
                 )
             )

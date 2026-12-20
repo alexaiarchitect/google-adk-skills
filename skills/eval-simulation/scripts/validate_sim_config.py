@@ -17,6 +17,12 @@ Live and voice runs add three more, all accepted by ADK without a word:
 `live_model_config` while the agent's model is not a Live API model (SIM033),
 and an unknown key inside `user_simulator_config` (SIM034: the `llm_backed` and
 `llm_audio` configs use `extra=allow`, so `audio_modle` is kept and never read).
+SIM035 (info): the simulator's `model`, or a `semantic` argument matcher's, is
+an unnumbered Gemini alias (`gemini-flash-latest`, ...) with no thinking config
+of its own on a runner given as 2.15.0 through 2.17.0, which sends it the
+default thinking budget instead of a level (2.17.1, `8921b94f3`, fixes it;
+nothing unprobed). Environment Simulation's Python `simulation_model=` is not
+read.
 The shared config checks run too, among them CFG077: a top-level `parallelism`
 key is read from ADK 2.14.0 (a warning with `--adk-version` 2.13.0 or earlier,
 an info from 2.14.0 or unprobed), and CFG078 for pass-k cross-run criteria.
@@ -56,7 +62,7 @@ def main(argv: list[str] | None = None) -> int:
         "--adk-version",
         help=(
             "the ADK version these evals will run on; without it the "
-            "version-specific checks assume the 2.16 target"
+            "version-specific checks assume the 2.17 target"
         ),
     )
     parser.add_argument("--format", choices=("json", "md"), default="md")

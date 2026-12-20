@@ -84,7 +84,7 @@ where they are defined.
 For an MCP server, compare the expected names with what the agent is really
 offered, not with the server's documentation. Through 2.16.1 `McpToolset` reads
 only the first page of the server's tool list, so an expected call to a tool on
-a later page can never match and nothing reports why. Main after 2.16.1
+a later page can never match and nothing reports why. 2.17.0
 (`f17b433b6`) reads every page. `tool_declarations` in a result
 file's `app_details` lists what the model had.
 
@@ -106,7 +106,7 @@ Sources: `adk-python: tools/function_tool.py`, `tools/tool_context.py`,
 `adk-docs: docs/tools-custom/function-tools.md`,
 `docs/integrations/google-api-toolsets.md` (`222adf7ee`); `tools/google_api_tool/`
 read in the 2.13.0 wheel; `tools/mcp_tool/mcp_toolset.py` at tags `v2.16.0`, `v2.16.1` and main
-`edf3caa80` (`f17b433b6`; paging measured on both with a fake two-page session);
+`edf3caa80` (`f17b433b6`, in tag `v2.17.0`; paging measured on both with a fake two-page session);
 `evaluation/app_details.py`. Required without a default: `tools/function_tool.py`
 (`_get_mandatory_args`) at tag `v2.16.1`, the keyword-only and pydantic cases run on
-2.9.2, 2.14.1 and 2.16.1; main's `e280c0fc3` changes only the legacy declaration path.
+2.9.2, 2.14.1 and 2.16.1; `e280c0fc3` (in 2.17.0) changes only the legacy declaration path.

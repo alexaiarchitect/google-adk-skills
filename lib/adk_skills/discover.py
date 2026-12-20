@@ -24,6 +24,7 @@ from .env import (
     detail_table_crash_finding,
     detect_backend,
     dotenv_flag,
+    dotenv_value,
     resolve_runner,
     version_at_least,
     version_is_supported,
@@ -38,9 +39,11 @@ from .results import find_result_files, latest_per_evalset, parse_result
 from .tools_ast import (
     PLUGIN_EXPORTS,
     ModuleFacts,
+    action_only_callback_findings,
     agent_tool_memory_findings,
     builtin_model_tools,
     cache_suite_findings,
+    caller_id_param_findings,
     classifier_argument_findings,
     classifier_import_findings,
     claude_sampling_findings,
@@ -54,6 +57,8 @@ from .tools_ast import (
     node_auth_findings,
     parallel_worker_findings,
     plugin_order_findings,
+    retry_exception_findings,
+    search_transfer_findings,
     skill_lifecycle_findings,
     stale_marker_findings,
     thought_grading_findings,
@@ -642,6 +647,16 @@ class Discovery:
             report.extend(classifier_import_findings(self.facts))
             report.extend(classifier_argument_findings(self.facts, adk_version=self.adk_version))
             report.extend(fail_open_gate_findings(self.facts))
+            report.extend(
+                search_transfer_findings(
+                    self.facts,
+                    adk_version=self.adk_version,
+                    env_model=dotenv_value(self.layout.agent_dir, "MODEL_NAME"),
+                )
+            )
+            report.extend(action_only_callback_findings(self.facts, adk_version=self.adk_version))
+            report.extend(retry_exception_findings(self.facts, adk_version=self.adk_version))
+            report.extend(caller_id_param_findings(self.facts))
             report.extend(
                 eval_results_manager_findings(
                     project_python_files(self.layout), adk_version=self.adk_version

@@ -194,6 +194,9 @@ with `tool_trajectory_avg_score` in `IN_ORDER` or `ANY_ORDER` mode, so a
 - **both pass, the skill arm with fewer turns or tokens**: an efficiency win, a
   separate signal from pass rate; keep both numbers.
 
+The pass rate gives the verdict and the trajectory the reason (Melnyk, Tang and Zheng, below): a skill-arm failure that never called `load_skill` is a description problem, since the model picks a skill from its description alone; one that loaded the skill and still failed is a body problem;
+a pass without the skill means the case does not need it, so change the case or retire the skill. With several skills on the agent, remove only the one under test, and read how the no-skill arm fails (asked, guessed or kept searching) as part of the result.
+
 For an ADK agent the arms are two agent builds (one without the toolset) over one evalset, run with `run_evals.py --runs 3`; this plugin's own suite does the same for its skills (`evals/README.md` in the plugin root). Run the arms in CI or a container, never on a laptop: cached credentials, exported project ids and shell history let the no-skill arm pass for the wrong reason. Re-run the matrix on every model upgrade and delete the skills whose delta has dropped to zero.
 
 **Tuned skills: paired, held out, checked for leaks.** When a skill is tuned over many rounds, by hand or by an automated search, three habits from Google's skill-optimizer write-up keep the score honest (Nardini and Nawalgaria, below):
@@ -242,4 +245,4 @@ artifact caps; `save_output_artifacts` is commit `beaef0d`, in `v2.12.0`),
 `skills/models.py`, `skills/_utils.py`, `features/_feature_registry.py`
 (`SKILL_LIFECYCLE`), `contributing/samples/environment_and_skills/`; every
 signature, tool schema and validation error above measured on the installed
-2.12.0 wheel, with 2.9.2 and 2.11.0 compared for the constructor. The `resources` key: `tools/skill_toolset.py` (`LoadSkillTool`) at main `287c0b0e6`; `.adk_skill_hash` (`_SKILL_HASH_MARKER_FILE`) measured at main `13b6ae89c`; `c41bc42fb`, `d94b5e214` and `5f2f2279c` are all in tag `v2.15.0` (`802db43ab`). `load_skill_from_markdown`: `skills/__init__.py` and `skills/_utils.py` at main `bee78e7ce` (`6686413c2`), in tag `v2.16.0` (`90c839560`; the import measured on the 2.16.0 wheel).
+2.12.0 wheel, with 2.9.2 and 2.11.0 compared for the constructor. The `resources` key: `tools/skill_toolset.py` (`LoadSkillTool`) at main `287c0b0e6`; `.adk_skill_hash` (`_SKILL_HASH_MARKER_FILE`) measured at main `13b6ae89c`; `c41bc42fb`, `d94b5e214` and `5f2f2279c` are all in tag `v2.15.0` (`802db43ab`). `load_skill_from_markdown`: `skills/__init__.py` and `skills/_utils.py` at main `bee78e7ce` (`6686413c2`), in tag `v2.16.0` (`90c839560`; the import measured on the 2.16.0 wheel). Reading an ablation from the trajectory: Dima Melnyk, Jonah Tang and Bo Zheng, "Evaluating sandbox agents with Harbor on Gemini platform", Google Developers Blog, 2026-12-16, https://developers.googleblog.com/evaluating-sandbox-agents-with-harbor-on-gemini-platform/ (about harness agents, no ADK content; paraphrased, no figures reproduced).

@@ -101,9 +101,9 @@ _SRC_MULTI_RUN = "adk-python v2.14.0: evaluation/eval_config.py (MultiRunConfig)
 #: it the value is only reported).
 PASS_K_METHODS = ("pass_at_k", "pass_hat_k")
 PASS_K_COMMIT = "5c7a8297e"
-#: The first release with pass-k criteria. Main's `version.py` reads 2.16.1 as
+#: The first release with pass-k criteria. Main's `version.py` reads 2.17.1 as
 #: well, so a git-main runner takes the same branch. An unprobed runner is the
-#: 2.16 target and has them too (`unprobed=True` at every gate, the way the
+#: 2.17 target and has them too (`unprobed=True` at every gate, the way the
 #: 2.14.0 gates moved when the target became 2.14).
 PASS_K_SINCE = "2.15.0"
 _SRC_PASS_K = (
@@ -115,8 +115,8 @@ _SRC_PASS_K = (
 #: A metric 2.15.0 and later register (04ba41209): argument-level partial
 #: credit for expected tool calls. Every release through 2.14.1 accepts the
 #: config and then logs `tool_parameter_match not found in registry.`, so the
-#: metric reads NOT_EVALUATED. Unprobed (the 2.16 target) and a git-main
-#: runner (version.py reads 2.16.1) take the 2.15.0 branch, as for pass-k.
+#: metric reads NOT_EVALUATED. Unprobed (the 2.17 target) and a git-main
+#: runner (version.py reads 2.17.1) take the 2.15.0 branch, as for pass-k.
 TOOL_PARAMETER_MATCH = "tool_parameter_match"
 TOOL_PARAMETER_MATCH_COMMIT = "04ba41209"
 TOOL_PARAMETER_MATCH_SINCE = "2.15.0"
@@ -374,13 +374,17 @@ def validate_config(
     `adk_version` is the version of the runner that will execute this config,
     when one was probed. It changes severities and wording only: the note about
     the always-on efficiency metrics, CFG072, CFG076 and CFG077 (warn through
-    2.13.0, info from 2.14.0 or unprobed: the 2.16 target) and CFG078 (pass-k
+    2.13.0, info from 2.14.0 or unprobed: the 2.17 target) and CFG078 (pass-k
     criteria: ignored through 2.13.0, an error on 2.14.0 and 2.14.1, checked
     against `k` from 2.15.0 or unprobed) and CFG079 (`tool_parameter_match`: an
     error on every release through 2.14.1, checked against
     `ToolParameterMatchCriterion` from 2.15.0 or unprobed) and CFG080
     (`final_response_match_v2`: info on a probed or given 2.15.1 or earlier,
-    where capitalised or multi-word judge labels are discarded). `agent_dir` is also searched
+    where capitalised or multi-word judge labels are discarded), CFG081 (the
+    rubric final-response metric on a `before_agent_callback` reply: info on
+    2.10.0-2.17.1 or unprobed, needs `agent_dir`) and SIM035 (an unnumbered
+    Gemini alias as simulator or semantic-matcher model: info on a probed or
+    given 2.15.0-2.17.0). `agent_dir` is also searched
     for a `register_arg_matcher` call (CFG079). `num_runs` is the run count the runner is
     told on the command line (`adk eval --num_runs`), which beats
     `multi_run_config.num_runs`.
@@ -490,6 +494,7 @@ def validate_config(
 
     if "live_model_config" in doc or "user_simulator_config" in doc:
         validate_live_and_audio(doc, report, path, agent_models=agent_models)
+    _check_alias_thinking(doc, report, path, adk_version=adk_version)
 
     criteria = doc.get("criteria")
     if criteria is None:
@@ -546,6 +551,7 @@ def validate_config(
         criteria, report, path, builtin_tools=builtin_tools, adk_version=adk_version
     )
     _check_judge_labels(criteria, report, path, adk_version=adk_version)
+    _check_callback_replies(criteria, report, path, agent_dir=agent_dir, adk_version=adk_version)
 
     _validate_custom_metrics(custom_metrics, criteria, report, path, agent_dir=agent_dir)
 
@@ -739,7 +745,7 @@ def _check_trajectory_judge_builtins(
     that None while it builds its prompt and raises before scoring. 2.14.0
     (`047815043`) lists such tools as `- <name> (built-in)`. Warn on a runner
     through 2.13.0; info from 2.14.0, on an unparsable version, or unprobed (the
-    2.16 target).
+    2.17 target).
     """
     if MULTI_TURN_TRAJECTORY_METRIC not in criteria or not builtin_tools:
         return
@@ -748,7 +754,7 @@ def _check_trajectory_judge_builtins(
         runner = (
             f"runner {adk_version}"
             if adk_version is not None
-            else "runner not probed, so written for the 2.16 target"
+            else "runner not probed, so written for the 2.17 target"
         )
         report.add(
             "CFG076",
@@ -804,7 +810,7 @@ def _check_judge_labels(
     case-sensitively, so "Valid", "Invalid", "True" or "partially valid" read as
     NOT_FOUND: the sample is dropped from the majority vote, an invocation with
     no readable sample is NOT_EVALUATED, and so is a metric with none. Info only;
-    silent from 2.16.0, on an unparsable runner (`main`) and unprobed (the 2.16
+    silent from 2.16.0, on an unparsable runner (`main`) and unprobed (the 2.17
     target).
     """
     if "final_response_match_v2" not in criteria or adk_version is None:
@@ -864,7 +870,7 @@ def _check_parallelism(
     ignore it, so the mistake surfaces only on the upgrade. A valid value is a
     warning on a runner through 2.13.0, because the cases still run 4 at a
     time, and an info from 2.14.0, on an unparsable version or unprobed (the
-    2.16 target).
+    2.17 target).
     """
     if value is None:
         return
@@ -890,7 +896,7 @@ def _check_parallelism(
         runner = (
             f"runner {adk_version}"
             if adk_version is not None
-            else "runner not probed, so written for the 2.16 target"
+            else "runner not probed, so written for the 2.17 target"
         )
         report.add(
             "CFG077",
@@ -1840,7 +1846,7 @@ def _check_pass_k_criteria(
     Through 2.13.0 the whole `multi_run_config` is dropped (warn: ignored). On
     2.14.0 and 2.14.1 `MultiRunCriterion` forbids `k` and knows no such method,
     so the whole config fails to load (error). From 2.15.0, on an unparsable
-    version, or unprobed (the 2.16 target; `5c7a8297e`): `k` missing or below 1 is an error,
+    version, or unprobed (the 2.17 target; `5c7a8297e`): `k` missing or below 1 is an error,
     `k` above the effective run count stops `adk eval` before inference (error),
     and an entry without `threshold` is only reported (info).
     """
@@ -2120,7 +2126,7 @@ def _check_tool_parameter_match(
             path=path,
             locator=locator,
             fix=(
-                "upgrade to 2.15.0 or later (`google-adk[eval]==2.16.*`), or on 2.14.1 and earlier "
+                "upgrade to 2.15.0 or later (`google-adk[eval]==2.17.*`), or on 2.14.1 and earlier "
                 "grade arguments with `tool_trajectory_avg_score` (all or nothing per call; "
                 "keep `ignore_args` off)"
             ),
@@ -2373,6 +2379,173 @@ def validate_live_and_audio(
                     if sim_type == "llm_audio"
                     else "adk-python: evaluation/simulation/llm_backed_user_simulator.py",
                 )
+
+
+# -- SIM035: an unnumbered Gemini alias gets the default thinking budget (2.15.0-2.17.0) ----
+
+#: The release that sends Gemini 4 a thinking level instead of the default
+#: budget (`36ac021eb` simulators / optimizers / Environment Simulation,
+#: `fa7b20458` SemanticArgMatcher), and the one that counts the unnumbered
+#: aliases as current models (`8921b94f3`).
+THINKING_LEVEL_SINCE = "2.15.0"
+ALIAS_THINKING_FIXED_SINCE = "2.17.1"
+_SRC_ALIAS_THINKING = (
+    "adk-python 36ac021eb, fa7b20458 (2.15.0): utils/model_name_utils.py "
+    "(_with_gemini_4_thinking_level); 8921b94f3 (2.17.1): utils/_model_name_utils.py; "
+    "the budget-versus-level request reproduced on 2.16.1, 2.17.0 and 2.17.1, the 400 is "
+    "upstream's statement, not measured"
+)
+ALIAS_THINKING_FIX = (
+    "run google-adk 2.17.1 or later, which sends the alias a thinking level; on this runner "
+    "give the model its own thinking config ({where}) or name a numbered model"
+)
+
+
+def _check_alias_thinking(
+    doc: dict[str, Any], report: GapReport, path: str, *, adk_version: str | None
+) -> None:
+    """SIM035 (info): a simulator or semantic-matcher model that is an unnumbered
+    current Gemini alias (`gemini-flash-latest`, ...) with no thinking config
+    of its own. From 2.15.0 ADK swaps the default thinking budget for a level
+    on Gemini 4+, but through 2.17.0 it does not count the aliases as Gemini 4,
+    so they get the budget; ADK's commit text says current Gemini models reject
+    a budget with a 400 (not measured here). Only on a probed or given runner
+    2.15.0-2.17.0; nothing on 2.17.1+, `main` or unprobed. The Python form of
+    Environment Simulation (`simulation_model=`) is not read here.
+    """
+    from .tools_ast import gemini_generation  # local import: avoids a cycle
+
+    if not runner_at_least(adk_version, THINKING_LEVEL_SINCE, unprobed=False) or runner_at_least(
+        adk_version, ALIAS_THINKING_FIXED_SINCE, unprobed=True
+    ):
+        return
+
+    def add(locator: str, who: str, model: str, default: str, where: str) -> None:
+        report.add(
+            "SIM035",
+            "info",
+            "simulation",
+            f"{who} is `{model}` with no thinking config of its own: ADK {adk_version} sends it "
+            f"the default thinking budget ({default}), because through 2.17.0 an unnumbered "
+            "alias does not count as Gemini 4; upstream says current Gemini models reject a "
+            "budget with a 400 (not measured here). 2.17.1 (`8921b94f3`) sends a thinking "
+            "level instead",
+            path=path,
+            locator=locator,
+            fix=ALIAS_THINKING_FIX.format(where=where),
+            source=_SRC_ALIAS_THINKING,
+        )
+
+    simulator = doc.get("user_simulator_config")
+    if isinstance(simulator, dict):
+        model = simulator.get("model")
+        if (
+            isinstance(model, str)
+            and gemini_generation(model) == "alias"
+            and simulator.get("model_configuration") is None
+        ):
+            add(
+                "user_simulator_config.model",
+                "the user simulator's `model`",
+                model,
+                "10240 tokens",
+                '`"model_configuration": {"thinking_config": {"thinking_level": "MEDIUM"}}`',
+            )
+    criteria = doc.get("criteria")
+    criterion = criteria.get(TOOL_PARAMETER_MATCH) if isinstance(criteria, dict) else None
+    args_matcher = criterion.get("args_matcher") if isinstance(criterion, dict) else None
+    if not isinstance(args_matcher, dict):
+        return
+    matchers = [("default_matcher", args_matcher.get("default_matcher"))]
+    per_arg = args_matcher.get("per_arg_matchers")
+    if isinstance(per_arg, dict):
+        matchers.extend((f"per_arg_matchers.{arg}", entry) for arg, entry in per_arg.items())
+    for where, matcher in matchers:
+        if not isinstance(matcher, dict) or matcher.get("type") != "semantic":
+            continue
+        model = matcher.get("model")
+        if (
+            isinstance(model, str)
+            and gemini_generation(model) == "alias"
+            and matcher.get("generate_content_config") is None
+        ):
+            add(
+                f"criteria.{TOOL_PARAMETER_MATCH}.args_matcher.{where}.model",
+                "a `semantic` argument matcher's `model`",
+                model,
+                "512 tokens",
+                "a `generate_content_config` with a `thinking_config` on the matcher",
+            )
+
+
+# -- CFG081: rubric-based final response quality on a callback's reply (2.10.0-2.17.1) -------
+
+CALLBACK_REPLY_COMMIT = "e75abd740"
+CALLBACK_REPLY_BROKEN_SINCE = "2.10.0"
+CALLBACK_REPLY_FIXED_SINCE = "2.17.2"
+_SRC_CALLBACK_REPLY = (
+    "adk-python v2.17.1: evaluation/rubric_based_final_response_quality_v1.py "
+    "(format_auto_rater_prompt); e75abd740 (main after 2.17.1); google/adk-python#7379; the "
+    "ValueError measured at evaluator level on 2.16.1 and 2.17.1"
+)
+CALLBACK_REPLY_FIX = (
+    "keep the cases the callback answers (guardrail, auth, refusal cases) in their own eval "
+    "set and score them with `final_response_match_v2` or a custom metric; a runner after "
+    "2.17.1 scores them with the rubric too"
+)
+
+
+def _check_callback_replies(
+    criteria: dict[str, Any],
+    report: GapReport,
+    path: str,
+    *,
+    agent_dir: Path | str | None,
+    adk_version: str | None,
+) -> None:
+    """CFG081 (info): `rubric_based_final_response_quality_v1` with an agent
+    whose `before_agent_callback` can answer (`return types.Content(...)`).
+    From 2.10.0 through 2.17.1 such a reply leaves no agent details in the
+    invocation, the judge prompt raises `ValueError: ... not found in the
+    agentic system`, and the case comes back NOT_EVALUATED; `e75abd740` (main
+    after 2.17.1) scores it. Needs the agent directory; nothing on 2.9.x or
+    2.17.2+/`main`.
+    """
+    if not agent_dir or not FINAL_RESPONSE_RUBRIC_METRICS & set(criteria):
+        return
+    if not runner_at_least(
+        adk_version, CALLBACK_REPLY_BROKEN_SINCE, unprobed=True
+    ) or runner_at_least(adk_version, CALLBACK_REPLY_FIXED_SINCE, unprobed=False):
+        return
+    from .tools_ast import before_agent_reply_callbacks, extract_module  # avoids a cycle
+
+    if not Path(agent_dir).is_dir():
+        return
+    callbacks = before_agent_reply_callbacks(extract_module(agent_dir))
+    if not callbacks:
+        return
+    runner = adk_version or "not probed, so written for the 2.17 target"
+    listed = "; ".join(
+        f"`{name}` ({owner}, {Path(file).name} line {line})"
+        for file, name, owner, line in callbacks[:3]
+    )
+    if len(callbacks) > 3:
+        listed += f"; and {len(callbacks) - 3} more"
+    metric = min(FINAL_RESPONSE_RUBRIC_METRICS & set(criteria))
+    report.add(
+        "CFG081",
+        "info",
+        "config",
+        f"`{metric}` cannot score a case that a `before_agent_callback` answers: {listed} can "
+        "return content, and through ADK 2.17.1 such a reply leaves no agent details in the "
+        'invocation, so building the judge prompt raises ValueError ("`<agent>` not found in '
+        'the agentic system.") and the case comes back NOT_EVALUATED on every run (since '
+        f"2.10.0). `{CALLBACK_REPLY_COMMIT}` (main after 2.17.1) scores it (runner {runner})",
+        path=path,
+        locator=f"criteria.{metric}",
+        fix=CALLBACK_REPLY_FIX,
+        source=_SRC_CALLBACK_REPLY,
+    )
 
 
 def deprecated_judge_models(loaded: LoadedConfig) -> list[str]:

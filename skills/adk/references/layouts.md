@@ -177,7 +177,7 @@ also what the results file is named after. When the module exports
 
 ## YAML config agents
 
-`root_agent.yaml` is still loadable. 2.13.0 promoted the `AGENT_CONFIG` feature flag to stable, so its "feature is enabled" warning is gone — but through 2.13.0 the loader (`AgentLoader._load_from_yaml_config`) still prints `[EXPERIMENTAL]` (2.14.0 drops that decorator, `c54b253eb`; the `LlmAgentConfig is deprecated` DeprecationWarning stays on every version), the docs still label Agent Config experimental, and the config classes behind it (`AgentConfig`, `LlmAgentConfig`, ...) are marked `@deprecated` in the library. `ADK_SUPPRESS_EXPERIMENTAL_FEATURE_WARNINGS=1` silences the loader warning, not the deprecation. Treat an existing one as something to migrate to code (`AGT050`); do not start a new agent that way. 2.14.0 (`1c7e8f76b`) also widens the list of modules a config may not reference (`/adk:agent-create` `app-and-plugins.md`).
+`root_agent.yaml` is still loadable. 2.13.0 promoted the `AGENT_CONFIG` feature flag to stable, so its "feature is enabled" warning is gone — but through 2.13.0 the loader (`AgentLoader._load_from_yaml_config`) still prints `[EXPERIMENTAL]` (2.14.0 drops that decorator, `c54b253eb`; the `LlmAgentConfig is deprecated` DeprecationWarning stays on every version), the docs still label Agent Config experimental, and the config classes behind it (`AgentConfig`, `LlmAgentConfig`, ...) are marked `@deprecated` in the library. `ADK_SUPPRESS_EXPERIMENTAL_FEATURE_WARNINGS=1` silences the loader warning, not the deprecation. Treat an existing one as something to migrate to code (`AGT050`); do not start a new agent that way. 2.14.0 (`1c7e8f76b`) also widens the list of modules a config may not reference (`/adk:agent-create` `app-and-plugins.md`). Check a tool's `args:` block by hand: through 2.17.1 an unknown key there (a typo such as `bypass_multi_tool_limit`) is dropped without an error and a value of the wrong type is kept as written (`"yes"` stays a string), so the agent loads without the setting; main after 2.17.1 (`cb2629cf9`) validates the arguments and refuses unknown ones with `ValueError`, which will break such a config on upgrade.
 
 ---
 
@@ -206,4 +206,4 @@ https://developers.googleblog.com/three-layers-one-repo-a-tour-of-googleadk-reci
 after `af088392`, `core/python/ambient-quality-agent/{README.md,pyproject.toml,agents-cli-manifest.yaml}`, re-read at `c003b3c4` for v0.5.0).
 The dataset and config split: Ippolito and Secchi, "Hill-Climbing Agent Quality
 with Agents CLI Evaluation", Google Developers Blog, 2026-10-28,
-https://developers.googleblog.com/hill-climbing-agent-quality-with-agents-cli-evaluation/.
+https://developers.googleblog.com/hill-climbing-agent-quality-with-agents-cli-evaluation/. YAML tool arguments: `tools/base_tool.py` (`BaseTool.from_config`), `GoogleSearchTool` with a `ToolArgsConfig` measured on 2.16.1, 2.17.1 and main `0a39bd4e6` (`cb2629cf9`).

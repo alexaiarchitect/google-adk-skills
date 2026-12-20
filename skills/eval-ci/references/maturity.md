@@ -58,7 +58,11 @@ to test.
 `regression_*` case, and let the suite grow from what actually goes wrong. The
 L3 tell is that every eval-affecting PR links a fresh report — a run on its
 latest commit — and acting on a red result is routine; running more evals
-without changing the agent after them does not move a project up.
+without changing the agent after them does not move a project up. Routine means
+someone's job: each agent, skill or tool has a named owner who must act when a
+scheduled run shows it slipping, the same person who updates it when an API it
+depends on changes, while whoever runs the CI owns the pipeline and standards
+(Samborski, below).
 
 ## L4 — Continuous observability
 
@@ -89,6 +93,30 @@ it outside production first. Monitoring is not tied to where the agent runs: an
 ADK for Python agent on another cloud or on premises is covered once its traces
 and logs reach the Google Cloud project (`/adk:agent-debug` `evidence.md` has the
 setup), so an L4 claim for a mixed fleet should name which agents report there.
+
+## Promoting a candidate: three gates and a veto
+
+When candidates come from a search or an optimiser rather than one reviewed
+change, a single better score is the weakest evidence there is. Google's
+self-evolving-agent patterns (Nawalgaria et al., below) put the measurement
+first and promote through three gates, which map onto this plugin's scripts:
+
+1. **Beat the current version on the same cases**, run side by side, by more
+   than the run-to-run noise of the unchanged agent (`compare_runs.py`;
+   `/adk:eval-analyze` `reliability.md`).
+2. **Win again on fresh cases** the search never saw: a second batch, not the
+   ones it was tuned on.
+3. **Pass the sealed set under harm limits fixed in advance**: cases nobody
+   tunes against, where a safety-critical behaviour (an escalation that must
+   happen, a refusal, a confirmation) is a pass/fail limit. Crossing one vetoes
+   the candidate however high its quality score; it is never averaged in.
+
+Keep a log of rejected candidates with the gate that stopped each and why, so a
+later search does not retry an idea that already lost. Decide which parts a
+search may change (instruction, skill text, tool descriptions, settings) and
+keep the rest byte-identical, and run candidates against mocked tools and a
+simulated user from another model family than the agent's
+(`/adk:eval-simulation` `user-simulation.md`).
 
 ## Discovery and defense
 
@@ -170,3 +198,15 @@ and Arvind Chaudhary, "Agent Anomaly Detection: Safeguarding agents across other
 clouds", Google Developers Blog, 2026-11-20,
 https://developers.googleblog.com/agent-anomaly-detection-safeguarding-agents-across-other-clouds/
 (paraphrased).
+Promotion gates, harm limits that veto, the rejected-candidate log: Anant
+Nawalgaria, Sri Gourisetti, Douglas Gebert, Ashish Chauhan, George Rooney, David
+Stone, Juan Bustos and Ivan Nardini, "Self evolving AI in practice: Six emerging
+enterprise patterns", Google Developers Blog, 2026-12-18,
+https://developers.googleblog.com/self-evolving-ai-in-practice-six-emerging-enterprise-patterns/
+(paraphrased, no phrase quoted, no figures reproduced; its list of ADK trajectory
+metrics is not repeated here, see `/adk:eval-criteria` `metric-catalog.md` for
+what ADK ships). A named owner who acts on a regression: Remigiusz Samborski,
+"Behind the scenes: How we build, test, and scale Google Agent Skills", Google
+Cloud Blog, 2026-08-03,
+https://cloud.google.com/blog/topics/developers-practitioners/behind-the-scenes-how-we-build-test-and-scale-google-agent-skills
+(paraphrased, no phrase quoted).
